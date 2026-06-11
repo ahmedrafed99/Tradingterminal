@@ -32,7 +32,6 @@ function makeLimitLabel(text: string, lineColor: string, bgColor: string) {
         text,
         bg:    bgColor,
         color: '#ffffff',
-        fontSize: 10,
       },
     },
   };
