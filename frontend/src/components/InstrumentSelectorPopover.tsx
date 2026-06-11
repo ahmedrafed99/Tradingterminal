@@ -107,16 +107,8 @@ export function InstrumentSelectorPopover() {
             <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', flex: 1 }}>Symbol search</span>
             <button
               onClick={() => setOpen(false)}
-              className="focus:outline-none"
-              style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                width: 22, height: 22, borderRadius: RADIUS.MD,
-                border: 'none', background: 'transparent', cursor: 'pointer',
-                color: 'var(--color-text-muted)',
-                transition: 'background var(--transition-fast), color var(--transition-fast)',
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-hover-row)'; e.currentTarget.style.color = 'var(--color-text)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--color-text-muted)'; }}
+              className="focus:outline-none flex items-center justify-center hover:bg-(--color-hover-row) hover:text-(--color-text) text-(--color-text-muted) transition-colors"
+              style={{ width: 22, height: 22, borderRadius: RADIUS.MD, border: 'none', background: 'transparent', cursor: 'pointer' }}
             >
               <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
                 <line x1="1" y1="1" x2="9" y2="9" /><line x1="9" y1="1" x2="1" y2="9" />

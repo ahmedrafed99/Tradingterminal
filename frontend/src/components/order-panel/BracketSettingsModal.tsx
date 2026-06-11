@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Modal } from '../shared/Modal';
+import { Button } from '../shared/Button';
 import { CustomSelect } from '../shared/CustomSelect';
 import { SpinnerInput } from '../SpinnerInput';
 import { getTicksPerPoint } from '../../utils/instrument';
@@ -303,32 +304,26 @@ export function BracketSettingsModal() {
           style={{ padding: '16px 24px' }}
         >
           <div className="flex items-center" style={{ gap: '16px' }}>
-            <button
+            <Button
+              variant="ghost"
+              style={{ border: 'none' }}
               onClick={() => {
                 setName(isCreate ? '' : existingPreset?.name ?? '');
                 setDraft(structuredClone(isCreate ? DEFAULT_BRACKET_CONFIG : existingPreset?.config ?? DEFAULT_BRACKET_CONFIG));
               }}
-              className="text-xs text-(--color-text-muted) hover:text-(--color-text) transition-colors"
             >
               Reset
-            </button>
+            </Button>
             {!isCreate && existingPreset && (
-              <button
-                onClick={handleDelete}
-                className="text-xs text-(--color-text-muted) hover:text-(--color-error) transition-colors"
-              >
+              <Button variant="ghost" tone="danger" style={{ border: 'none' }} onClick={handleDelete}>
                 Delete
-              </button>
+              </Button>
             )}
           </div>
           <div className="flex items-center" style={{ gap: '10px' }}>
-            <button
-              onClick={() => setEditingPresetId(null)}
-              className="text-xs text-(--color-text-muted) hover:text-white transition-colors"
-              style={{ padding: '8px 16px' }}
-            >
+            <Button variant="ghost" style={{ border: 'none', padding: '8px 16px' }} onClick={() => setEditingPresetId(null)}>
               Discard
-            </button>
+            </Button>
             <button
               onClick={handleSave}
               disabled={errors.length > 0}

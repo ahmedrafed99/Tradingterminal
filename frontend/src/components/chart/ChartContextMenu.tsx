@@ -2,6 +2,7 @@ import { useRef, useEffect, useState } from 'react';
 import type { Timeframe } from '../../store/useStore';
 import { TimeframePicker } from './TimeframePicker';
 import { SHADOW, Z, RADIUS } from '../../constants/layout';
+import { MenuItem } from '../shared/MenuItem';
 
 interface Props {
   x: number;
@@ -52,11 +53,8 @@ export function ChartContextMenu({ x, y, candleSeconds, onSelectTimeframe, onClo
         onMouseEnter={openSubmenu}
         onMouseLeave={scheduleClose}
       >
-        <div
-          className="flex items-center justify-between hover:bg-(--color-border) transition-colors cursor-default w-full"
-          style={{ padding: '6px 12px', borderRadius: RADIUS.LG }}
-        >
-          <span className="flex items-center text-xs font-medium text-(--color-text)">
+        <MenuItem hasSubmenu>
+          <span className="flex items-center">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="24" height="24" style={{ flexShrink: 0, color: 'white' }}>
               <path fill="currentColor" d="M11 4h-1v3H8.5a.5.5 0 0 0-.5.5v13a.5.5 0 0 0 .5.5H10v3h1v-3h1.5a.5.5 0 0 0 .5-.5v-13a.5.5 0 0 0-.5-.5H11V4ZM9 8v12h3V8H9Zm10-1h-1v3h-1.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5H18v3h1v-3h1.5a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5H19V7Zm-2 10v-6h3v6h-3Z" />
             </svg>
@@ -65,10 +63,7 @@ export function ChartContextMenu({ x, y, candleSeconds, onSelectTimeframe, onClo
             </svg>
             <span style={{ marginLeft: 14 }}>Open bar in timeframe</span>
           </span>
-          <svg className="text-(--color-text-muted) ml-4 shrink-0" width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path d="M6 3l5 5-5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-        </div>
+        </MenuItem>
 
         {submenuOpen && (
           <div

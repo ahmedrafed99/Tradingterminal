@@ -6,6 +6,7 @@ import { conditionService } from '../../services/conditionService';
 import type { CreateConditionInput, PatchConditionInput, ConditionBracket } from '../../services/conditionService';
 import type { BracketPreset } from '../../types/bracket';
 import { Modal } from '../shared/Modal';
+import { Button } from '../shared/Button';
 import { CustomSelect } from '../shared/CustomSelect';
 const ALL_TIMEFRAMES = [...DEFAULT_PINNED, ...MORE_TIMEFRAMES];
 
@@ -421,13 +422,9 @@ export function ConditionModal() {
 
         {/* ── Footer ── */}
         <div className="flex justify-end items-center gap-3 border-t border-(--color-border) shrink-0" style={{ padding: '18px 28px' }}>
-          <button
-            onClick={closeConditionModal}
-            className="text-[13px] text-(--color-text-muted) hover:text-(--color-text) transition-colors"
-            style={{ padding: '10px 20px' }}
-          >
+          <Button variant="ghost" onClick={closeConditionModal} style={{ border: 'none', padding: '10px 20px' }}>
             Cancel
-          </button>
+          </Button>
           <button
             onClick={handleSubmit}
             disabled={loading || !contract || activeAccountId == null}

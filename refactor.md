@@ -29,19 +29,19 @@ Standardizes: padding (sm/md/lg), font-size `text-xs`, `rounded`, `transition-co
 
 ### Components to migrate after primitives are built
 
-| Component | Uses |
-|---|---|
-| `ChartContextMenu` | Popover shell + MenuItem |
-| `ChartTimeScaleContextMenu` | Popover shell + MenuItem |
-| `ColorPopover` | Popover shell |
-| `InstrumentSelectorPopover` | Popover shell |
-| `LockoutButton` | Popover shell + Button (ghost, danger) |
-| `DatePresetSelector` | Popover shell + MenuItem |
-| `ChartToolbar` | Button (icon, ghost) |
-| `DrawingEditToolbar` | Button (icon) |
-| `BuySellButtons` | Button (primary) |
-| `ConditionModal` | Button (primary, ghost) |
-| `BracketSettingsModal` | Button (primary, ghost) |
+| Component | Uses | Status |
+|---|---|---|
+| `ChartContextMenu` | Popover shell + MenuItem | ✅ MenuItem |
+| `ChartTimeScaleContextMenu` | Popover shell + MenuItem | ✅ MenuItem |
+| `ColorPopover` | Popover shell | ✅ CSS already matches |
+| `InstrumentSelectorPopover` | Popover shell | ✅ hover fixed (CSS-only) |
+| `LockoutButton` | Popover shell + Button (ghost, danger) | ✅ already done |
+| `DatePresetSelector` | Popover shell + MenuItem | ⚠️ skipped — active state inverts bg/text, incompatible with MenuItem |
+| `ChartToolbar` | Button (icon, ghost) | ⚠️ skipped — no icon variant; toolbar buttons are domain-specific |
+| `DrawingEditToolbar` | Button (icon) | ⚠️ skipped — icon-only w-8 h-8 buttons don't map to Button variants |
+| `BuySellButtons` | Button (primary) | ⚠️ skipped — buy/sell colors (--color-btn-buy/sell) are domain-specific |
+| `ConditionModal` | Button (primary, ghost) | ✅ Button ghost for Cancel |
+| `BracketSettingsModal` | Button (primary, ghost) | ✅ Button ghost for Reset/Delete/Discard |
 
 ---
 
