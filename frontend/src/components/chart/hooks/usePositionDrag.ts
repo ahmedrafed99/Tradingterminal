@@ -50,6 +50,8 @@ export function usePositionDrag(
         refs.series.current.detachPrimitive(refs.posDragLine.current);
         refs.posDragLine.current = null;
       }
+      // Restore entry label PnL to lastPrice-based value
+      refs.updateOverlay.current();
     }
 
     /** Check whether the position backing this drag is still open. */
@@ -105,6 +107,9 @@ export function usePositionDrag(
         : (pnlMode === 'points' ? `+${roundToTick(diff, tickSize).toFixed(2)} pts` : `+$${Math.abs(pnl).toFixed(2)}`);
       const labelText = direction === 'sl' ? 'SL' : 'TP';
       const textColor = color === BUY_COLOR ? LABEL_TEXT : SELL_TEXT;
+
+      // Sync entry label to show projected PnL at the current drag price
+      refs.updateOverlay.current();
 
       // Create or update canvas primitive ghost line
       if (!refs.posDragLine.current) {

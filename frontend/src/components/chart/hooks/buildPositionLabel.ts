@@ -93,9 +93,9 @@ export function buildPositionLabel(
   posPrimitive.setCell('close', { text: '✕', bg: CLOSE_BG, color: LABEL_TEXT, onClick: handleClose });
   posPrimitive.setCellOrder(['pnl', 'size', 'close']);
 
-  // P&L updater — skipped only when the position entry line itself is being dragged
+  // P&L updater — skipped only before SL/TP drag direction is established
   pnlUpdaters.push(() => {
-    if (refs.draggingKey.current === 'pos') return;
+    if (refs.draggingKey.current === 'pos' && !refs.posDrag.current?.direction) return;
     const curPrice = useStore.getState().lastPrice;
     if (curPrice == null) {
       if (refs.lastPnlCache.current.text) {
