@@ -113,6 +113,7 @@ export function usePositionDrag(
           lineColor: color,
           lineStyle: 'dashed',
           lineWidth: 1,
+          zOrder: 'top',
           cellOrder: ['pnl', 'size', 'lbl'],
           cells: {
             pnl: { text: pnlText, bg: color, color: textColor },

@@ -71,6 +71,8 @@ export interface PriceLevelPrimitiveOptions {
   allowPriceMove?: boolean;
   /** Cells rendered to the LEFT of the normal label only while any cell is hovered. */
   hoverPrefixCells?: string[];
+  /** Z-order for the line pane view. Cells are always 'top'. Defaults to 'normal' (below crosshair). */
+  zOrder?: PrimitivePaneViewZOrder;
 }
 
 type CellKey = string;
