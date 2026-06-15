@@ -5,12 +5,14 @@ import { ChevronDown } from './icons/ChevronDown';
 import { realtimeService } from '../services/realtimeService';
 import type { RealtimeAccount } from '../services/realtimeService';
 import { getPnlColorClass, formatAccountName } from '../utils/formatters';
+import type { AccountType } from '../utils/formatters';
+import { Dropdown } from './shared/Dropdown';
 import { useAccountUpnl } from '../hooks/useAccountUpnl';
 import { useClickOutside } from '../hooks/useClickOutside';
 import type { Trade } from '../services/tradeService';
 import { useStore } from '../store/useStore';
 import api from '../services/api';
-import { SHADOW, Z } from '../constants/layout';
+import { Z } from '../constants/layout';
 import { metricCollector } from '../services/monitor/metricCollector';
 import { MonitorPanel } from './monitor/MonitorPanel';
 import type { NodeState } from '../services/monitor/types';
@@ -51,6 +53,12 @@ function FollowIcon() {
       <path d="M45.973,31.64c-1.396-5.957-5.771-14.256-18.906-16.01v-5.252c0-1.095-0.664-2.082-1.676-2.5c-0.334-0.138-0.686-0.205-1.033-0.205c-0.705,0-1.398,0.276-1.917,0.796L10.49,20.479c-1.396,1.402-1.396,3.669-0.001,5.073l11.95,12.009c0.517,0.521,1.212,0.797,1.92,0.797c0.347,0,0.697-0.066,1.031-0.205c1.012-0.418,1.676-1.404,1.676-2.5V30.57c4.494,0.004,10.963,0.596,15.564,3.463c0.361,0.225,0.77,0.336,1.176,0.336c0.457,0,0.91-0.139,1.297-0.416C45.836,33.429,46.18,32.515,45.973,31.64z" />
     </svg>
   );
+}
+
+function accountTypeColor(type: AccountType): string {
+  if (type === 'practice') return '#60a5fa';
+  if (type === 'express') return 'var(--color-warning)';
+  return 'var(--color-text)';
 }
 
 function aggregatePnl(trades: Trade[]): { pnl: number; fees: number } {
@@ -221,8 +229,8 @@ export function TopBar() {
               style={{ padding: '6px 10px' }}
             >
               <span style={{ display: 'inline-flex', gap: 4, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {(() => { const { label, id } = formatAccountName(activeAccount?.name ?? ''); return (<>
-                  <span>{label}</span>
+                {(() => { const { label, id, type } = formatAccountName(activeAccount?.name ?? ''); return (<>
+                  <span style={{ color: accountTypeColor(type) }}>{label}</span>
                   {id && <span style={{ transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: privacyOn ? 0.4 : 1, filter: privacyOn ? 'blur(5px)' : 'none', userSelect: privacyOn ? 'none' : 'auto' }}>- {id}</span>}
                 </>); })()}
               </span>
@@ -253,13 +261,11 @@ export function TopBar() {
               <ChevronDown />
             </button>
             {acctOpen && (
-              <div
-                className="absolute top-full left-0 mt-1 bg-(--color-panel) border border-(--color-border) rounded-lg shadow-lg animate-dropdown-in"
-                style={{ zIndex: Z.DROPDOWN, boxShadow: SHADOW.LG, padding: '4px 5px', whiteSpace: 'nowrap', display: 'grid', gridTemplateColumns: '1fr auto', columnGap: 20 }}
-              >
+              <Dropdown className="animate-dropdown-in" style={{ padding: '4px 5px', whiteSpace: 'nowrap', display: 'grid', gridTemplateColumns: '1fr auto', columnGap: 20 }}>
                 {accounts.map((a) => {
                   const active = a.id === activeAccountId;
                   const role = getCopyRole(a.id);
+                  const { label, id, type } = formatAccountName(a.name);
                   return (
                     <button
                       key={a.id}
@@ -270,10 +276,8 @@ export function TopBar() {
                       style={{ padding: '7px 10px', gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'subgrid', ...(active ? { backgroundColor: '#0d0d0d' } : {}) }}
                     >
                       <span>
-                        {(() => { const { label, id } = formatAccountName(a.name); return (<>
-                          <span>{label}</span>
-                          {id && <span style={{ transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: privacyOn ? 0.4 : 1, filter: privacyOn ? 'blur(5px)' : 'none', userSelect: privacyOn ? 'none' : 'auto' }}> - {id}</span>}
-                        </>); })()}
+                        <span style={{ color: accountTypeColor(type) }}>{label}</span>
+                        {id && <span style={{ transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: privacyOn ? 0.4 : 1, filter: privacyOn ? 'blur(5px)' : 'none', userSelect: privacyOn ? 'none' : 'auto' }}> - {id}</span>}
                       </span>
                       <span className="flex items-center gap-2" style={{ marginLeft: 16 }}>
                         {a.ineligible && (
@@ -293,7 +297,7 @@ export function TopBar() {
                     </button>
                   );
                 })}
-              </div>
+              </Dropdown>
             )}
           </div>
         ) : (

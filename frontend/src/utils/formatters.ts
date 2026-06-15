@@ -86,20 +86,27 @@ export function formatEpochUtc(epoch: number): string {
   return new Date(epoch * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
 }
 
-/** Format TopstepX account names into { label, id } for selective privacy blur */
-export function formatAccountName(raw: string): { label: string; id: string } {
+export type AccountType = 'practice' | 'combine' | 'express' | 'unknown';
+
+/** Format TopstepX account names into { label, id, type } for selective privacy blur and type-based styling */
+export function formatAccountName(raw: string): { label: string; id: string; type: AccountType } {
   // Practice accounts: "PRAC..." → "Practice" + id
   if (/^prac/i.test(raw)) {
     const id = raw.split('-').pop() ?? raw;
-    return { label: 'Practice', id };
+    return { label: 'Practice', id, type: 'practice' };
   }
   // Combine accounts: "$50K TRADING COMBINE | 50KTC-V2-..." or just "50KTC-V2-..."
   const combineMatch = raw.match(/\$?(\d+)K\s*(?:TRADING\s*COMBINE)?/i) ?? raw.match(/^(\d+)KTC/i);
   if (combineMatch) {
     const size = combineMatch[1];
     const id = raw.split('-').pop() ?? raw;
-    return { label: `${size}K Combine`, id };
+    return { label: `${size}K Combine`, id, type: 'combine' };
+  }
+  // Express accounts: "EXPRESS-V2-93360-49872277"
+  if (/^express/i.test(raw)) {
+    const id = raw.split('-').pop() ?? raw;
+    return { label: 'Express', id, type: 'express' };
   }
   // Fallback: treat whole name as label
-  return { label: raw, id: '' };
+  return { label: raw, id: '', type: 'unknown' };
 }
