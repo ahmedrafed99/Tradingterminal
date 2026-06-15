@@ -190,40 +190,19 @@ function drawCellIcon(ctx: CanvasRenderingContext2D, icon: 'arrow-up' | 'arrow-d
   ctx.restore();
 }
 
-class PriceLevelRenderer implements IPrimitivePaneRenderer {
+class PriceLevelLineRenderer implements IPrimitivePaneRenderer {
   private _y: number | null;
   private _plotWidth: number;
   private _lineColor: string;
   private _lineWidth: number;
   private _lineStyle: 'solid' | 'dashed';
-  private _cellRects: CellRect[];
-  private _cells: PriceLevelCells;
-  private _hoveredKey: CellKey | null;
-  private _hoveredZone: 'left' | 'right' | null;
-  private _cellAnimations: Map<string, CellAnimation>;
 
-  constructor(
-    y: number | null,
-    plotWidth: number,
-    lineColor: string,
-    lineWidth: number,
-    lineStyle: 'solid' | 'dashed',
-    cellRects: CellRect[],
-    cells: PriceLevelCells,
-    hoveredKey: CellKey | null,
-    hoveredZone: 'left' | 'right' | null,
-    cellAnimations: Map<string, CellAnimation>,
-  ) {
+  constructor(y: number | null, plotWidth: number, lineColor: string, lineWidth: number, lineStyle: 'solid' | 'dashed') {
     this._y = y;
     this._plotWidth = plotWidth;
     this._lineColor = lineColor;
     this._lineWidth = lineWidth;
     this._lineStyle = lineStyle;
-    this._cellRects = cellRects;
-    this._cells = cells;
-    this._hoveredKey = hoveredKey;
-    this._hoveredZone = hoveredZone;
-    this._cellAnimations = cellAnimations;
   }
 
   draw(target: CanvasRenderingTarget2D): void {
@@ -231,8 +210,6 @@ class PriceLevelRenderer implements IPrimitivePaneRenderer {
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       const plotWidth = this._plotWidth || mediaSize.width;
       const yCoord = this._y!;
-
-      // Line
       ctx.save();
       ctx.strokeStyle = this._lineColor;
       ctx.lineWidth = this._lineWidth;
@@ -242,8 +219,37 @@ class PriceLevelRenderer implements IPrimitivePaneRenderer {
       ctx.lineTo(plotWidth, yCoord);
       ctx.stroke();
       ctx.restore();
+    });
+  }
+}
 
-      // Cells
+class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
+  private _y: number | null;
+  private _cellRects: CellRect[];
+  private _cells: PriceLevelCells;
+  private _hoveredKey: CellKey | null;
+  private _hoveredZone: 'left' | 'right' | null;
+  private _cellAnimations: Map<string, CellAnimation>;
+
+  constructor(
+    y: number | null,
+    cellRects: CellRect[],
+    cells: PriceLevelCells,
+    hoveredKey: CellKey | null,
+    hoveredZone: 'left' | 'right' | null,
+    cellAnimations: Map<string, CellAnimation>,
+  ) {
+    this._y = y;
+    this._cellRects = cellRects;
+    this._cells = cells;
+    this._hoveredKey = hoveredKey;
+    this._hoveredZone = hoveredZone;
+    this._cellAnimations = cellAnimations;
+  }
+
+  draw(target: CanvasRenderingTarget2D): void {
+    if (this._y === null || this._cellRects.length === 0) return;
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
       ctx.save();
       ctx.font = FONT;
       ctx.textBaseline = 'middle';
@@ -255,7 +261,6 @@ class PriceLevelRenderer implements IPrimitivePaneRenderer {
         const isHover = cr.key === this._hoveredKey;
         const bg = isHover ? (cell.hoverBg ?? brighten(cell.bg, 1.25)) : cell.bg;
 
-        // Animation state for this cell
         const anim = this._cellAnimations.get(cr.key);
         let animEased = 1;
         if (anim) {
@@ -266,7 +271,6 @@ class PriceLevelRenderer implements IPrimitivePaneRenderer {
         ctx.fillStyle = bg;
         ctx.fillRect(cr.x, cr.y, cr.w, cr.h);
 
-        // Flash overlay: fades from flashColor → transparent as animation progresses
         if (anim && animEased < 1) {
           ctx.globalAlpha = (1 - animEased) * 0.55;
           ctx.fillStyle = anim.flashColor;
@@ -327,18 +331,36 @@ class PriceLevelRenderer implements IPrimitivePaneRenderer {
           if (zoneHot) ctx.font = FONT;
         }
       }
-
       ctx.restore();
     });
   }
 }
 
-class PriceLevelPaneView implements IPrimitivePaneView {
+class PriceLevelLinePaneView implements IPrimitivePaneView {
+  _zOrder: PrimitivePaneViewZOrder = 'normal';
   private _y: number | null = null;
   private _plotWidth = 0;
   private _lineColor = '#2962ff';
   private _lineWidth = 1;
   private _lineStyle: 'solid' | 'dashed' = 'solid';
+
+  update(y: number | null, plotWidth: number, lineColor: string, lineWidth: number, lineStyle: 'solid' | 'dashed'): void {
+    this._y = y;
+    this._plotWidth = plotWidth;
+    this._lineColor = lineColor;
+    this._lineWidth = lineWidth;
+    this._lineStyle = lineStyle;
+  }
+
+  renderer(): IPrimitivePaneRenderer {
+    return new PriceLevelLineRenderer(this._y, this._plotWidth, this._lineColor, this._lineWidth, this._lineStyle);
+  }
+
+  zOrder(): PrimitivePaneViewZOrder { return this._zOrder; }
+}
+
+class PriceLevelCellsPaneView implements IPrimitivePaneView {
+  private _y: number | null = null;
   private _cellRects: CellRect[] = [];
   private _cells!: PriceLevelCells;
   private _hoveredKey: CellKey | null = null;
@@ -347,10 +369,6 @@ class PriceLevelPaneView implements IPrimitivePaneView {
 
   update(
     y: number | null,
-    plotWidth: number,
-    lineColor: string,
-    lineWidth: number,
-    lineStyle: 'solid' | 'dashed',
     cellRects: CellRect[],
     cells: PriceLevelCells,
     hoveredKey: CellKey | null,
@@ -358,10 +376,6 @@ class PriceLevelPaneView implements IPrimitivePaneView {
     cellAnimations: Map<string, CellAnimation>,
   ): void {
     this._y = y;
-    this._plotWidth = plotWidth;
-    this._lineColor = lineColor;
-    this._lineWidth = lineWidth;
-    this._lineStyle = lineStyle;
     this._cellRects = cellRects;
     this._cells = cells;
     this._hoveredKey = hoveredKey;
@@ -370,15 +384,10 @@ class PriceLevelPaneView implements IPrimitivePaneView {
   }
 
   renderer(): IPrimitivePaneRenderer {
-    return new PriceLevelRenderer(
-      this._y, this._plotWidth, this._lineColor, this._lineWidth, this._lineStyle,
-      this._cellRects, this._cells, this._hoveredKey, this._hoveredZone, this._cellAnimations,
-    );
+    return new PriceLevelCellsRenderer(this._y, this._cellRects, this._cells, this._hoveredKey, this._hoveredZone, this._cellAnimations);
   }
 
-  zOrder(): PrimitivePaneViewZOrder {
-    return 'normal';
-  }
+  zOrder(): PrimitivePaneViewZOrder { return 'top'; }
 }
 
 // ── Axis label (native LWC badge — paints in price scale, no DOM) ──
@@ -444,8 +453,9 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
   /** When false, paneViews() returns empty — used to exclude lines from screenshots */
   visible = true;
 
-  private _paneView = new PriceLevelPaneView();
-  private _paneViewsArr: readonly IPrimitivePaneView[] = [this._paneView];
+  private _lineView = new PriceLevelLinePaneView();
+  private _cellsView = new PriceLevelCellsPaneView();
+  private _paneViewsArr: readonly IPrimitivePaneView[] = [this._lineView, this._cellsView];
 
   constructor(opts: PriceLevelPrimitiveOptions) {
     this._price = opts.price;
@@ -464,6 +474,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
     this._onDragEnd = opts.onDragEnd;
     this._allowPriceMove = opts.allowPriceMove ?? true;
     this._hoverPrefixOrder = opts.hoverPrefixCells ?? [];
+    this._lineView._zOrder = opts.zOrder ?? 'normal';
   }
 
   // ── Lifecycle ──
@@ -623,11 +634,8 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
 
     this._cellRects = (yCoord === null) ? [] : this._computeCellRects(yCoord, plotWidth);
 
-    this._paneView.update(
-      yCoord, plotWidth, this._lineColor, this._lineWidth, this._lineStyle,
-      this._cellRects, this._cells, this._hoveredKey, this._hoveredZone,
-      this._cellAnimations,
-    );
+    this._lineView.update(yCoord, plotWidth, this._lineColor, this._lineWidth, this._lineStyle);
+    this._cellsView.update(yCoord, this._cellRects, this._cells, this._hoveredKey, this._hoveredZone, this._cellAnimations);
     return this._paneViewsArr;
   }
 
