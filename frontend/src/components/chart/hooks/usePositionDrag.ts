@@ -8,7 +8,7 @@ import { snapToTickSize } from '../barUtils';
 import { showToast, errorMessage } from '../../../utils/toast';
 import { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 import type { ChartRefs } from './types';
-import { BUY_COLOR, LABEL_TEXT, CLOSE_BG } from './labelUtils';
+import { BUY_COLOR, SELL_COLOR, SELL_TEXT, LABEL_TEXT, CLOSE_BG } from './labelUtils';
 import { CROSSHAIR_CURSOR } from './drawingInteraction';
 
 /**
@@ -94,7 +94,7 @@ export function usePositionDrag(
       drag.snappedPrice = snapped;
 
       // Compute all display values up front so the primitive gets correct cells from frame 1
-      const color = direction === 'sl' ? '#ff4444' : BUY_COLOR;
+      const color = direction === 'sl' ? SELL_COLOR : BUY_COLOR;
       const diff = drag.isLong
         ? (direction === 'tp' ? snapped - drag.avgPrice : drag.avgPrice - snapped)
         : (direction === 'tp' ? drag.avgPrice - snapped : snapped - drag.avgPrice);
@@ -104,7 +104,7 @@ export function usePositionDrag(
         ? (pnlMode === 'points' ? `-${roundToTick(diff, tickSize).toFixed(2)} pts` : `-$${Math.abs(pnl).toFixed(2)}`)
         : (pnlMode === 'points' ? `+${roundToTick(diff, tickSize).toFixed(2)} pts` : `+$${Math.abs(pnl).toFixed(2)}`);
       const labelText = direction === 'sl' ? 'SL' : 'TP';
-      const textColor = color === BUY_COLOR ? LABEL_TEXT : '#fff';
+      const textColor = color === BUY_COLOR ? LABEL_TEXT : SELL_TEXT;
 
       // Create or update canvas primitive ghost line
       if (!refs.posDragLine.current) {
@@ -112,7 +112,7 @@ export function usePositionDrag(
           price: snapped,
           lineColor: color,
           lineStyle: 'dashed',
-          lineWidth: 2,
+          lineWidth: 1,
           cellOrder: ['pnl', 'size', 'lbl'],
           cells: {
             pnl: { text: pnlText, bg: color, color: textColor },
