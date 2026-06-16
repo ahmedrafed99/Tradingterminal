@@ -23,13 +23,13 @@ export function ContractsSpinner() {
         height={28}
         fullWidth
       />
-      <div className="flex justify-center gap-1.5 mt-2">
+      <div className="flex gap-1.5 mt-2">
         {QUICK_SIZES.map((n) => (
           <Button
             key={n}
             variant={orderSize === n ? 'filled' : 'ghost'}
-            className="rounded-full !p-0 shrink-0"
-            style={{ width: 28, height: 28 }}
+            className="rounded-full !p-0 flex-1"
+            style={{ height: 28 }}
             onClick={() => setOrderSize(n)}
           >
             {n}
