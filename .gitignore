@@ -31,4 +31,5 @@ __pycache__/
 *.pyc
 
 .claude/tmp/
+.playwright-mcp/
 backend/log/emails/
