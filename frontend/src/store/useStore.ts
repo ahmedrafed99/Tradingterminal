@@ -9,7 +9,7 @@ import { createDrawingsSlice } from './slices/drawingsSlice';
 import { createLayoutSlice } from './slices/layoutSlice';
 import { createConditionsSlice } from './slices/conditionsSlice';
 import { createToastSlice } from './slices/toastSlice';
-import { createChartSettingsSlice } from './slices/chartSettingsSlice';
+import { createChartSettingsSlice, CHART_SETTINGS_DEFAULTS } from './slices/chartSettingsSlice';
 import { createShortcutsSlice } from './slices/shortcutsSlice';
 import { createBlacklistSlice } from './slices/blacklistSlice';
 import { createLockoutSlice } from './slices/lockoutSlice';
@@ -45,7 +45,7 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 24;
+const STORE_VERSION = 25;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
   & DrawingsSlice & LayoutSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice;
@@ -89,6 +89,12 @@ export const useStore = create<Store>()(
         }
         return persisted;
       },
+      // Shallow merge would replace chartSettings wholesale and drop keys added after it was saved
+      merge: (persisted: any, current) => ({
+        ...current,
+        ...persisted,
+        chartSettings: { ...CHART_SETTINGS_DEFAULTS, ...(persisted?.chartSettings ?? {}) },
+      }),
       // Only persist settings-like data, not live state
       partialize: (s) => ({
         baseUrl: s.baseUrl,

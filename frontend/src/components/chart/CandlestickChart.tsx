@@ -37,6 +37,8 @@ import { usePriceLimitLines } from './hooks/usePriceLimitLines';
 import { useRiskGuardLine } from './hooks/useRiskGuardLine';
 import { MarketStatusBadge } from './MarketStatusBadge';
 import { isViewOnlyContract } from '../../utils/viewOnly';
+import { coinLogoUrl, exchangeLogoUrl } from '../../constants/viewOnly';
+import { SymbolLogo } from '../shared/SymbolLogo';
 import type { ChartRefs, HitTarget, PreviewLineRole, OrderLineEntry, PosDragState } from './hooks/types';
 
 export interface BacktestConfig {
@@ -301,6 +303,9 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
 
   // -- Apply chart settings (bar colors, background) from store --
   const chartSettings = useStore((s) => s.chartSettings);
+  // `!== false` so settings persisted before these existed default to visible
+  const showSymbol = chartSettings.showSymbol !== false;
+  const showTimeframe = chartSettings.showTimeframe !== false;
   useEffect(() => {
     const chart = chartRef.current;
     const series = seriesRef.current;
@@ -415,10 +420,24 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       <div ref={containerRef} className="w-full h-full" />
       {contract && (
         <div className="absolute top-2 left-2 pointer-events-none select-none flex items-center gap-2" style={{ zIndex: Z.HEADER, fontFamily: FONT_FAMILY, maxWidth: 'calc(100% - 90px)' }}>
-          <div ref={instrumentLabelRef} className="text-(--color-text) text-xs font-medium leading-tight whitespace-nowrap shrink-0" style={{ background: '#00000080', borderRadius: RADIUS.SM, padding: '1px 3px' }}>
-            {viewOnly ? contract.name : contract.name.replace(/[FGHJKMNQUVXZ]\d{2}$/, '')} · {timeframe.label}{viewOnly && contract.exchangeLabel ? ` · ${contract.exchangeLabel}` : ''}
+          <div
+            ref={instrumentLabelRef}
+            className="text-(--color-text) text-xs font-medium leading-tight whitespace-nowrap shrink-0 inline-flex items-center gap-1"
+            style={{ background: '#00000080', borderRadius: RADIUS.SM, padding: '1px 3px', display: showSymbol || showTimeframe ? undefined : 'none' }}
+          >
+            {showSymbol && viewOnly && <SymbolLogo src={coinLogoUrl(contract.base)} label={contract.base ?? contract.name} size={14} />}
+            {showSymbol && <span>{viewOnly ? contract.name : contract.name.replace(/[FGHJKMNQUVXZ]\d{2}$/, '')}</span>}
+            {showSymbol && showTimeframe && <span>·</span>}
+            {showTimeframe && <span>{timeframe.label}</span>}
+            {showSymbol && viewOnly && contract.exchangeLabel && (
+              <>
+                <span>·</span>
+                <SymbolLogo src={exchangeLogoUrl(contract.exchange)} label={contract.exchangeLabel} size={12} round={false} />
+                <span>{contract.exchangeLabel}</span>
+              </>
+            )}
           </div>
-          {!viewOnly && <MarketStatusBadge contract={contract} />}
+          <MarketStatusBadge contract={contract} />
           <div
             ref={ohlcRef}
             className="text-xs font-medium leading-tight overflow-hidden whitespace-nowrap min-w-0"

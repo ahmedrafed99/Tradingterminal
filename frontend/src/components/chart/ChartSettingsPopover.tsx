@@ -464,6 +464,16 @@ function CanvasPanel({ settings, onChange }: { settings: Settings; onChange: OnC
         )}
       </div>
 
+      <SectionHeader>Chart header</SectionHeader>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
+        <Checkbox checked={settings.showSymbol} onChange={(v) => onChange({ showSymbol: v })} label="Symbol" />
+        <Checkbox checked={settings.showTimeframe} onChange={(v) => onChange({ showTimeframe: v })} label="Timeframe" />
+        <Checkbox checked={settings.showOhlc} onChange={(v) => onChange({ showOhlc: v })} label="OHLC values" />
+        <Checkbox checked={settings.showChangePoints} onChange={(v) => onChange({ showChangePoints: v })} label="Change (points)" />
+        <Checkbox checked={settings.showChangePct} onChange={(v) => onChange({ showChangePct: v })} label="Change (%)" />
+      </div>
+
       <SectionHeader>Performance</SectionHeader>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>

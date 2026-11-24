@@ -18,6 +18,10 @@ export function useChartWidgets(
   chartId: string,
 ): { showScrollBtn: boolean; scrollBtnPos: { right: number; bottom: number } } {
 
+  // `!== false` so settings persisted before these existed default to visible
+  const showOhlc = useStore((s) => s.chartSettings.showOhlc !== false);
+  const showChangePoints = useStore((s) => s.chartSettings.showChangePoints !== false);
+  const showChangePct = useStore((s) => s.chartSettings.showChangePct !== false);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [scrollBtnPos, setScrollBtnPos] = useState({ right: 80, bottom: 40 });
 
@@ -89,9 +93,14 @@ export function useChartWidgets(
     // Pre-create spans once instead of rebuilding DOM via innerHTML every frame
     const makeLabel = (text: string) => { const spanEl = document.createElement('span'); spanEl.style.color = COLOR_TEXT; spanEl.textContent = text; return spanEl; };
     const makeVal = () => { const spanEl = document.createElement('span'); return spanEl; };
-    const oSpan = makeVal(); const hSpan = makeVal(); const lSpan = makeVal(); const cSpan = makeVal(); const chgSpan = makeVal();
+    const oSpan = makeVal(); const hSpan = makeVal(); const lSpan = makeVal(); const cSpan = makeVal(); const chgSpan = makeVal(); const pctSpan = makeVal();
     el.textContent = '';
-    el.append(makeLabel('O'), oSpan, document.createTextNode(' '), makeLabel('H'), hSpan, document.createTextNode(' '), makeLabel('L'), lSpan, document.createTextNode(' '), makeLabel('C'), cSpan, document.createTextNode(' '), chgSpan);
+    el.style.display = (showOhlc || showChangePoints || showChangePct) ? '' : 'none';
+    const sp = () => document.createTextNode(' ');
+    if (showOhlc) el.append(makeLabel('O'), oSpan, sp(), makeLabel('H'), hSpan, sp(), makeLabel('L'), lSpan, sp(), makeLabel('C'), cSpan, sp());
+    if (showChangePoints) el.append(chgSpan, sp());
+    if (showChangePct) el.append(pctSpan);
+    const colored = [oSpan, hSpan, lSpan, cSpan, chgSpan, pctSpan];
 
     let prevColor = '';
     let prevO = 0, prevH = 0, prevL = 0, prevC = 0;
@@ -108,14 +117,12 @@ export function useChartWidgets(
       lSpan.textContent = fmt(l);
       cSpan.textContent = fmt(c);
       chgSpan.textContent = `${sign}${fmt(change)}`;
+      const pct = o !== 0 ? (change / o) * 100 : 0;
+      pctSpan.textContent = `(${sign}${pct.toFixed(2)}%)`;
       // Only touch .style.color when direction changes (avoids style recalc)
       if (valColor !== prevColor) {
         prevColor = valColor;
-        oSpan.style.color = valColor;
-        hSpan.style.color = valColor;
-        lSpan.style.color = valColor;
-        cSpan.style.color = valColor;
-        chgSpan.style.color = valColor;
+        for (const s of colored) s.style.color = valColor;
       }
     }
 
@@ -135,7 +142,7 @@ export function useChartWidgets(
 
     chart.subscribeCrosshairMove(onMove);
     return () => { chart.unsubscribeCrosshairMove(onMove); };
-  }, [contract, timeframe]);
+  }, [contract, timeframe, showOhlc, showChangePoints, showChangePct]);
 
   // -- Feed crosshair price to CrosshairLabelPrimitive (always-on-top label) --
   useEffect(() => {

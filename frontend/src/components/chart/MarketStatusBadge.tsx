@@ -24,11 +24,11 @@ if (typeof document !== 'undefined' && !document.getElementById('dot-pulse-style
 export function MarketStatusBadge({ contract }: { contract: Contract }) {
   const marketType = (contract.marketType ?? 'futures') as MarketType;
 
-  // Hide for 24/7 markets — always open, badge is noise
-  if (marketType === 'crypto') return null;
+  const alwaysOpen = marketType === 'crypto';
 
   const { open, session } = useMarketStatus(marketType);
-  const holidayInfo = isHolidayToday();
+  // CME holidays don't apply to 24/7 markets
+  const holidayInfo = alwaysOpen ? { holiday: false, fullClose: false, name: '', closesAt: '' } as ReturnType<typeof isHolidayToday> : isHolidayToday();
   const [showTip, setShowTip] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const onClose = useCallback(() => setShowTip(false), []);
@@ -120,7 +120,7 @@ export function MarketStatusBadge({ contract }: { contract: Contract }) {
             {open
               ? holidayInfo.holiday && !holidayInfo.fullClose
                 ? <>Early close today at {holidayInfo.closesAt} CT. {session.countdown}</>
-                : <>Market is open. {session.countdown}</>
+                : alwaysOpen ? <>This market trades 24/7.</> : <>Market is open. {session.countdown}</>
               : holidayInfo.holiday
               ? holidayInfo.fullClose
                 ? <>Closed for {holidayInfo.name}. {session.countdown}</>
@@ -128,7 +128,8 @@ export function MarketStatusBadge({ contract }: { contract: Contract }) {
               : <>Market is closed. {session.countdown}</>}
           </p>
 
-          {/* Progress bar */}
+          {/* Progress bar + timezone — only meaningful for markets with sessions */}
+          {!alwaysOpen && (<>
           <div style={{ marginBottom: 4 }}>
             <div className="flex items-center gap-1.5 text-(--color-text-muted)">
               <span className="font-medium" style={{ minWidth: 28 }}>{session.dayLabel}</span>
@@ -168,6 +169,7 @@ export function MarketStatusBadge({ contract }: { contract: Contract }) {
           >
             Exchange timezone: ET (New York)
           </div>
+          </>)}
         </div>
       )}
     </div>

@@ -20,6 +20,12 @@ export interface ChartSettingsState {
     bgColor: string;
     gradientTopColor: string;
     gradientBottomColor: string;
+    // Chart header (top-left)
+    showSymbol: boolean;
+    showTimeframe: boolean;
+    showOhlc: boolean;
+    showChangePct: boolean;
+    showChangePoints: boolean;
 
     // Trading
     extendTradeZoneRight: boolean;
@@ -61,6 +67,11 @@ export const CHART_SETTINGS_DEFAULTS: ChartSettingsState['chartSettings'] = {
   bgColor: '#000000',
   gradientTopColor: '#1e222d',
   gradientBottomColor: '#000000',
+  showSymbol: true,
+  showTimeframe: true,
+  showOhlc: true,
+  showChangePct: true,
+  showChangePoints: true,
 
   extendTradeZoneRight: false,
   showQuickOrder: true,
