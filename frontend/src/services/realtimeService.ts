@@ -29,8 +29,11 @@ import type {
 } from '../adapters/types';
 import { setRealtimeAdapter, getRealtimeAdapter } from '../adapters/registry';
 import { createProjectXRealtimeAdapter } from '../adapters/projectx';
+import { PublicRealtimeAdapter } from '../adapters/public/publicRealtimeAdapter';
+import { createCompositeAdapter } from '../adapters/compositeAdapter';
 
-setRealtimeAdapter(createProjectXRealtimeAdapter());
+// Topstep (ProjectX) for trading instruments + public exchange feeds for view-only ones.
+setRealtimeAdapter(createCompositeAdapter(createProjectXRealtimeAdapter(), new PublicRealtimeAdapter()));
 
 // ── Delegating facade ─────────────────────────────────────────────────────
 // Consumers continue to import `realtimeService` — it proxies every call

@@ -1,5 +1,6 @@
 import api from './api';
 import { metricCollector } from './monitor/metricCollector';
+import { isViewOnlyId } from '../utils/viewOnly';
 
 export interface Bar {
   t: string;  // ISO timestamp
@@ -25,6 +26,20 @@ export interface Contract {
   pricePrecision?: number;      // decimal places for prices (derived from tickSize)
   quantityPrecision?: number;   // decimal places for quantities (0 for futures)
   takerFee?: number;            // backtest-only: per-side taker fee rate (e.g. 0.00055 = 0.055%)
+  // View-only instruments (public exchange data, no trading) — see utils/viewOnly.ts
+  viewOnly?: boolean;
+  exchange?: string;            // 'binance' | 'bybit' | …
+  exchangeLabel?: string;       // 'Binance' | 'Bybit' | …
+  market?: 'spot' | 'perpetual';
+  base?: string;                // base asset, e.g. BTC (used for the coin logo)
+  quote?: string;
+}
+
+/** One exchange the symbol picker can list view-only instruments for. */
+export interface ViewOnlyExchange {
+  id: string;
+  label: string;
+  markets: Array<'spot' | 'perpetual'>;
 }
 
 function normalizeContract(raw: Contract): Contract {
@@ -123,10 +138,12 @@ export const marketDataService = {
 
     // 4. Network fetch
     const fetchStart = performance.now();
+    // View-only instruments are served from public exchange data, not the broker gateway.
+    const path = isViewOnlyId(params.contractId) ? '/public/bars' : '/market/bars';
     const promise = api
-      .post<{ bars: Bar[]; success: boolean }>('/market/bars', params)
+      .post<{ bars: Bar[]; success: boolean }>(path, params)
       .then((res) => {
-        metricCollector.onApiCall('POST', '/market/bars', performance.now() - fetchStart, true);
+        metricCollector.onApiCall('POST', path, performance.now() - fetchStart, true);
         const bars = res.data.bars ?? [];
         if (!skipCache) {
           barsCache.set(key, { bars, ts: Date.now() });
@@ -135,8 +152,10 @@ export const marketDataService = {
         return bars;
       })
       .catch((err) => {
-        metricCollector.onApiCall('POST', '/market/bars', performance.now() - fetchStart, false);
-        throw err;
+        metricCollector.onApiCall('POST', path, performance.now() - fetchStart, false);
+        // Surface the server's reason (e.g. "timeframe not available on this exchange").
+        const reason = (err as { response?: { data?: { errorMessage?: string } } })?.response?.data?.errorMessage;
+        throw reason ? new Error(reason) : err;
       })
       .finally(() => {
         inflight.delete(key);
@@ -179,6 +198,47 @@ export const marketDataService = {
 
     searchInflight.set(key, promise);
     return promise;
+  },
+
+  /** Search view-only instruments across public exchanges. Works without any login. */
+  async searchViewOnlyContracts(
+    query: string,
+    filter: { exchange?: string; market?: 'spot' | 'perpetual' } = {},
+  ): Promise<Contract[]> {
+    const key = `pub:${query.toUpperCase()}:${filter.exchange ?? ''}:${filter.market ?? ''}`;
+    const cached = searchCache.get(key);
+    if (cached && Date.now() - cached.ts < SEARCH_CACHE_TTL) return cached.contracts;
+    const existing = searchInflight.get(key);
+    if (existing) return existing;
+
+    const params = new URLSearchParams({ q: query });
+    if (filter.exchange) params.set('exchange', filter.exchange);
+    if (filter.market) params.set('market', filter.market);
+
+    const promise = api
+      .get<{ contracts: Contract[] }>(`/public/symbols?${params.toString()}`)
+      .then((res) => {
+        const contracts = (res.data.contracts ?? []).map(normalizeContract);
+        searchCache.set(key, { contracts, ts: Date.now() });
+        return contracts;
+      })
+      .finally(() => { searchInflight.delete(key); });
+    searchInflight.set(key, promise);
+    return promise;
+  },
+
+  async getViewOnlyContract(id: string): Promise<Contract | null> {
+    try {
+      const res = await api.get<{ contract: Contract }>(`/public/contract?id=${encodeURIComponent(id)}`);
+      return res.data.contract ? normalizeContract(res.data.contract) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async listViewOnlyExchanges(): Promise<ViewOnlyExchange[]> {
+    const res = await api.get<{ exchanges: ViewOnlyExchange[] }>('/public/exchanges');
+    return res.data.exchanges ?? [];
   },
 
   async listAvailableContracts(): Promise<Contract[]> {

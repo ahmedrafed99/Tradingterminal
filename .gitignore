@@ -29,3 +29,6 @@ Thumbs.db
 scripts/venv/
 __pycache__/
 *.pyc
+
+.claude/tmp/
+backend/log/emails/

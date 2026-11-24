@@ -1,0 +1,93 @@
+# View-Only Exchanges
+
+Charts for public exchange data — **no login, no broker connection, no trading**.
+Works for guests; the Topstep connection only unlocks trading on Topstep futures.
+
+Exchanges: Binance (spot + perpetuals), Bybit (spot + perpetuals), OKX (spot + perpetuals),
+Coinbase (spot), Kraken (spot), Hyperliquid (perpetuals).
+
+## How it behaves
+
+| Situation | What the user sees |
+|-----------|--------------------|
+| Not connected | Full-width chart on a default instrument. The top bar is hidden — the chart toolbar is the only bar and carries a user-icon placeholder + settings button on its right. No order panel, no bottom panel. |
+| Connected, chart on a Topstep futures symbol | Normal trading UI. |
+| Connected, chart on a view-only symbol | Chart only (trading panels hidden, **not unmounted** — risk guard and broker streams keep running). Chart header shows the exchange name next to the instrument. |
+| Connected for the first time while the guest placeholder is showing | Placeholder is replaced by NQ. A chart the user picked is never replaced. |
+
+Hidden for view-only instruments: quick order, order/position lines, SL/TP drag, condition lines, risk guard line, price-limit lines, order panel, orders/positions/trades tabs.
+Still available: indicators, drawings, dual chart, news markers, timeframes, chart settings.
+Not available yet: order-book depth (Market Depth / footprint show nothing), backtesting on these symbols, pinning instruments.
+
+## Instrument ids
+
+`pub:<exchange>:<market>:<symbol>` — e.g. `pub:binance:perpetual:BTCUSDT`, `pub:kraken:spot:BTC/USD`.
+The `pub:` prefix is the single switch everything routes on (`frontend/src/utils/viewOnly.ts`).
+Display names: perpetuals get a `.P` suffix (`BTCUSDT.P`).
+
+## Backend — `backend/src/publicMarket/`
+
+| File | Role |
+|------|------|
+| `types.ts` | `PublicProvider` interface, `PublicContract` |
+| `providers/<exchange>.ts` | One per exchange: symbol list + candle page fetch |
+| `registry.ts` | Provider list — add an exchange by adding one line |
+| `candleEngine.ts` | Any timeframe from the exchange's native ones (picks the coarsest native interval that divides the request and aggregates), parallel time windows, retry/backoff on rate limits |
+| `symbolService.ts` | Symbol cache (10 min), search + ranking, id parse/build |
+| `routes/publicMarketRoutes.ts` | Mounted at `/public` **without** `withConnection` |
+
+Endpoints: `GET /public/exchanges`, `GET /public/symbols?q&exchange&market&limit`, `GET /public/contract?id=`, `POST /public/bars` (same body as `/market/bars`).
+The Vite dev proxy needs `/public` (already in `frontend/vite.config.ts`).
+
+### Per-exchange limits
+
+| Exchange | Notes |
+|----------|-------|
+| Binance | Spot uses `data-api.binance.vision`. 1s candles spot only. |
+| Bybit | 1000 per page. Rate limited — engine backs off and retries. |
+| OKX | 100 per page, max 30 pages (~3000 bars initial). Day/week/month use the UTC variants. |
+| Coinbase | Spot only; native 1m/5m/15m/1h/6h/1d. |
+| Kraken | Only the latest 720 candles exist — older history can't be loaded. Symbols are `BTC/USD` (WebSocket form); REST alt names are mapped inside the provider. |
+| Hyperliquid | Perpetuals only (main universe). Tick size derived from size decimals. |
+
+Tick/second charts are not available for any view-only exchange (the server answers 422 with a readable message). Weeks/months only where the exchange has them natively.
+Minimum tick size is clamped to `0.000001` (`providers/http.ts`) because the chart formats precision from `tickSize.toString()`, which breaks for exponent notation. Very low-priced coins (SHIB-style) therefore show 6 decimals at most.
+
+## Frontend — live prices
+
+Each chart opens the exchange's **public websocket directly from the browser** (no backend relay).
+
+| File | Role |
+|------|------|
+| `adapters/public/feedSpecs.ts` | Trade-stream protocol per exchange (URL, subscribe message, parser, heartbeat) |
+| `adapters/public/WsFeed.ts` | One reconnecting socket per (exchange, market), ref-counted subscriptions, resubscribe on reconnect |
+| `adapters/public/publicRealtimeAdapter.ts` | `RealtimeAdapter` that turns trades into quotes + market ticks (no account/order streams) |
+| `adapters/compositeAdapter.ts` | Routes by contract id to the broker adapter or the public adapter; fans handlers out to both |
+| `services/realtimeService.ts` | Registers the composite adapter |
+| `services/marketDataService.ts` | `retrieveBars` goes to `/public/bars` for `pub:` ids; `searchViewOnlyContracts`, `getViewOnlyContract`, `listViewOnlyExchanges` |
+
+After a socket reconnect the chart reloads history (market-reconnect event) so no candles are missing.
+Bid/ask follow the last trade (a trade stream has no book), so the bid/ask footprint is meaningless here.
+
+## UI wiring
+
+- `App.tsx` — `tradingVisible = connected && !isViewOnlyContract(active chart contract)` controls the order panel, separators and bottom panel (`contents`/`hidden` wrappers, never unmounted). Guest default chart: `constants/viewOnly.ts`.
+- `CandlestickChart.tsx` — passes `null` contract to all trading hooks for view-only instruments and shows the "View only" chip.
+- `useChartBars.ts` / `useRealtimeQuotes.ts` — treat a view-only contract as "connected"; skip the broker connect step.
+- `InstrumentSelectorPopover.tsx` + `useInstrumentSearch.ts` — Perpetuals / Spot tabs list public instruments; Futures tab asks to connect Topstep when disconnected.
+- `TopBar.tsx` — wrapped in a `hidden` div in `App.tsx` while not connected (stays mounted). `ChartToolbar.tsx` shows `UserIcon` (placeholder, no action yet) + `SettingsIcon` at its right end while not connected.
+- Logos in the picker (`constants/viewOnly.ts`, `shared/SymbolLogo.tsx`): coin logos from `assets.coincap.io` by base asset (multiplier / `k` prefixes stripped, so `1000PEPE` → pepe); exchange logos are the exchange's favicon via Google's favicon service (domain map `EXCHANGE_DOMAINS`). Both are third-party CDNs — a failed load falls back to a letter avatar.
+- `OrderPanel.tsx` — never mirrors a view-only contract into the order contract.
+
+## Adding an exchange
+
+1. `backend/src/publicMarket/providers/<id>.ts` implementing `PublicProvider`.
+2. Add it to `registry.ts`.
+3. Add its trade-stream entry to `frontend/src/adapters/public/feedSpecs.ts`.
+4. Check candles and a live trade with a quick script before shipping.
+
+## Not built yet
+
+- Guest limits / sign-up nudges (needs the account system from `DEPLOYMENT_PLAN.md`; keep limits configurable).
+- Order-book depth, backtesting on view-only symbols, pinned view-only instruments.
+- More exchanges (Kraken Futures, Coinbase International, KuCoin, Bitget, stocks/forex data).

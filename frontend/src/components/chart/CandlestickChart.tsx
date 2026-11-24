@@ -36,6 +36,7 @@ import { useFpsCounter } from './hooks/useFpsCounter';
 import { usePriceLimitLines } from './hooks/usePriceLimitLines';
 import { useRiskGuardLine } from './hooks/useRiskGuardLine';
 import { MarketStatusBadge } from './MarketStatusBadge';
+import { isViewOnlyContract } from '../../utils/viewOnly';
 import type { ChartRefs, HitTarget, PreviewLineRole, OrderLineEntry, PosDragState } from './hooks/types';
 
 export interface BacktestConfig {
@@ -343,12 +344,15 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   // -- Overlays show on whichever chart is currently selected --
   const isOrderChart = useStore((s) => s.selectedChart) === chartId;
 
-  useQuickOrder(refs, contract, timeframe, isOrderChart);
-  useOrderLines(refs, contract, isOrderChart);
-  useOverlayLabels(refs, contract, isOrderChart);
-  useConditionLines(refs, contract, timeframe);
-  usePriceLimitLines(refs, contract, chartId, loading);
-  useRiskGuardLine(refs, contract, chartId);
+  // View-only instruments have no trading: skip every order / position / risk overlay.
+  const viewOnly = isViewOnlyContract(contract);
+  const tradeContract = viewOnly ? null : contract;
+  useQuickOrder(refs, tradeContract, timeframe, isOrderChart);
+  useOrderLines(refs, tradeContract, isOrderChart);
+  useOverlayLabels(refs, tradeContract, isOrderChart);
+  useConditionLines(refs, tradeContract, timeframe);
+  usePriceLimitLines(refs, tradeContract, chartId, loading);
+  useRiskGuardLine(refs, tradeContract, chartId);
 
   const priceLimitBlocked = useStore((s) => s.priceLimitBlocked);
   const showFps = chartSettings.showFpsCounter;
@@ -412,9 +416,9 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       {contract && (
         <div className="absolute top-2 left-2 pointer-events-none select-none flex items-center gap-2" style={{ zIndex: Z.HEADER, fontFamily: FONT_FAMILY, maxWidth: 'calc(100% - 90px)' }}>
           <div ref={instrumentLabelRef} className="text-(--color-text) text-xs font-medium leading-tight whitespace-nowrap shrink-0" style={{ background: '#00000080', borderRadius: RADIUS.SM, padding: '1px 3px' }}>
-            {contract.name.replace(/[FGHJKMNQUVXZ]\d{2}$/, '')} · {timeframe.label}
+            {viewOnly ? contract.name : contract.name.replace(/[FGHJKMNQUVXZ]\d{2}$/, '')} · {timeframe.label}{viewOnly && contract.exchangeLabel ? ` · ${contract.exchangeLabel}` : ''}
           </div>
-          <MarketStatusBadge contract={contract} />
+          {!viewOnly && <MarketStatusBadge contract={contract} />}
           <div
             ref={ohlcRef}
             className="text-xs font-medium leading-tight overflow-hidden whitespace-nowrap min-w-0"

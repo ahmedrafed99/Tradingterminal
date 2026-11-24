@@ -15,11 +15,21 @@ export interface InstrumentSearchResult {
 }
 
 /**
+ * Where to search. Futures go through the broker gateway (needs a connection);
+ * view-only searches public exchange listings and works for everyone.
+ */
+export type InstrumentSearchScope =
+  | { kind: 'futures' }
+  | { kind: 'view-only'; market: 'spot' | 'perpetual'; exchange?: string };
+
+const FUTURES_SCOPE: InstrumentSearchScope = { kind: 'futures' };
+
+/**
  * Shared data/logic hook for instrument search.
  * Handles debounced contract search, pinned instrument (bookmark) resolution,
  * and bookmark toggling. UI stays in the consumer components.
  */
-export function useInstrumentSearch(): InstrumentSearchResult {
+export function useInstrumentSearch(scope: InstrumentSearchScope = FUTURES_SCOPE): InstrumentSearchResult {
   const connected = useStore((s) => s.connected);
   const pinnedInstruments = useStore((s) => s.pinnedInstruments);
   const pinInstrument = useStore((s) => s.pinInstrument);
@@ -31,9 +41,13 @@ export function useInstrumentSearch(): InstrumentSearchResult {
   const [bookmarks, setBookmarks] = useState<Contract[]>([]);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // Resolve pinned instrument symbols to Contract objects
+  const viewOnly = scope.kind === 'view-only';
+  const scopeMarket = scope.kind === 'view-only' ? scope.market : undefined;
+  const scopeExchange = scope.kind === 'view-only' ? scope.exchange : undefined;
+
+  // Resolve pinned instrument symbols to Contract objects (futures only — pins are broker symbols)
   useEffect(() => {
-    if (!connected || pinnedInstruments.length === 0) {
+    if (viewOnly || !connected || pinnedInstruments.length === 0) {
       setBookmarks([]);
       return;
     }
@@ -46,30 +60,33 @@ export function useInstrumentSearch(): InstrumentSearchResult {
       if (!cancelled) setBookmarks(resolved.filter((c): c is Contract => c !== null));
     });
     return () => { cancelled = true; };
-  }, [connected, pinnedInstruments]);
+  }, [viewOnly, connected, pinnedInstruments]);
 
-  // Debounced search
+  // Debounced search. View-only lists popular instruments even with an empty query.
   useEffect(() => {
-    if (!connected || !query.trim()) {
+    const trimmed = query.trim();
+    if (!viewOnly && (!connected || !trimmed)) {
       setResults([]);
       setSearching(false);
       return;
     }
+    let cancelled = false;
     setSearching(true);
-    setResults([]);
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       try {
-        const contracts = await marketDataService.searchContracts(query);
-        setResults(contracts.filter((c) => c.activeContract));
+        const contracts = viewOnly
+          ? await marketDataService.searchViewOnlyContracts(trimmed, { exchange: scopeExchange, market: scopeMarket })
+          : (await marketDataService.searchContracts(trimmed)).filter((c) => c.activeContract);
+        if (!cancelled) setResults(contracts);
       } catch {
-        setResults([]);
+        if (!cancelled) setResults([]);
       } finally {
-        setSearching(false);
+        if (!cancelled) setSearching(false);
       }
-    }, 300);
-    return () => clearTimeout(debounceRef.current);
-  }, [connected, query]);
+    }, trimmed ? 300 : 0);
+    return () => { cancelled = true; clearTimeout(debounceRef.current); };
+  }, [viewOnly, scopeMarket, scopeExchange, connected, query]);
 
   const isBookmarked = useCallback(
     (c: Contract) => pinnedInstruments.some((sym) => c.name.toUpperCase().startsWith(sym.toUpperCase())),
@@ -90,7 +107,7 @@ export function useInstrumentSearch(): InstrumentSearchResult {
     [pinnedInstruments, pinInstrument, unpinInstrument],
   );
 
-  const showingSearch = query.trim().length > 0;
+  const showingSearch = viewOnly || query.trim().length > 0;
   const displayList = showingSearch ? results : bookmarks;
 
   return {

@@ -49,6 +49,8 @@ export default defineConfig({
       '/auth':    { target: BACKEND, changeOrigin: true },
       '/accounts':{ target: BACKEND, changeOrigin: true },
       '/market':  { target: BACKEND, changeOrigin: true },
+      '/public':  { target: BACKEND, changeOrigin: true },
+      '/identity':{ target: BACKEND, changeOrigin: true },
       '/orders':  { target: BACKEND, changeOrigin: true },
       '/positions':{ target: BACKEND, changeOrigin: true },
       '/trades':  { target: BACKEND, changeOrigin: true },

@@ -9,6 +9,8 @@ import { createAdapter } from './adapters/factory';
 import authRoutes from './routes/authRoutes';
 import accountRoutes from './routes/accountRoutes';
 import marketDataRoutes from './routes/marketDataRoutes';
+import publicMarketRoutes from './routes/publicMarketRoutes';
+import identityRoutes from './routes/identityRoutes';
 import orderRoutes from './routes/orderRoutes';
 import positionRoutes from './routes/positionRoutes';
 import tradeRoutes from './routes/tradeRoutes';
@@ -61,8 +63,19 @@ const apiLimiter = rateLimit({
   message: { success: false, errorMessage: 'API rate limit exceeded (30/sec)' },
 });
 
+// Sign-in endpoints get a much tighter limit: slows password guessing and email spam.
+const identityLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, errorMessage: 'Too many attempts. Please wait a minute and try again.' },
+});
+
 app.use('/orders', orderLimiter);
+app.use('/identity', identityLimiter);
 app.use('/market', apiLimiter);
+app.use('/public', apiLimiter);
 app.use('/positions', apiLimiter);
 app.use('/trades', apiLimiter);
 app.use('/accounts', apiLimiter);
@@ -73,6 +86,8 @@ app.use('/accounts', apiLimiter);
 app.use('/auth', authRoutes);
 app.use('/accounts', accountRoutes);
 app.use('/market', marketDataRoutes);
+app.use('/public', publicMarketRoutes);
+app.use('/identity', identityRoutes);
 app.use('/orders', orderRoutes);
 app.use('/positions', positionRoutes);
 app.use('/trades', tradeRoutes);

@@ -16,6 +16,7 @@ import type { ChartRefs } from './types';
 import { debugLog } from '../../../utils/debugLog';
 import type { BacktestConfig } from '../CandlestickChart';
 import { getSchedule } from '../../../utils/marketHours';
+import { isViewOnlyContract } from '../../../utils/viewOnly';
 
 export function useRealtimeQuotes(
   refs: ChartRefs,
@@ -37,7 +38,8 @@ export function useRealtimeQuotes(
     let cancelled = false;
 
     async function startRealtime() {
-      if (!realtimeService.isConnected()) {
+      // View-only feeds open their own sockets on subscribe — no broker connection needed.
+      if (!isViewOnlyContract(contract) && !realtimeService.isConnected()) {
         try {
           await realtimeService.connect();
         } catch (err) {

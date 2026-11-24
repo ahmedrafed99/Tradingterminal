@@ -22,10 +22,17 @@ import { VerticalSeparator } from './components/shared/VerticalSeparator';
 import { ChevronLeft } from './components/icons/ChevronLeft';
 import { ChevronRight } from './components/icons/ChevronRight';
 import { IS_DEMO } from './adapters/demo/index';
+import { isViewOnlyContract } from './utils/viewOnly';
+import { AuthModal } from './components/auth/AuthModal';
+import { useIdentitySession } from './hooks/useIdentitySession';
+import { DEFAULT_VIEW_ONLY_CONTRACT_ID } from './constants/viewOnly';
 
 export default function App() {
   const connected = useStore((s) => s.connected);
   const settingsHydrated = useStore((s) => s.settingsHydrated);
+  // Saved-connection restore has been kicked off (so `connecting` below is trustworthy).
+  const [startupDone, setStartupDone] = useState(false);
+  const connecting = useStore((s) => s.connections.some((c) => c.status === 'connecting'));
   const settingsOpen = useStore((s) => s.settingsOpen);
   const conditionModalOpen = useStore((s) => s.conditionModalOpen);
   const bottomPanelRatio = useStore((s) => s.bottomPanelRatio);
@@ -35,6 +42,8 @@ export default function App() {
   const orderPanelOpen = useStore((s) => s.orderPanelOpen);
   const toggleOrderPanel = useStore((s) => s.toggleOrderPanel);
   const splitContainerRef = useRef<HTMLDivElement>(null);
+  // True while the chart is only the guest placeholder (not something the user chose).
+  const autoDefaultContractRef = useRef(false);
   const [transitioning, setTransitioning] = useState(false);
   const [bottomPanelHovered, setBottomPanelHovered] = useState(false);
 
@@ -49,6 +58,9 @@ export default function App() {
 
   // Poll backend for Claude-pushed drawings
   useRemoteDrawings();
+
+  // Restore the signed-in app user; handle verify / reset links from emails
+  useIdentitySession();
 
   // On mount: restore backend-connected adapters + auto-connect saved profiles
   useEffect(() => {
@@ -99,7 +111,8 @@ export default function App() {
       })
       .catch((err) => {
         console.warn('[App] Status check failed:', err instanceof Error ? err.message : err);
-      });
+      })
+      .finally(() => setStartupDone(true));
   }, []);
 
   // Listen for backend-pushed events (e.g. remote disconnect via Telegram)
@@ -131,20 +144,45 @@ export default function App() {
   useEffect(() => {
     if (!connected || !settingsHydrated) return;
     const { contract: c, orderContract: oc } = useStore.getState();
-    if (c && oc) return; // both already set
+    // The guest placeholder chart gives way to NQ once a broker connects; a chart the user picked never does.
+    const replaceGuestDefault = autoDefaultContractRef.current && isViewOnlyContract(c);
+    if (c && oc && !replaceGuestDefault) return; // both already set
     marketDataService
       .searchContracts('NQ')
       .then((contracts) => {
         const active = contracts.find((ct) => ct.activeContract);
         if (!active) return;
         const state = useStore.getState();
-        if (!state.contract) state.setContract(active);
+        if (!state.contract || replaceGuestDefault) {
+          autoDefaultContractRef.current = false;
+          state.setContract(active);
+        }
         if (!state.orderContract) state.setOrderContract(active);
       })
       .catch((err) => {
         console.error('[App] Auto-load NQ failed:', err instanceof Error ? err.message : err);
       });
   }, [connected, settingsHydrated]);
+
+  // Guests (no Topstep connection) still get a chart: load the default view-only instrument.
+  useEffect(() => {
+    if (connected || !settingsHydrated || !startupDone || connecting) return;
+    const current = useStore.getState().contract;
+    // A remembered futures chart can't load without the broker — swap in the placeholder.
+    if (current && isViewOnlyContract(current)) return;
+    marketDataService.getViewOnlyContract(DEFAULT_VIEW_ONLY_CONTRACT_ID).then((c) => {
+      const state = useStore.getState();
+      if (c && !state.connected) {
+        autoDefaultContractRef.current = true;
+        state.setContract(c);
+      }
+    });
+  }, [connected, connecting, settingsHydrated, startupDone]);
+
+  // Trading UI (order panel, orders/positions/trades) only exists for a connected broker
+  // AND a tradable instrument. View-only charts get the full width.
+  const activeChartContract = useStore((s) => (s.selectedChart === 'left' ? s.contract : s.secondContract));
+  const tradingVisible = connected && !isViewOnlyContract(activeChartContract);
 
   // Derive session trades from allTradesCache (populated by TradesTab)
   const activeAccountId = useStore((s) => s.activeAccountId);
@@ -190,12 +228,18 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen bg-(--color-bg) text-(--color-text)">
-      <TopBar />
+      {/* Guests get a single bar (the chart toolbar, which carries settings + user icon).
+          TopBar stays mounted while hidden so its account/metrics effects keep their lifecycle. */}
+      <div className={connected ? 'contents' : 'hidden'}>
+        <TopBar />
+      </div>
 
       {/* Main content area */}
       <main className="flex-1 flex flex-row min-h-0">
+        {/* Trading panels stay mounted while hidden: they own broker streams and the risk guard,
+            which must keep running if the user glances at a view-only chart mid-position. */}
         {orderPanelSide === 'left' && (
-          <>
+          <div className={tradingVisible ? 'contents' : 'hidden'}>
             <OrderPanel side="left" collapsed={!orderPanelOpen} />
             <div className="group relative w-1 flex-shrink-0 bg-(--color-panel) transition-colors">
               <div className="absolute right-0 top-0 bottom-0 w-px bg-(--color-border) group-hover:bg-(--color-text-dim) transition-colors pointer-events-none" />
@@ -212,20 +256,21 @@ export default function App() {
                 {orderPanelOpen ? <ChevronLeft /> : <ChevronRight />}
               </button>
             </div>
-          </>
+          </div>
         )}
         <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
           <ChartToolbar />
           <div ref={splitContainerRef} className="flex-1 flex flex-col min-h-0">
             <div
               style={{
-                flex: 1 - bottomPanelRatio,
+                flex: tradingVisible ? 1 - bottomPanelRatio : 1,
                 transition: transitioning ? 'flex 200ms ease' : 'none',
               }}
               className="flex flex-col min-h-0 overflow-hidden"
             >
               <ChartArea />
             </div>
+            <div className={tradingVisible ? 'contents' : 'hidden'}>
             <VerticalSeparator
               containerRef={splitContainerRef}
               collapsed={bottomPanelRatio <= 0.05}
@@ -251,10 +296,11 @@ export default function App() {
             >
               <BottomPanel />
             </div>
+            </div>
           </div>
         </div>
         {orderPanelSide === 'right' && (
-          <>
+          <div className={tradingVisible ? 'contents' : 'hidden'}>
             <div className="group relative w-1 flex-shrink-0 bg-(--color-panel) transition-colors">
               <div className="absolute left-0 top-0 bottom-0 w-px bg-(--color-border) group-hover:bg-(--color-text-dim) transition-colors pointer-events-none" />
               <button
@@ -271,11 +317,12 @@ export default function App() {
               </button>
             </div>
             <OrderPanel side="right" collapsed={!orderPanelOpen} />
-          </>
+          </div>
         )}
       </main>
 
       {settingsOpen && <SettingsModal />}
+      <AuthModal />
       {conditionModalOpen && (
         <Suspense fallback={null}>
           <ConditionModal />

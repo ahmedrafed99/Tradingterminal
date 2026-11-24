@@ -16,6 +16,7 @@ import { createLockoutSlice } from './slices/lockoutSlice';
 import { createBacktestSlice } from './slices/backtestSlice';
 import { createLiveStrategySlice } from './slices/liveStrategySlice';
 import { createRiskGuardSlice } from './slices/riskGuardSlice';
+import { createIdentitySlice } from './slices/identitySlice';
 
 // Slice types
 import type { ConnectionSlice } from './slices/connectionSlice';
@@ -32,6 +33,7 @@ import type { LockoutSlice } from './slices/lockoutSlice';
 import type { BacktestSlice } from './slices/backtestSlice';
 import type { LiveStrategySlice } from './slices/liveStrategySlice';
 import type { RiskGuardSlice } from './slices/riskGuardSlice';
+import type { IdentitySlice } from './slices/identitySlice';
 
 // Re-export commonly used types so consumers don't need to change imports
 export type { Timeframe } from './slices/instrumentSlice';
@@ -43,10 +45,10 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 23;
+const STORE_VERSION = 24;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
-  & DrawingsSlice & LayoutSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice;
+  & DrawingsSlice & LayoutSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice;
 
 export const useStore = create<Store>()(
   persist(
@@ -65,6 +67,7 @@ export const useStore = create<Store>()(
       ...createBacktestSlice(set as any),
       ...createLiveStrategySlice(set as any),
       ...createRiskGuardSlice(set as any),
+      ...createIdentitySlice(set as any),
     }),
     {
       name: 'chart-store',

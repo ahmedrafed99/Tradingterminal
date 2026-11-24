@@ -186,3 +186,7 @@ This will drive:
 |----------|--------|----------|--------------|-------------|
 | [ProjectX](projectx.md) | ✅ Live | Futures | SignalR proxy | API key + username → JWT |
 | [Hyperliquid](hyperliquid.md) | 🔄 Backend complete, frontend pending | Crypto | Native WebSocket | Private key → EIP-712 signing |
+| Binance, Bybit, OKX, Coinbase, Kraken, Hyperliquid (public data) | ✅ View-only | Crypto | Public WebSocket from the browser | None — see [view-only-exchanges](../shared/view-only-exchanges/README.md) |
+
+> View-only exchanges do **not** use the `ExchangeAdapter` pattern above: they are `PublicProvider`s
+> (`backend/src/publicMarket/`) with no auth, orders, positions or trades.

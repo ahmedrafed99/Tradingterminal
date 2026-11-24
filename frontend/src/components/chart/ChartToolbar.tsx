@@ -5,6 +5,8 @@ import { TimeframePicker } from '../shared/TimeframePicker';
 import { Checkbox } from '../shared/Checkbox';
 import { Popover } from '../shared/Popover';
 import { InstrumentSelectorPopover } from '../InstrumentSelectorPopover';
+import { SettingsIcon } from '../icons/SettingsIcon';
+import { AccountMenu } from '../auth/AccountMenu';
 import { getChartEntry, type ChartEntry, type ScreenshotOptions } from './screenshot/chartRegistry';
 import { addTimeBanner } from './screenshot/addTimeBanner';
 import { getSchedule, type MarketType } from '../../utils/marketHours';
@@ -209,6 +211,9 @@ export function ChartToolbar() {
     const setRight = s.setSecondTimeframe;
     return s.selectedChart === 'left' ? setLeft : setRight;
   });
+
+  const connected = useStore((s) => s.connected);
+  const setSettingsOpen = useStore((s) => s.setSettingsOpen);
 
   const marketType = useStore((s) => s.contract?.marketType ?? 'futures') as MarketType;
   const { time: nyClock, marketOpen, is24h } = useNYClock(marketType);
@@ -465,6 +470,25 @@ export function ChartToolbar() {
           {nyClock}
         </span>
       </div>
+
+      {/* Account area — only here while the top bar is hidden (not connected) */}
+      {!connected && (
+        <div className="flex items-stretch self-stretch">
+          <AccountMenu
+            size={CHART_ICON_SIZE}
+            className="self-stretch flex items-center rounded text-(--color-text-muted) hover:bg-(--color-border) hover:text-(--color-text) transition-colors"
+            style={{ paddingLeft: 12, paddingRight: 12 }}
+          />
+          <button
+            onClick={() => setSettingsOpen(true)}
+            className="self-stretch flex items-center rounded text-(--color-text-muted) hover:bg-(--color-border) hover:text-(--color-text) transition-colors"
+            style={{ paddingLeft: 12, paddingRight: 12 }}
+            title="Settings"
+          >
+            <SettingsIcon size={CHART_ICON_SIZE} />
+          </button>
+        </div>
+      )}
 
       {snapshotOpen && (
         <Suspense fallback={null}>

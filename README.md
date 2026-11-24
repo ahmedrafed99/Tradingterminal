@@ -80,6 +80,11 @@ docs/
 | ProjectX adapter specifics                  | `docs/exchange-adapters/projectx.md` |
 | Hyperliquid adapter specifics               | `docs/exchange-adapters/hyperliquid.md` |
 | Hyperliquid API reference                   | `docs/crypto/hyperliquid/` |
+| View-only exchanges (Binance, Bybit, OKX, Coinbase, Kraken, Hyperliquid — charts without login/trading) | `docs/shared/view-only-exchanges/` |
+| Guest mode / hiding trading UI for view-only charts | `docs/shared/view-only-exchanges/` → How it behaves |
+| User accounts: sign-up, sign-in, Google, email confirmation, password reset | `docs/shared/accounts/` |
+| Enabling Google sign-in / real email / running accounts locally | `docs/shared/accounts/` → Running locally |
+| Going live: hosting setup + pre-launch checklist | `docs/deployment-checklist.md` (what to build: `DEPLOYMENT_PLAN.md`) |
 | ProjectX connection / API credentials       | `docs/futures/api-settings/` |
 | **Backtesting** | |
 | Strategy Lab overview + data pipeline       | `docs/shared/backtest/` |

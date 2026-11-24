@@ -1,21 +1,28 @@
-import { useState, useEffect, useRef } from 'react';
-import type { Contract } from '../services/marketDataService';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { marketDataService, type Contract, type ViewOnlyExchange } from '../services/marketDataService';
 import { useStore } from '../store/useStore';
-import { useInstrumentSearch } from '../hooks/useInstrumentSearch';
+import { useInstrumentSearch, type InstrumentSearchScope } from '../hooks/useInstrumentSearch';
 import { useClickOutside } from '../hooks/useClickOutside';
+import { isViewOnlyContract } from '../utils/viewOnly';
+import { coinLogoUrl, exchangeLogoUrl } from '../constants/viewOnly';
+import { SymbolLogo } from './shared/SymbolLogo';
 import { RADIUS, SHADOW, Z } from '../constants/layout';
 
 const EXCHANGE_LOGOS: Record<string, string> = {
   ProjectX: 'https://s2fassets.s3.us-east-1.amazonaws.com/projectx-login.png',
 };
 
+/** `market` set = view-only instruments from public exchange data; null = broker futures. */
 const CATEGORIES = [
-  { id: 'futures',    label: 'Futures',    exchanges: ['ProjectX'], disabled: false },
-  { id: 'perpetuals', label: 'Perpetuals', exchanges: [] as string[], disabled: true },
-  { id: 'spot',       label: 'Spot',       exchanges: [] as string[], disabled: true },
-  { id: 'stocks',     label: 'Stocks',     exchanges: [] as string[], disabled: true },
-  { id: 'cfd',        label: 'CFD',        exchanges: [] as string[], disabled: true },
+  { id: 'futures',    label: 'Futures',    market: null,        disabled: false },
+  { id: 'perpetuals', label: 'Perpetuals', market: 'perpetual', disabled: false },
+  { id: 'spot',       label: 'Spot',       market: 'spot',      disabled: false },
+  { id: 'stocks',     label: 'Stocks',     market: null,        disabled: true },
+  { id: 'cfd',        label: 'CFD',        market: null,        disabled: true },
 ] as const;
+
+const BROKER_EXCHANGES = ['ProjectX'];
+const ALL_EXCHANGES = '';
 
 function StarIcon({ filled }: { filled: boolean }) {
   return filled ? (
@@ -46,18 +53,42 @@ export function InstrumentSelectorPopover() {
     s.selectedChart === 'left' ? s.setContract : s.setSecondContract,
   );
 
+  const connected = useStore((s) => s.connected);
+
   const [open, setOpen] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<string>('futures');
-  const [activeExchange, setActiveExchange] = useState<string>('ProjectX');
+  // Open on the category of the instrument currently on the chart.
+  const [activeCategory, setActiveCategory] = useState<string>(() =>
+    isViewOnlyContract(contract) ? (contract?.market === 'spot' ? 'spot' : 'perpetuals') : 'futures',
+  );
+  const [activeExchange, setActiveExchange] = useState<string>(
+    isViewOnlyContract(contract) ? ALL_EXCHANGES : BROKER_EXCHANGES[0],
+  );
+  const [viewOnlyExchanges, setViewOnlyExchanges] = useState<ViewOnlyExchange[]>([]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const currentCategory = CATEGORIES.find((c) => c.id === activeCategory);
+  const categoryMarket = currentCategory?.market ?? null;
+
+  // What to search: public exchange listings for Perpetuals/Spot, the broker for Futures.
+  const scope: InstrumentSearchScope = useMemo(
+    () => categoryMarket
+      ? { kind: 'view-only', market: categoryMarket, exchange: activeExchange || undefined }
+      : { kind: 'futures' },
+    [categoryMarket, activeExchange],
+  );
 
   const {
     query, setQuery, searching, results,
     showingSearch, displayList, bookmarks,
     isBookmarked, toggleBookmark,
-  } = useInstrumentSearch();
+  } = useInstrumentSearch(scope);
+
+  useEffect(() => {
+    if (!open || viewOnlyExchanges.length > 0) return;
+    marketDataService.listViewOnlyExchanges().then(setViewOnlyExchanges).catch(() => { /* picker still works for futures */ });
+  }, [open, viewOnlyExchanges.length]);
 
   useClickOutside(containerRef, open, () => setOpen(false));
 
@@ -76,8 +107,15 @@ export function InstrumentSelectorPopover() {
     setOpen(false);
   }
 
-  const currentCategory = CATEGORIES.find((c) => c.id === activeCategory);
-  const exchanges = currentCategory?.exchanges ?? [];
+  // Exchange chips: broker for Futures; for Perpetuals/Spot, every exchange offering that market.
+  const exchangeOptions: Array<{ id: string; label: string }> = categoryMarket
+    ? [
+        { id: ALL_EXCHANGES, label: 'All' },
+        ...viewOnlyExchanges
+          .filter((x) => x.markets.includes(categoryMarket))
+          .map((x) => ({ id: x.id, label: x.label })),
+      ]
+    : BROKER_EXCHANGES.map((x) => ({ id: x, label: x }));
 
   return (
     <div ref={containerRef} className="relative" style={{ marginLeft: '8px' }}>
@@ -143,8 +181,8 @@ export function InstrumentSelectorPopover() {
                 onClick={() => {
                   if (cat.disabled) return;
                   setActiveCategory(cat.id);
-                  const exs = cat.exchanges;
-                  setActiveExchange(exs.length > 0 ? exs[0] : '');
+                  setQuery('');
+                  setActiveExchange(cat.market ? ALL_EXCHANGES : BROKER_EXCHANGES[0]);
                 }}
                 disabled={cat.disabled}
                 className={`text-xs font-medium transition-colors ${
@@ -163,23 +201,25 @@ export function InstrumentSelectorPopover() {
           </div>
 
           {/* Exchange filter row */}
-          {exchanges.length > 0 && (
-            <div className="flex items-center gap-1" style={{ padding: '6px 20px 0' }}>
-              {exchanges.map((ex) => (
+          {exchangeOptions.length > 1 || !categoryMarket ? (
+            <div className="flex items-center gap-1 flex-wrap" style={{ padding: '6px 20px 0' }}>
+              {exchangeOptions.map((ex) => (
                 <button
-                  key={ex}
-                  onClick={() => setActiveExchange(ex)}
+                  key={ex.id || 'all'}
+                  onClick={() => setActiveExchange(ex.id)}
                   className={`text-xs font-medium transition-colors ${
-                    ex === activeExchange ? 'text-white' : 'text-(--color-text-muted) hover:text-(--color-text)'
+                    ex.id === activeExchange ? 'text-white' : 'text-(--color-text-muted) hover:text-(--color-text)'
                   }`}
-                  style={{ padding: '3px 10px', borderRadius: RADIUS.XL, border: 'none', cursor: 'pointer', background: ex === activeExchange ? 'var(--color-border)' : 'transparent', display: 'flex', alignItems: 'center', gap: 5 }}
+                  style={{ padding: '3px 10px', borderRadius: RADIUS.XL, border: 'none', cursor: 'pointer', background: ex.id === activeExchange ? 'var(--color-border)' : 'transparent', display: 'flex', alignItems: 'center', gap: 5 }}
                 >
-                  {EXCHANGE_LOGOS[ex] && <img src={EXCHANGE_LOGOS[ex]} alt={ex} style={{ width: 14, height: 14, objectFit: 'contain', borderRadius: 2 }} />}
-                  {ex}
+                  {categoryMarket
+                    ? ex.id !== ALL_EXCHANGES && <SymbolLogo src={exchangeLogoUrl(ex.id)} label={ex.label} size={14} round={false} />
+                    : EXCHANGE_LOGOS[ex.id] && <img src={EXCHANGE_LOGOS[ex.id]} alt={ex.label} style={{ width: 14, height: 14, objectFit: 'contain', borderRadius: 2 }} />}
+                  {ex.label}
                 </button>
               ))}
             </div>
-          )}
+          ) : null}
 
           <div style={{ height: 8 }} />
           <hr style={{ border: 'none', borderTop: '1px solid var(--color-border)', margin: '0 5%' }} />
@@ -192,7 +232,14 @@ export function InstrumentSelectorPopover() {
             {showingSearch && !searching && results.length === 0 && (
               <div className="px-3 py-6 text-sm text-(--color-text-muted) text-center">No results</div>
             )}
-            {!showingSearch && bookmarks.length === 0 && (
+            {!categoryMarket && !connected && (
+              <div className="px-3 py-6 text-sm text-(--color-text-muted) text-center">
+                Connect your Topstep account to trade futures.
+                <br />
+                Perpetuals and Spot are available to view without connecting.
+              </div>
+            )}
+            {!showingSearch && bookmarks.length === 0 && (categoryMarket || connected) && (
               <div className="px-3 py-6 text-sm text-(--color-text-muted) text-center">Type to search instruments</div>
             )}
             {displayList.map((c) => {
@@ -205,13 +252,20 @@ export function InstrumentSelectorPopover() {
                   style={{ padding: '10px 12px', borderRadius: RADIUS.LG }}
                   onClick={() => handleSelect(c)}
                 >
-                  <button
-                    onClick={(e) => toggleBookmark(c, e)}
-                    className="p-0.5 hover:opacity-80 transition-opacity"
-                    style={{ marginRight: 12, background: 'none', border: 'none', cursor: 'pointer' }}
-                  >
-                    <StarIcon filled={bookmarked} />
-                  </button>
+                  {/* Pins are broker symbols — view-only instruments show the coin logo instead */}
+                  {isViewOnlyContract(c) ? (
+                    <span style={{ marginRight: 12 }}>
+                      <SymbolLogo src={coinLogoUrl(c.base)} label={c.base ?? c.name} size={28} />
+                    </span>
+                  ) : (
+                    <button
+                      onClick={(e) => toggleBookmark(c, e)}
+                      className="p-0.5 hover:opacity-80 transition-opacity"
+                      style={{ marginRight: 12, background: 'none', border: 'none', cursor: 'pointer' }}
+                    >
+                      <StarIcon filled={bookmarked} />
+                    </button>
+                  )}
                   <div className="flex-1 min-w-0">
                     <div className={`text-sm font-medium ${active ? 'text-(--color-warning)' : 'text-(--color-text)'}`}>
                       {c.name}
@@ -219,8 +273,17 @@ export function InstrumentSelectorPopover() {
                     <div className="text-xs text-(--color-text-muted) truncate">{c.description}</div>
                   </div>
                   <div className="flex items-center gap-1.5 text-xs text-(--color-text-muted)" style={{ marginLeft: 12, flexShrink: 0 }}>
-                    <span>{currentCategory?.label ?? 'Futures'} · {activeExchange || 'ProjectX'}</span>
-                    {EXCHANGE_LOGOS[activeExchange] && <img src={EXCHANGE_LOGOS[activeExchange]} alt={activeExchange} style={{ width: 14, height: 14, objectFit: 'contain', borderRadius: 2 }} />}
+                    {isViewOnlyContract(c) ? (
+                      <>
+                        <span>{c.exchangeLabel}</span>
+                        <SymbolLogo src={exchangeLogoUrl(c.exchange)} label={c.exchangeLabel ?? ''} size={20} />
+                      </>
+                    ) : (
+                      <>
+                        <span>{currentCategory?.label ?? 'Futures'} · {activeExchange || BROKER_EXCHANGES[0]}</span>
+                        {EXCHANGE_LOGOS[activeExchange] && <img src={EXCHANGE_LOGOS[activeExchange]} alt={activeExchange} style={{ width: 14, height: 14, objectFit: 'contain', borderRadius: 2 }} />}
+                      </>
+                    )}
                   </div>
                 </div>
               );

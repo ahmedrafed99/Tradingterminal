@@ -13,6 +13,7 @@ import { resolvePreviewConfig } from '../chart/hooks/resolvePreviewConfig';
 import { pointsToPrice } from '../../utils/instrument';
 import { OrderType, OrderSide, OrderStatus, PositionType } from '../../types/enums';
 import { debugLog } from '../../utils/debugLog';
+import { isViewOnlyContract } from '../../utils/viewOnly';
 if (import.meta.env.DEV) debugLog.enable();
 import { showToast, errorMessage } from '../../utils/toast';
 import { audioService } from '../../services/audioService';
@@ -228,8 +229,9 @@ export function OrderPanel({ side = 'left', collapsed = false }: { side?: 'left'
   const activeChartContract = useStore((s) =>
     s.selectedChart === 'left' ? s.contract : s.secondContract,
   );
+  // View-only instruments can't be ordered — keep the last tradable contract in the panel.
   useEffect(() => {
-    if (activeChartContract) setOrderContract(activeChartContract);
+    if (activeChartContract && !isViewOnlyContract(activeChartContract)) setOrderContract(activeChartContract);
   }, [activeChartContract, setOrderContract]);
 
   const subscribedAccountRef = useRef<string | null>(null);

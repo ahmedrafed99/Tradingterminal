@@ -1,6 +1,65 @@
 {
   "components": [
     {
+      "name": "UserAccounts",
+      "keywords": ["account", "sign in", "sign up", "login", "logout", "register", "google", "password", "reset", "verify", "email confirmation", "session", "identity", "user icon", "auth modal"],
+      "files": [
+        "backend/src/identity/db.ts",
+        "backend/src/identity/crypto.ts",
+        "backend/src/identity/mailer.ts",
+        "backend/src/identity/google.ts",
+        "backend/src/identity/identityService.ts",
+        "backend/src/routes/identityRoutes.ts",
+        "frontend/src/services/identityService.ts",
+        "frontend/src/store/slices/identitySlice.ts",
+        "frontend/src/hooks/useIdentitySession.ts",
+        "frontend/src/components/auth/AuthModal.tsx",
+        "frontend/src/components/auth/GoogleSignInButton.tsx",
+        "frontend/src/components/auth/AccountMenu.tsx",
+        "frontend/src/components/chart/ChartToolbar.tsx",
+        "frontend/src/components/TopBar.tsx"
+      ],
+      "dependencies": [
+        "shared/Modal, Button, Dropdown, MenuItem",
+        "api client (interceptor already converts failed responses to Errors with the server message)"
+      ],
+      "notes": "App users, not broker accounts (those are /accounts). Local mode: SQLite + dev email outbox (backend/log/emails, link also shown in the modal). Google button hidden until GOOGLE_CLIENT_ID is set in backend/.env. Session = httpOnly cookie tt_session. Two AccountMenu copies exist (toolbar + hidden top bar) — only one is visible at a time. See docs/shared/accounts/."
+    },
+    {
+      "name": "ViewOnlyExchanges",
+      "keywords": ["view only", "view-only", "guest", "public data", "binance", "bybit", "okx", "coinbase", "kraken", "hyperliquid", "crypto", "perpetuals", "spot", "no login", "pub:", "trading disabled", "hide order panel"],
+      "files": [
+        "backend/src/publicMarket/types.ts",
+        "backend/src/publicMarket/registry.ts",
+        "backend/src/publicMarket/candleEngine.ts",
+        "backend/src/publicMarket/symbolService.ts",
+        "backend/src/publicMarket/providers/",
+        "backend/src/routes/publicMarketRoutes.ts",
+        "frontend/src/utils/viewOnly.ts",
+        "frontend/src/constants/viewOnly.ts",
+        "frontend/src/adapters/public/WsFeed.ts",
+        "frontend/src/adapters/public/feedSpecs.ts",
+        "frontend/src/adapters/public/publicRealtimeAdapter.ts",
+        "frontend/src/adapters/compositeAdapter.ts",
+        "frontend/src/services/marketDataService.ts",
+        "frontend/src/services/realtimeService.ts",
+        "frontend/src/App.tsx",
+        "frontend/src/components/InstrumentSelectorPopover.tsx",
+        "frontend/src/hooks/useInstrumentSearch.ts",
+        "frontend/src/components/chart/CandlestickChart.tsx",
+        "frontend/src/components/chart/hooks/useChartBars.ts",
+        "frontend/src/components/chart/hooks/useRealtimeQuotes.ts",
+        "frontend/src/components/TopBar.tsx",
+        "frontend/vite.config.ts"
+      ],
+      "dependencies": [
+        "RealtimeAdapter (composite routes by contract id prefix 'pub:')",
+        "CandlestickChart (null contract to trading hooks when view-only)",
+        "App (tradingVisible hides order panel + bottom panel without unmounting)"
+      ],
+      "notes": "Instrument ids are pub:<exchange>:<market>:<symbol>. Backend /public/* has no withConnection. Live prices come from each exchange's public websocket straight from the browser. Trading panels stay mounted (hidden) so the risk guard keeps running. New exchange = provider + registry line + feedSpecs entry. See docs/shared/view-only-exchanges/."
+    },
+    {
       "name": "FRVP",
       "keywords": ["frvp", "rfvp", "volume profile", "fixed range", "poc", "anchor", "range", "placement", "offset", "volume bars"],
       "files": [

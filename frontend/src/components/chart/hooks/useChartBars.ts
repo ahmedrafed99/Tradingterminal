@@ -3,6 +3,7 @@ import type { Contract } from '../../../services/marketDataService';
 import type { Timeframe } from '../../../store/useStore';
 import { useStore } from '../../../store/useStore';
 import { realtimeService } from '../../../services/realtimeService';
+import { isViewOnlyContract } from '../../../utils/viewOnly';
 import type { ChartRefs } from './types';
 import type { BacktestConfig } from '../CandlestickChart';
 import { useHistoricalBars } from './useHistoricalBars';
@@ -17,7 +18,9 @@ export function useChartBars(
   timeframe: Timeframe,
   backtestConfig?: BacktestConfig,
 ): { loading: boolean; error: string | null } {
-  const connected = useStore((s) => s.connected);
+  // View-only instruments load from public exchange data and need no broker connection.
+  const brokerConnected = useStore((s) => s.connected);
+  const connected = brokerConnected || isViewOnlyContract(contract);
 
   // Accumulated trade volume map for anchor-mode FRVP drawings (price → contracts traded).
   // Shared: written on historical load, updated per tick in realtime.
