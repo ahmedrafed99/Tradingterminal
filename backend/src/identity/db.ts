@@ -41,6 +41,13 @@ export function getIdentityDb(): Database.Database {
       kind       TEXT    NOT NULL CHECK (kind IN ('verify', 'reset')),
       expires_at INTEGER NOT NULL
     );
+
+    -- One row per account: that user's saved settings, drawings and watchlist (a JSON document).
+    CREATE TABLE IF NOT EXISTS user_settings (
+      user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      data       TEXT    NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
   `);
   console.log('[identity] SQLite initialised →', DB_PATH);
   return db;

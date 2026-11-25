@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { validateBody } from '../validate';
 import { getGoogleClientId } from '../identity/google';
+import { readSessionToken, SESSION_COOKIE } from '../identity/session';
 import {
   IdentityError, SESSION_TTL_MS, MIN_PASSWORD_LENGTH,
   emailStatus, signUp, logIn, googleSignIn, verifyEmail, resendVerification, requestPasswordReset, resetPassword,
@@ -13,17 +14,7 @@ import {
  * The session is an httpOnly cookie, so page scripts can never read it.
  */
 const router = Router();
-const COOKIE = 'tt_session';
-
-function readSessionToken(req: Request): string | undefined {
-  const header = req.headers.cookie;
-  if (!header) return undefined;
-  for (const part of header.split(';')) {
-    const [name, ...rest] = part.trim().split('=');
-    if (name === COOKIE) return decodeURIComponent(rest.join('='));
-  }
-  return undefined;
-}
+const COOKIE = SESSION_COOKIE;
 
 function setSessionCookie(res: Response, token: string): void {
   res.cookie(COOKIE, token, {

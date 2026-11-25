@@ -46,6 +46,11 @@
         "frontend/src/App.tsx",
         "frontend/src/components/InstrumentSelectorPopover.tsx",
         "frontend/src/hooks/useInstrumentSearch.ts",
+        "frontend/src/components/watchlist/WatchlistPanel.tsx",
+        "frontend/src/components/watchlist/WatchlistAddSearch.tsx",
+        "frontend/src/components/watchlist/WatchlistSettingsMenu.tsx",
+        "frontend/src/components/shared/RadioOption.tsx",
+        "frontend/src/hooks/useWatchlistQuotes.ts",
         "frontend/src/components/chart/CandlestickChart.tsx",
         "frontend/src/components/chart/hooks/useChartBars.ts",
         "frontend/src/components/chart/hooks/useRealtimeQuotes.ts",
@@ -57,7 +62,7 @@
         "CandlestickChart (null contract to trading hooks when view-only)",
         "App (tradingVisible hides order panel + bottom panel without unmounting)"
       ],
-      "notes": "Instrument ids are pub:<exchange>:<market>:<symbol>. Backend /public/* has no withConnection. Live prices come from each exchange's public websocket straight from the browser. Trading panels stay mounted (hidden) so the risk guard keeps running. New exchange = provider + registry line + feedSpecs entry. See docs/shared/view-only-exchanges/."
+      "notes": "Instrument ids are pub:<exchange>:<market>:<symbol>. Backend /public/* has no withConnection. Live prices come from each exchange's public websocket straight from the browser. Trading panels stay mounted (hidden) so the risk guard keeps running. New exchange = provider + registry line + feedSpecs entry. Right-edge WatchlistPanel (collapsible, resizable; "…" settings menu = group by / columns / symbol display, stored in watchlistSettings; live Last + Chg vs previous daily close via useWatchlistQuotes; PublicRealtimeAdapter subscriptions are ref-counted). Picker also has a Watchlist tab (store.watchlist = starred contracts; useInstrumentSearch scope 'none' skips searching). Settings (drawings, watchlist…) are saved per account via backend/src/routes/settingsRoutes.ts + identity/session.ts requireUser; guests = browser only. See docs/shared/view-only-exchanges/ and docs/shared/settings-persistence/."
     },
     {
       "name": "FRVP",

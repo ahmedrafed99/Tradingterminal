@@ -86,6 +86,24 @@ Bid/ask follow the last trade (a trade stream has no book), so the bid/ask footp
 3. Add its trade-stream entry to `frontend/src/adapters/public/feedSpecs.ts`.
 4. Check candles and a live trade with a quick script before shipping.
 
+## Watchlist
+
+### Side panel (TradingView-style)
+
+A collapsible **Watchlist** panel on the right edge of the app (`components/watchlist/WatchlistPanel.tsx`).
+- Columns: Symbol, Last, Chg, Chg%. Last is live from the exchange websocket; Chg is vs. the **previous daily close** (fetched from 1D bars, refreshed every 5 min).
+- `+` opens an inline search (`WatchlistAddSearch.tsx`) — click a result to add/remove it. Hover a row → X removes it. Click a row → opens it on the selected chart.
+- Sits below the chart toolbar (the toolbar spans the full width; `App.tsx` renders it above all side panels). A static right-edge rail (always visible) holds the bookmark-star icon (`icons/WatchlistIcon.tsx`); click it (or the panel's chevron) to show/hide the panel, which opens to the rail's left. Drag the left edge to resize (240–520px).
+- **Settings menu (`…` in the header, `WatchlistSettingsMenu.tsx`):** Group by (No group / Exchange / Market: Spot or Perpetual — shown as section headings), Customize columns (Last, Change, Change %), Symbol display (Logo on/off; Symbol or Name). Stored as `watchlistSettings` (defaults in `layoutSlice.ts`). Uses the shared `RadioOption` control.
+- Not in the menu yet (TradingView has them): Table view toggle, custom sections, Volume / Extended hours columns, grouping by currency/sector.
+- Open/closed state and width (`watchlistOpen`, `watchlistWidth`) are saved with the settings.
+- Live prices: `hooks/useWatchlistQuotes.ts`. Quote subscriptions in `PublicRealtimeAdapter` are ref-counted, so the panel and the chart can watch the same symbol without cancelling each other.
+- Not built yet: sections/multiple lists, drag-to-reorder, exchange logo per row, flagging, futures symbols in the panel.
+
+### Picker tab / stars
+
+The symbol picker also has a **Watchlist** tab, and a star on each Perpetuals/Spot row. Both edit the same list. Stored as `watchlist` (full contracts) in the store and saved with the account's settings. Broker futures keep their separate pin stars.
+
 ## Not built yet
 
 - Guest limits / sign-up nudges (needs the account system from `DEPLOYMENT_PLAN.md`; keep limits configurable).

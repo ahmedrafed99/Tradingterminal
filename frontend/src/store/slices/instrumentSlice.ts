@@ -33,6 +33,9 @@ export interface InstrumentSlice {
   pinnedTimeframes: Timeframe[];
   customTimeframes: Timeframe[];
   pinnedInstruments: string[];
+  /** Starred instruments (full contracts, so no lookup is needed to show or open them). Saved per account. */
+  watchlist: Contract[];
+  toggleWatchlist: (contract: Contract) => void;
   setContract: (contract: Contract) => void;
   setTimeframe: (tf: Timeframe) => void;
   pinTimeframe: (tf: Timeframe) => void;
@@ -54,6 +57,13 @@ export const createInstrumentSlice = (set: Set): InstrumentSlice => ({
   pinnedTimeframes: DEFAULT_PINNED,
   customTimeframes: [],
   pinnedInstruments: ['NQ', 'MNQ'],
+  watchlist: [],
+  toggleWatchlist: (contract) =>
+    set((s) => ({
+      watchlist: s.watchlist.some((w) => w.id === contract.id)
+        ? s.watchlist.filter((w) => w.id !== contract.id)
+        : [...s.watchlist, contract],
+    })),
   setContract: (contract) => set({ contract }),
   setTimeframe: (timeframe) => set({ timeframe }),
   pinTimeframe: (tf) =>

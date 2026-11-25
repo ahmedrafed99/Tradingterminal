@@ -20,7 +20,9 @@ export interface InstrumentSearchResult {
  */
 export type InstrumentSearchScope =
   | { kind: 'futures' }
-  | { kind: 'view-only'; market: 'spot' | 'perpetual'; exchange?: string };
+  | { kind: 'view-only'; market: 'spot' | 'perpetual'; exchange?: string }
+  /** No searching (e.g. the watchlist tab lists saved instruments instead). */
+  | { kind: 'none' };
 
 const FUTURES_SCOPE: InstrumentSearchScope = { kind: 'futures' };
 
@@ -42,6 +44,7 @@ export function useInstrumentSearch(scope: InstrumentSearchScope = FUTURES_SCOPE
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const viewOnly = scope.kind === 'view-only';
+  const idle = scope.kind === 'none';
   const scopeMarket = scope.kind === 'view-only' ? scope.market : undefined;
   const scopeExchange = scope.kind === 'view-only' ? scope.exchange : undefined;
 
@@ -65,7 +68,7 @@ export function useInstrumentSearch(scope: InstrumentSearchScope = FUTURES_SCOPE
   // Debounced search. View-only lists popular instruments even with an empty query.
   useEffect(() => {
     const trimmed = query.trim();
-    if (!viewOnly && (!connected || !trimmed)) {
+    if (idle || (!viewOnly && (!connected || !trimmed))) {
       setResults([]);
       setSearching(false);
       return;
@@ -86,7 +89,7 @@ export function useInstrumentSearch(scope: InstrumentSearchScope = FUTURES_SCOPE
       }
     }, trimmed ? 300 : 0);
     return () => { cancelled = true; clearTimeout(debounceRef.current); };
-  }, [viewOnly, scopeMarket, scopeExchange, connected, query]);
+  }, [idle, viewOnly, scopeMarket, scopeExchange, connected, query]);
 
   const isBookmarked = useCallback(
     (c: Contract) => pinnedInstruments.some((sym) => c.name.toUpperCase().startsWith(sym.toUpperCase())),

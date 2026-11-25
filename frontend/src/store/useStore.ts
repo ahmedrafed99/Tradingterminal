@@ -17,6 +17,7 @@ import { createBacktestSlice } from './slices/backtestSlice';
 import { createLiveStrategySlice } from './slices/liveStrategySlice';
 import { createRiskGuardSlice } from './slices/riskGuardSlice';
 import { createIdentitySlice } from './slices/identitySlice';
+import { WATCHLIST_SETTINGS_DEFAULTS } from './slices/layoutSlice';
 
 // Slice types
 import type { ConnectionSlice } from './slices/connectionSlice';
@@ -45,7 +46,7 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 25;
+const STORE_VERSION = 26;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
   & DrawingsSlice & LayoutSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice;
@@ -94,6 +95,11 @@ export const useStore = create<Store>()(
         ...current,
         ...persisted,
         chartSettings: { ...CHART_SETTINGS_DEFAULTS, ...(persisted?.chartSettings ?? {}) },
+        watchlistSettings: {
+          ...WATCHLIST_SETTINGS_DEFAULTS,
+          ...(persisted?.watchlistSettings ?? {}),
+          columns: { ...WATCHLIST_SETTINGS_DEFAULTS.columns, ...(persisted?.watchlistSettings?.columns ?? {}) },
+        },
       }),
       // Only persist settings-like data, not live state
       partialize: (s) => ({
@@ -102,6 +108,10 @@ export const useStore = create<Store>()(
         timeframe: s.timeframe,
         pinnedTimeframes: s.pinnedTimeframes,
         pinnedInstruments: s.pinnedInstruments,
+        watchlist: s.watchlist,
+        watchlistOpen: s.watchlistOpen,
+        watchlistWidth: s.watchlistWidth,
+        watchlistSettings: s.watchlistSettings,
         orderSize: s.orderSize,
         bracketPresets: s.bracketPresets,
         activePresetId: s.activePresetId,

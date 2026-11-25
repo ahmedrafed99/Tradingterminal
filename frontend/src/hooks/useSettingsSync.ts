@@ -17,6 +17,10 @@ function getPersistedState() {
     timeframe: store.timeframe,
     pinnedTimeframes: store.pinnedTimeframes,
     pinnedInstruments: store.pinnedInstruments,
+    watchlist: store.watchlist,
+    watchlistOpen: store.watchlistOpen,
+    watchlistWidth: store.watchlistWidth,
+    watchlistSettings: store.watchlistSettings,
     orderSize: store.orderSize,
     bracketPresets: store.bracketPresets,
     activePresetId: store.activePresetId,
@@ -52,9 +56,17 @@ function getPersistedState() {
  */
 export function useSettingsSync() {
   const hydrated = useRef(false);
+  const identityLoaded = useStore((s) => s.identityLoaded);
+  const userId = useStore((s) => s.user?.id ?? null);
 
-  // Load settings from backend on mount
+  // Load the signed-in user's settings from the backend. Guests keep browser storage only.
   useEffect(() => {
+    if (!identityLoaded) return;
+    hydrated.current = false;
+    if (userId === null) {
+      useStore.setState({ settingsHydrated: true });
+      return;
+    }
     persistenceService
       .loadSettings()
       .then((saved) => {
@@ -91,7 +103,7 @@ export function useSettingsSync() {
         lastSavedSnapshot = JSON.stringify(getPersistedState());
         requestAnimationFrame(() => { hydrated.current = true; });
       });
-  }, []);
+  }, [identityLoaded, userId]);
 
   // Subscribe to store changes and debounce-save to backend
   useEffect(() => {
@@ -112,6 +124,7 @@ export function useSettingsSync() {
 
     // Flush any pending save on page unload so the backend file is never stale
     function flushBeforeUnload() {
+      if (!hydrated.current) return; // guests / not loaded yet: nothing to save to the account
       if (saveTimer) {
         clearTimeout(saveTimer);
         saveTimer = null;

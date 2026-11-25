@@ -1,47 +1,37 @@
-import { Router } from 'express';
-import * as fs from 'fs/promises';
-import * as path from 'path';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { validateBody } from '../validate';
+import { getIdentityDb } from '../identity/db';
+import { requireUser, type AuthedRequest } from '../identity/session';
 
+/**
+ * Per-account settings (drawings, watchlist, layout, presets…) stored as one JSON document per user.
+ * Guests get 401 — their settings stay in the browser only.
+ */
 const router = Router();
+router.use(requireUser);
 
-const DATA_DIR = path.resolve(__dirname, '../../data');
-const SETTINGS_FILE = path.join(DATA_DIR, 'user-settings.json');
+const userId = (req: Request) => (req as AuthedRequest).user.id;
 
-async function ensureDir() {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-}
-
-// GET /settings — load persisted settings from disk
-router.get('/', async (_req, res) => {
-  try {
-    await ensureDir();
-    const raw = await fs.readFile(SETTINGS_FILE, 'utf-8');
-    res.json({ success: true, data: JSON.parse(raw) });
-  } catch (err: unknown) {
-    // File doesn't exist yet — return empty object
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-      res.json({ success: true, data: {} });
-      return;
-    }
-    const msg = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ success: false, errorMessage: msg });
-  }
+// GET /settings — the signed-in user's saved settings ({} when none yet)
+router.get('/', (req, res) => {
+  const row = getIdentityDb()
+    .prepare('SELECT data FROM user_settings WHERE user_id = ?')
+    .get(userId(req)) as { data: string } | undefined;
+  res.json({ success: true, data: row ? JSON.parse(row.data) : {} });
 });
 
-// PUT /settings — save settings to disk
+// PUT /settings — replace the signed-in user's settings
 const SettingsBodySchema = z.record(z.string(), z.unknown());
 
-router.put('/', validateBody(SettingsBodySchema), async (req, res) => {
-  try {
-    await ensureDir();
-    await fs.writeFile(SETTINGS_FILE, JSON.stringify(req.body, null, 2), 'utf-8');
-    res.json({ success: true });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Unknown error';
-    res.status(500).json({ success: false, errorMessage: msg });
-  }
+router.put('/', validateBody(SettingsBodySchema), (req, res) => {
+  getIdentityDb()
+    .prepare(
+      `INSERT INTO user_settings (user_id, data, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+    )
+    .run(userId(req), JSON.stringify(req.body), Date.now());
+  res.json({ success: true });
 });
 
 export default router;

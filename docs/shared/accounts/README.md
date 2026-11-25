@@ -60,9 +60,13 @@ The Vite dev proxy needs `/identity` (already in `frontend/vite.config.ts`).
 
 The account icon sits in the chart toolbar while the top bar is hidden (not connected) and in the top bar when connected.
 
+## Saved settings
+
+Signed-in users' settings, drawings and watchlist are stored in the `user_settings` table (one JSON row per account) — see `docs/shared/settings-persistence/`. Guests keep theirs in the browser; a guest's work is copied into their first account on sign-in. `identity/session.ts` has `requireUser` for any route that needs a signed-in user.
+
 ## Not built yet
 
-- Saving layouts/drawings to the account, moving a guest's work into a new account.
+- Per-chart/symbol split of saved drawings (everything is one JSON document per account for now).
 - Alerts + email notifications (needs a confirmed email and a server job watching prices).
 - Guest limits and sign-up prompts; paid plans (Stripe).
 - Changing email/password from a settings page, deleting an account.

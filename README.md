@@ -82,6 +82,8 @@ docs/
 | Hyperliquid API reference                   | `docs/crypto/hyperliquid/` |
 | View-only exchanges (Binance, Bybit, OKX, Coinbase, Kraken, Hyperliquid — charts without login/trading) | `docs/shared/view-only-exchanges/` |
 | Guest mode / hiding trading UI for view-only charts | `docs/shared/view-only-exchanges/` → How it behaves |
+| Watchlist (right side panel with live prices; starred instruments; Watchlist tab in symbol picker) | `docs/shared/view-only-exchanges/` → Watchlist |
+| Per-account saved settings / drawings / watchlist (database, guests vs signed-in) | `docs/shared/settings-persistence/` |
 | User accounts: sign-up, sign-in, Google, email confirmation, password reset | `docs/shared/accounts/` |
 | Enabling Google sign-in / real email / running accounts locally | `docs/shared/accounts/` → Running locally |
 | Going live: hosting setup + pre-launch checklist | `docs/deployment-checklist.md` (what to build: `DEPLOYMENT_PLAN.md`) |

@@ -31,7 +31,10 @@ export function AccountMenu({ size = 16, className = '', style }: AccountMenuPro
     try {
       await identityService.logOut();
       setUser(null);
-      showToast('info', 'Signed out');
+      // Drop this account's settings from the browser so the next person (or guest) starts clean,
+      // then reload so the app comes back in its default state.
+      try { localStorage.removeItem('chart-store'); } catch { /* storage unavailable */ }
+      window.location.reload();
     } catch (err) {
       showToast('error', 'Could not sign out', errorMessage(err));
     }

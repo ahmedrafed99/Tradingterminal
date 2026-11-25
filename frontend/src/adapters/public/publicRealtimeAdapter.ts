@@ -17,6 +17,7 @@ type HubState = 'connected' | 'reconnecting' | 'disconnected';
 export class PublicRealtimeAdapter implements RealtimeAdapter {
   private feeds = new Map<string, WsFeed>();
   private unsubs = new Map<string, () => void>();
+  private subCounts = new Map<string, number>();
   private quoteH: Handlers<QuoteHandler> = new Set();
   private tickH: Handlers<MarketTickHandler> = new Set();
   private marketReconH: Handlers<() => void> = new Set();
@@ -30,11 +31,15 @@ export class PublicRealtimeAdapter implements RealtimeAdapter {
   async disconnect(): Promise<void> {
     this.unsubs.forEach((u) => u());
     this.unsubs.clear();
+    this.subCounts.clear();
   }
   isConnected(): boolean { return true; }
 
   // ── Market subscriptions ──
+  /** Ref-counted: the chart and the watchlist panel can both watch the same instrument. */
   subscribeQuotes(contractId: string): void {
+    const count = this.subCounts.get(contractId) ?? 0;
+    this.subCounts.set(contractId, count + 1);
     if (this.unsubs.has(contractId)) return;
     const ref = parseViewOnlyId(contractId);
     if (!ref) return;
@@ -44,6 +49,9 @@ export class PublicRealtimeAdapter implements RealtimeAdapter {
   }
 
   unsubscribeQuotes(contractId: string): void {
+    const count = (this.subCounts.get(contractId) ?? 1) - 1;
+    if (count > 0) { this.subCounts.set(contractId, count); return; }
+    this.subCounts.delete(contractId);
     this.unsubs.get(contractId)?.();
     this.unsubs.delete(contractId);
     this.stats.delete(contractId);

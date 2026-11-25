@@ -162,6 +162,38 @@ export interface OrderPanelPositionState {
 }
 
 // ---------------------------------------------------------------------------
+// Watchlist side panel
+// ---------------------------------------------------------------------------
+export const WATCHLIST_MIN_WIDTH = 240;
+export const WATCHLIST_MAX_WIDTH = 520;
+
+export type WatchlistGroupBy = 'none' | 'exchange' | 'market';
+export type WatchlistSymbolDisplay = 'symbol' | 'name';
+
+export interface WatchlistSettings {
+  groupBy: WatchlistGroupBy;
+  columns: { last: boolean; change: boolean; changePct: boolean };
+  showLogo: boolean;
+  symbolDisplay: WatchlistSymbolDisplay;
+}
+
+export const WATCHLIST_SETTINGS_DEFAULTS: WatchlistSettings = {
+  groupBy: 'none',
+  columns: { last: true, change: true, changePct: true },
+  showLogo: true,
+  symbolDisplay: 'symbol',
+};
+
+export interface WatchlistPanelState {
+  watchlistOpen: boolean;
+  watchlistWidth: number;
+  watchlistSettings: WatchlistSettings;
+  setWatchlistOpen: (open: boolean) => void;
+  setWatchlistWidth: (width: number) => void;
+  setWatchlistSettings: (patch: Partial<WatchlistSettings>) => void;
+}
+
+// ---------------------------------------------------------------------------
 // Popover Positions
 // ---------------------------------------------------------------------------
 export interface PopoverPositionsState {
@@ -169,7 +201,7 @@ export interface PopoverPositionsState {
   setPopoverPosition: (key: string, pos: { x: number; y: number }) => void;
 }
 
-export type LayoutSlice = UiState & BottomPanelState & DualChartState & MarketDepthState & BidAskFootprintState & NewsState & OrderPanelPositionState & PopoverPositionsState;
+export type LayoutSlice = UiState & BottomPanelState & DualChartState & MarketDepthState & BidAskFootprintState & NewsState & OrderPanelPositionState & WatchlistPanelState & PopoverPositionsState;
 
 type Set = {
   (partial: Partial<LayoutSlice>): void;
@@ -314,6 +346,16 @@ export const createLayoutSlice = (set: Set): LayoutSlice => ({
   orderPanelOpen: true,
   setOrderPanelSide: (orderPanelSide) => set({ orderPanelSide }),
   toggleOrderPanel: () => set((s) => ({ orderPanelOpen: !s.orderPanelOpen })),
+
+  // Watchlist side panel
+  watchlistOpen: true,
+  watchlistWidth: 300,
+  watchlistSettings: WATCHLIST_SETTINGS_DEFAULTS,
+  setWatchlistSettings: (patch) =>
+    set((s) => ({ watchlistSettings: { ...s.watchlistSettings, ...patch } })),
+  setWatchlistOpen: (watchlistOpen) => set({ watchlistOpen }),
+  setWatchlistWidth: (width) =>
+    set({ watchlistWidth: Math.round(Math.max(WATCHLIST_MIN_WIDTH, Math.min(WATCHLIST_MAX_WIDTH, width))) }),
 
   // News
   newsEvents: [] as NewsEvent[],

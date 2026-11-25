@@ -1,4 +1,13 @@
-# Feature: Settings Persistence (File-Based)
+# Feature: Settings Persistence
+
+> **Update — per-account storage.** Settings are now saved **per signed-in account** in the identity database
+> (`user_settings` table in `backend/data/identity.db`, one JSON document per user), not in a shared file.
+> `GET/PUT /settings` require a session and answer **401 for guests**. Guests keep settings in the browser only (localStorage).
+> - First sign-in with an empty account seeds it from the browser's current settings (a guest's drawings/watchlist move into the new account).
+> - Signing in to an account that already has data: the account's values win.
+> - Signing out clears the browser copy (`chart-store`) and reloads, so the next person starts clean.
+> - Hosted later: same table shape in Postgres. `user-settings.json` is no longer written.
+> The rest of this page describes the sync flow, which is unchanged apart from "file on disk" → "account row".
 
 User settings, presets, drawings, and layout preferences are persisted to a JSON file on disk via the Express backend. This provides a resilient backup layer that survives browser cache clears, localStorage wipes, and origin/port changes (e.g. opening the app from an Edge `--app` shortcut on a different URL).
 
@@ -62,7 +71,8 @@ On startup, the file-based settings take priority over localStorage. On every st
 | Last selected instruments | `contract`, `secondContract` |
 | Chart layout | `dualChart`, `secondTimeframe`, `splitRatio` |
 | Bookmarked timeframes | `pinnedTimeframes`, `timeframe` |
-| Pinned instruments | `pinnedInstruments` |
+| Pinned instruments (broker futures) | `pinnedInstruments` |
+| Watchlist (starred view-only instruments) | `watchlist` |
 | Connection | `baseUrl`, `activeAccountId`, `rememberCredentials` |
 | Order panel | `orderSize`, `orderContract` |
 | Volume profile | `vpEnabled`, `vpColor`, `secondVpEnabled`, `secondVpColor` |

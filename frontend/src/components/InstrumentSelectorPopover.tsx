@@ -13,7 +13,10 @@ const EXCHANGE_LOGOS: Record<string, string> = {
 };
 
 /** `market` set = view-only instruments from public exchange data; null = broker futures. */
+const WATCHLIST = 'watchlist';
+
 const CATEGORIES = [
+  { id: WATCHLIST,   label: 'Watchlist',  market: null,        disabled: false },
   { id: 'futures',    label: 'Futures',    market: null,        disabled: false },
   { id: 'perpetuals', label: 'Perpetuals', market: 'perpetual', disabled: false },
   { id: 'spot',       label: 'Spot',       market: 'spot',      disabled: false },
@@ -70,20 +73,35 @@ export function InstrumentSelectorPopover() {
 
   const currentCategory = CATEGORIES.find((c) => c.id === activeCategory);
   const categoryMarket = currentCategory?.market ?? null;
+  const isWatchlist = activeCategory === WATCHLIST;
 
-  // What to search: public exchange listings for Perpetuals/Spot, the broker for Futures.
+  const watchlist = useStore((s) => s.watchlist);
+  const toggleWatchlist = useStore((s) => s.toggleWatchlist);
+
+  // What to search: public exchange listings for Perpetuals/Spot, the broker for Futures, nothing for the watchlist.
   const scope: InstrumentSearchScope = useMemo(
-    () => categoryMarket
-      ? { kind: 'view-only', market: categoryMarket, exchange: activeExchange || undefined }
-      : { kind: 'futures' },
-    [categoryMarket, activeExchange],
+    () => isWatchlist
+      ? { kind: 'none' }
+      : categoryMarket
+        ? { kind: 'view-only', market: categoryMarket, exchange: activeExchange || undefined }
+        : { kind: 'futures' },
+    [isWatchlist, categoryMarket, activeExchange],
   );
 
   const {
     query, setQuery, searching, results,
-    showingSearch, displayList, bookmarks,
+    showingSearch, displayList: searchList, bookmarks,
     isBookmarked, toggleBookmark,
   } = useInstrumentSearch(scope);
+
+  // The watchlist tab lists saved instruments (filtered by what's typed) instead of search results.
+  const watchlistMatches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q
+      ? watchlist.filter((c) => `${c.name} ${c.description ?? ''}`.toLowerCase().includes(q))
+      : watchlist;
+  }, [watchlist, query]);
+  const displayList = isWatchlist ? watchlistMatches : searchList;
 
   useEffect(() => {
     if (!open || viewOnlyExchanges.length > 0) return;
@@ -201,7 +219,7 @@ export function InstrumentSelectorPopover() {
           </div>
 
           {/* Exchange filter row */}
-          {exchangeOptions.length > 1 || !categoryMarket ? (
+          {!isWatchlist && (exchangeOptions.length > 1 || !categoryMarket) ? (
             <div className="flex items-center gap-1 flex-wrap" style={{ padding: '6px 20px 0' }}>
               {exchangeOptions.map((ex) => (
                 <button
@@ -226,25 +244,33 @@ export function InstrumentSelectorPopover() {
 
           {/* Results list */}
           <div className="overflow-y-auto scrollbar-thin" style={{ flex: 1, padding: '6px 12px 10px' }}>
-            {searching && results.length === 0 && (
+            {isWatchlist && displayList.length === 0 && (
+              <div className="px-3 py-6 text-sm text-(--color-text-muted) text-center">
+                {watchlist.length === 0
+                  ? 'Your watchlist is empty. Star an instrument in Perpetuals or Spot to add it.'
+                  : 'No matches in your watchlist'}
+              </div>
+            )}
+            {!isWatchlist && searching && results.length === 0 && (
               <div className="px-3 py-6 text-sm text-(--color-text-muted) text-center">Searching...</div>
             )}
-            {showingSearch && !searching && results.length === 0 && (
+            {!isWatchlist && showingSearch && !searching && results.length === 0 && (
               <div className="px-3 py-6 text-sm text-(--color-text-muted) text-center">No results</div>
             )}
-            {!categoryMarket && !connected && (
+            {!isWatchlist && !categoryMarket && !connected && (
               <div className="px-3 py-6 text-sm text-(--color-text-muted) text-center">
                 Connect your Topstep account to trade futures.
                 <br />
                 Perpetuals and Spot are available to view without connecting.
               </div>
             )}
-            {!showingSearch && bookmarks.length === 0 && (categoryMarket || connected) && (
+            {!isWatchlist && !showingSearch && bookmarks.length === 0 && (categoryMarket || connected) && (
               <div className="px-3 py-6 text-sm text-(--color-text-muted) text-center">Type to search instruments</div>
             )}
             {displayList.map((c) => {
               const active = contract?.id === c.id;
               const bookmarked = isBookmarked(c);
+              const starred = watchlist.some((w) => w.id === c.id);
               return (
                 <div
                   key={c.id}
@@ -277,6 +303,14 @@ export function InstrumentSelectorPopover() {
                       <>
                         <span>{c.exchangeLabel}</span>
                         <SymbolLogo src={exchangeLogoUrl(c.exchange)} label={c.exchangeLabel ?? ''} size={20} />
+                        <button
+                          onClick={(e) => { e.stopPropagation(); toggleWatchlist(c); }}
+                          className="p-0.5 hover:opacity-80 transition-opacity"
+                          style={{ marginLeft: 8, background: 'none', border: 'none', cursor: 'pointer' }}
+                          title={starred ? 'Remove from watchlist' : 'Add to watchlist'}
+                        >
+                          <StarIcon filled={starred} />
+                        </button>
                       </>
                     ) : (
                       <>

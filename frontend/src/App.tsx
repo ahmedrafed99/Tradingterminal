@@ -24,6 +24,7 @@ import { ChevronRight } from './components/icons/ChevronRight';
 import { IS_DEMO } from './adapters/demo/index';
 import { isViewOnlyContract } from './utils/viewOnly';
 import { AuthModal } from './components/auth/AuthModal';
+import { WatchlistPanel } from './components/watchlist/WatchlistPanel';
 import { useIdentitySession } from './hooks/useIdentitySession';
 import { DEFAULT_VIEW_ONLY_CONTRACT_ID } from './constants/viewOnly';
 
@@ -234,6 +235,9 @@ export default function App() {
         <TopBar />
       </div>
 
+      {/* Chart toolbar spans the full width; every side panel starts below it. */}
+      <ChartToolbar />
+
       {/* Main content area */}
       <main className="flex-1 flex flex-row min-h-0">
         {/* Trading panels stay mounted while hidden: they own broker streams and the risk guard,
@@ -259,7 +263,6 @@ export default function App() {
           </div>
         )}
         <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
-          <ChartToolbar />
           <div ref={splitContainerRef} className="flex-1 flex flex-col min-h-0">
             <div
               style={{
@@ -319,6 +322,7 @@ export default function App() {
             <OrderPanel side="right" collapsed={!orderPanelOpen} />
           </div>
         )}
+        <WatchlistPanel />
       </main>
 
       {settingsOpen && <SettingsModal />}
