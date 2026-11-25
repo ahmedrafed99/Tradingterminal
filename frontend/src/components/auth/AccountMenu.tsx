@@ -33,7 +33,13 @@ export function AccountMenu({ size = 16, className = '', style }: AccountMenuPro
       setUser(null);
       // Drop this account's settings from the browser so the next person (or guest) starts clean,
       // then reload so the app comes back in its default state.
-      try { localStorage.removeItem('chart-store'); } catch { /* storage unavailable */ }
+      // Clear at the very last moment (pagehide): the store keeps writing itself back to storage on every
+      // update (live prices etc.), so an earlier removeItem gets overwritten before the reload happens.
+      const clearBrowserCopy = () => {
+        try { localStorage.removeItem('chart-store'); } catch { /* storage unavailable */ }
+      };
+      window.addEventListener('pagehide', clearBrowserCopy, { once: true });
+      clearBrowserCopy();
       window.location.reload();
     } catch (err) {
       showToast('error', 'Could not sign out', errorMessage(err));
