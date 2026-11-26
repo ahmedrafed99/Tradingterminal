@@ -1,22 +1,18 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useStore } from '../../store/useStore';
-import {
-  WATCHLIST_MAX_WIDTH, WATCHLIST_MIN_WIDTH,
-  type WatchlistGroupBy, type WatchlistSettings,
-} from '../../store/slices/layoutSlice';
+import type { WatchlistGroupBy, WatchlistSettings } from '../../store/slices/layoutSlice';
 import { useWatchlistQuotes, type WatchlistQuote } from '../../hooks/useWatchlistQuotes';
 import type { Contract } from '../../services/marketDataService';
 import { coinLogoUrl } from '../../constants/viewOnly';
 import { SymbolLogo } from '../shared/SymbolLogo';
 import { Button } from '../shared/Button';
 import { ChevronRight } from '../icons/ChevronRight';
-import { WatchlistIcon } from '../icons/WatchlistIcon';
 import { PlusIcon } from '../icons/PlusIcon';
 import { XIcon } from '../icons/XIcon';
+import { SidePanelShell } from '../side-panel/SidePanelShell';
 import { WatchlistAddSearch } from './WatchlistAddSearch';
 import { WatchlistSettingsMenu } from './WatchlistSettingsMenu';
 
-const RAIL_WIDTH = 44;
 const COLUMN_DEFS: Array<{ id: keyof WatchlistSettings['columns']; label: string; width: string }> = [
   { id: 'last', label: 'Last', width: 'minmax(0, 1fr)' },
   { id: 'change', label: 'Chg', width: 'minmax(0, 1fr)' },
@@ -102,8 +98,6 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
 export function WatchlistPanel() {
   const open = useStore((s) => s.watchlistOpen);
   const setOpen = useStore((s) => s.setWatchlistOpen);
-  const width = useStore((s) => s.watchlistWidth);
-  const setWidth = useStore((s) => s.setWatchlistWidth);
   const watchlist = useStore((s) => s.watchlist);
   const toggleWatchlist = useStore((s) => s.toggleWatchlist);
   const activeContractId = useStore((s) => (s.selectedChart === 'left' ? s.contract : s.secondContract)?.id);
@@ -128,52 +122,10 @@ export function WatchlistPanel() {
     (s.selectedChart === 'left' ? s.setContract : s.setSecondContract)(c);
   }, []);
 
-  // Drag the left edge to resize (the panel hugs the right edge of the window).
-  const startResize = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    const onMove = (ev: MouseEvent) => setWidth(window.innerWidth - RAIL_WIDTH - ev.clientX);
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      document.body.style.userSelect = '';
-    };
-    document.body.style.userSelect = 'none';
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  }, [setWidth]);
-
-  // Static rail on the far right — always visible; its buttons toggle the panels to its left.
-  const rail = (
-    <aside
-      className="flex-shrink-0 flex flex-col items-center bg-(--color-panel) border-l border-(--color-border)"
-      style={{ width: RAIL_WIDTH, paddingTop: 8 }}
-    >
-      <Button
-        variant="ghost"
-        onClick={() => setOpen(!open)}
-        title="Watchlist"
-        className={open ? 'bg-(--color-hover-row) text-(--color-text)' : ''}
-        style={{ padding: 8, border: 'none' }}
-      >
-        <WatchlistIcon />
-      </Button>
-    </aside>
-  );
-
-  if (!open) return rail;
+  if (!open) return null;
 
   return (
-    <>
-    <aside
-      className="relative flex-shrink-0 flex flex-col min-h-0 bg-(--color-panel) border-l border-(--color-border)"
-      style={{ width: Math.max(WATCHLIST_MIN_WIDTH, Math.min(WATCHLIST_MAX_WIDTH, width)) }}
-    >
-      <div
-        onMouseDown={startResize}
-        className="absolute left-0 top-0 bottom-0 z-10 cursor-col-resize hover:bg-(--color-text-dim)/40 transition-colors"
-        style={{ width: 4, marginLeft: -2 }}
-      />
-
+    <SidePanelShell>
       {/* Header */}
       <div className="flex items-center" style={{ padding: '10px 12px', gap: 4 }}>
         <span className="text-sm font-semibold text-(--color-text) flex-1">Watchlist</span>
@@ -233,8 +185,6 @@ export function WatchlistPanel() {
           ))
         )}
       </div>
-    </aside>
-    {rail}
-    </>
+    </SidePanelShell>
   );
 }

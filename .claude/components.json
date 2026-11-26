@@ -26,6 +26,50 @@
       "notes": "App users, not broker accounts (those are /accounts). Local mode: SQLite + dev email outbox (backend/log/emails, link also shown in the modal). Google button hidden until GOOGLE_CLIENT_ID is set in backend/.env. Session = httpOnly cookie tt_session. Two AccountMenu copies exist (toolbar + hidden top bar) — only one is visible at a time. See docs/shared/accounts/."
     },
     {
+      "name": "AlertNotifications",
+      "keywords": ["price alert", "alert fired", "notification", "desktop notification", "permission", "toast", "sound", "chime", "alerts settings"],
+      "files": [
+        "frontend/src/services/alertNotifier.ts",
+        "frontend/src/components/settings/AlertsTab.tsx",
+        "frontend/src/components/SettingsModal.tsx",
+        "frontend/src/hooks/useAlertsSync.ts",
+        "frontend/src/services/alertService.ts",
+        "backend/src/services/alertEngine.ts"
+      ],
+      "dependencies": [
+        "showToast (utils/toast)",
+        "audioService.getVolume (Sound tab volume)",
+        "shared/Toggle, shared/Button"
+      ],
+      "notes": "Fired alerts arrive on the /alerts/events SSE stream opened by useAlertsSync, which calls alertNotifier.notify. Toast always; chime (Web Audio, no file) and desktop Notification are opt-in via Settings → Alerts (localStorage 'alert-notification-settings'). Permission is requested only when the desktop toggle is turned on; denied/unsupported keeps it off with a hint. Multi-tab: localStorage claim so only one tab plays sound / shows desktop. See docs/shared/price-alerts/."
+    },
+    {
+      "name": "PriceAlerts",
+      "keywords": ["price alert", "alerts panel", "alarm clock", "create alert", "right rail", "cross above", "close above", "pause alert", "resume alert", "alert line", "alert limit"],
+      "files": [
+        "frontend/src/components/alerts/AlertsPanel.tsx",
+        "frontend/src/components/alerts/AlertCreateForm.tsx",
+        "frontend/src/components/alerts/AlertCreateModal.tsx",
+        "frontend/src/components/side-panel/RightRail.tsx",
+        "frontend/src/hooks/useAlertsAvailable.ts",
+        "frontend/src/hooks/useAlertsSync.ts",
+        "frontend/src/components/chart/hooks/useAlertLines.ts",
+        "frontend/src/components/chart/ChartContextMenu.tsx",
+        "frontend/src/services/alertService.ts",
+        "backend/src/routes/alertRoutes.ts",
+        "backend/src/services/alertEngine.ts",
+        "backend/src/services/alertStore.ts",
+        "backend/src/services/marketBarSource.ts",
+        "backend/src/services/triggerConditions.ts"
+      ],
+      "dependencies": [
+        "requireUser (identity/session) — every /alerts route",
+        "shared/CustomSelect, Button, RadioOption; INPUT_DARK / SECTION_LABEL",
+        "SidePanelShell (shared width with watchlist)"
+      ],
+      "notes": "Signed-in only: useAlertsAvailable gates the rail button, panel, chart lines and right-click item; the server answers 401 to guests. Panel '+ New' opens AlertCreateForm for the selected chart's instrument; chart right-click 'Create alert' opens AlertCreateModal (same form, variant='modal', prefilled price + cross direction); rows have Pause/Resume and cancel on hover. Cap: ALERT_MAX_PER_USER live (active+paused) alerts, default 100. Close alerts follow the source's own bar times (weekly = Monday, futures sessions); cross alerts use 1m highs/lows since the last poll so spikes count. See docs/shared/price-alerts/."
+    },
+    {
       "name": "ViewOnlyExchanges",
       "keywords": ["view only", "view-only", "guest", "public data", "binance", "bybit", "okx", "coinbase", "kraken", "hyperliquid", "crypto", "perpetuals", "spot", "no login", "pub:", "trading disabled", "hide order panel"],
       "files": [
@@ -62,7 +106,7 @@
         "CandlestickChart (null contract to trading hooks when view-only)",
         "App (tradingVisible hides order panel + bottom panel without unmounting)"
       ],
-      "notes": "Instrument ids are pub:<exchange>:<market>:<symbol>. Backend /public/* has no withConnection. Live prices come from each exchange's public websocket straight from the browser. Trading panels stay mounted (hidden) so the risk guard keeps running. New exchange = provider + registry line + feedSpecs entry. Right-edge WatchlistPanel (collapsible, resizable; "…" settings menu = group by / columns / symbol display, stored in watchlistSettings; live Last + Chg vs previous daily close via useWatchlistQuotes; PublicRealtimeAdapter subscriptions are ref-counted). Picker also has a Watchlist tab (store.watchlist = starred contracts; useInstrumentSearch scope 'none' skips searching). Settings (drawings, watchlist…) are saved per account via backend/src/routes/settingsRoutes.ts + identity/session.ts requireUser; guests = browser only. See docs/shared/view-only-exchanges/ and docs/shared/settings-persistence/."
+      "notes": "Instrument ids are pub:<exchange>:<market>:<symbol>. Backend /public/* has no withConnection. Live prices come from each exchange's public websocket straight from the browser. Trading panels stay mounted (hidden) so the risk guard keeps running. New exchange = provider + registry line + feedSpecs entry. Right-edge WatchlistPanel (collapsible, resizable; '…' settings menu = group by / columns / symbol display, stored in watchlistSettings; live Last + Chg vs previous daily close via useWatchlistQuotes; PublicRealtimeAdapter subscriptions are ref-counted). Picker also has a Watchlist tab (store.watchlist = starred contracts; useInstrumentSearch scope 'none' skips searching). Settings (drawings, watchlist…) are saved per account via backend/src/routes/settingsRoutes.ts + identity/session.ts requireUser; guests = browser only. See docs/shared/view-only-exchanges/ and docs/shared/settings-persistence/."
     },
     {
       "name": "FRVP",
@@ -176,7 +220,7 @@
         "Z, SHADOW (constants/layout)"
       ],
       "events": [
-        { "event": "hover (CSS)", "element": "menu items (Dropdown / MenuItem)", "purpose": "visual hover highlight via Tailwind hover:bg-(--color-hover-row)" },
+        { "event": "hover (CSS)", "element": "menu items (Dropdown / MenuItem)", "purpose": "visual hover highlight via Tailwind hover:bg-(--color-hover-row); MenuItem labels and icons use --color-text, icons forced to 16px / uniform stroke" },
         { "event": "click", "element": "CustomSelect trigger button", "purpose": "open/close the fixed-position option panel" },
         { "event": "click", "element": "CustomSelect option items", "purpose": "select option and close panel" },
         { "event": "keydown (window)", "element": "window", "purpose": "Escape closes CustomSelect dropdown" },
@@ -222,7 +266,8 @@
         { "event": "click", "element": "sidebar category buttons", "purpose": "switch active settings category" },
         { "event": "click", "element": "Checkbox / Toggle controls", "purpose": "toggle individual chart settings" },
         { "event": "click", "element": "ColorSwatchButton", "purpose": "open color picker for color settings" }
-      ]
+      ],
+      "notes": "ChartSettingsButton quick menu: 'Plus button' item (showQuickOrder) is disabled + greyed with a hint when the viewOnly prop is true (view-only instruments)."
     },
     {
       "name": "SpinnerInput",

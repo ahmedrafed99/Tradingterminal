@@ -1,10 +1,12 @@
 import { z } from 'zod';
+import { TriggerConditionEnum } from '../services/triggerConditions';
 
 // ---------------------------------------------------------------------------
 // Condition schemas
 // ---------------------------------------------------------------------------
 
-export const ConditionTypeEnum = z.enum(['closes_above', 'closes_below']);
+/** Conditional orders currently use the bar-close subset of the shared trigger conditions. */
+export const ConditionTypeEnum = TriggerConditionEnum.extract(['closes_above', 'closes_below']);
 
 export const OrderSideEnum = z.enum(['buy', 'sell']);
 

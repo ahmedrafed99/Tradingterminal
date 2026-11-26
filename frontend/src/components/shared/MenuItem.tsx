@@ -1,5 +1,8 @@
 import { ChevronRight } from '../icons/ChevronRight';
 
+/** Icon size + stroke weight inside menu rows (overrides the icon's own stroke-width). */
+const MENU_ICON_CLASS = '[&_svg]:size-4 [&_svg]:stroke-[1.75]';
+
 interface MenuItemProps {
   onClick?: () => void;
   icon?: React.ReactNode;
@@ -26,18 +29,19 @@ export function MenuItem({ onClick, icon, children, disabled, danger, hasSubmenu
       className={`flex items-center gap-2.5 text-left font-medium transition-colors cursor-default rounded-md
         ${danger
           ? 'text-(--color-error) hover:bg-red-500/10'
-          : 'text-(--color-text-muted) hover:text-(--color-text) hover:bg-(--color-hover-row)'}
+          : 'text-(--color-text) hover:bg-(--color-hover-row)'}
         ${disabled ? 'opacity-40 pointer-events-none' : ''}
       `}
       style={{ padding: '8px 12px', width: 'calc(100% - 8px)', margin: '0 4px', display: 'flex', fontSize: 'var(--font-size-overlay)' }}
     >
       {icon && (
-        <span className="shrink-0 text-(--color-text-muted)" style={{ width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        // Normalises any icon to the label's look: same color, 16px, uniform line weight.
+        <span className={`shrink-0 ${MENU_ICON_CLASS}`} style={{ width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {icon}
         </span>
       )}
       <span className="flex-1">{children}</span>
-      {hasSubmenu && <ChevronRight size={12} className="text-(--color-text-muted) shrink-0 ml-2" />}
+      {hasSubmenu && <ChevronRight size={12} className="shrink-0 ml-2" />}
     </button>
   );
 }

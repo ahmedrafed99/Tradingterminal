@@ -7,8 +7,11 @@ import { useStore, type Timeframe } from '../../../store/useStore';
 export interface ContextMenuState {
   x: number;
   y: number;
-  candleTime: number;
+  /** Bar under the cursor — null when the click wasn't on a candle ("Open bar in timeframe" hidden). */
+  candleTime: number | null;
   candleSeconds: number;
+  /** Price at the cursor (for "Create alert"). */
+  price: number | null;
 }
 
 export interface TimeScaleMenuState {
@@ -31,6 +34,8 @@ function findBarByTime(bars: Bar[], utcSeconds: number): Bar | null {
 export function useChartContextMenu(
   refs: ChartRefs,
   timeframe: Timeframe,
+  /** When true the menu opens anywhere on the price pane (for "Create alert"), not only on candles. */
+  alertsEnabled = false,
 ): {
   menuState: ContextMenuState | null;
   closeMenu: () => void;
@@ -91,19 +96,21 @@ export function useChartContextMenu(
       const paneCanvas = chart.chartElement().querySelector('tr:first-child td:first-child canvas') as HTMLCanvasElement | null;
       const localY = e.clientY - (paneCanvas?.getBoundingClientRect().top ?? rect.top);
       const time = chart.timeScale().coordinateToTime(localX);
-      if (time == null) return;
-
       const lastBar = refs.lastBar.current;
-      if (lastBar && (time as number) > (lastBar.time as number)) return;
+      const onCandle = time != null
+        && !(lastBar && (time as number) > (lastBar.time as number))
+        && isOverCandle(time as number, localY);
+      const price = refs.series.current?.coordinateToPrice(localY) ?? null;
 
-      if (!isOverCandle(time as number, localY)) return;
+      if (!onCandle && !(alertsEnabled && price != null)) return;
 
       setTimeScaleMenuState(null);
       setMenuState({
         x: e.clientX,
         y: e.clientY,
-        candleTime: time as number,
+        candleTime: onCandle ? (time as number) : null,
         candleSeconds: getCandlePeriodSeconds(timeframe),
+        price: price as number | null,
       });
     }
 
@@ -124,7 +131,7 @@ export function useChartContextMenu(
       unsubCrosshair?.();
       setCursorOnCanvases('');
     };
-  }, [refs, timeframe]);
+  }, [refs, timeframe, alertsEnabled]);
 
   return { menuState, closeMenu, timeScaleMenuState, closeTimeScaleMenu };
 }

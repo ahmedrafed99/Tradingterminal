@@ -41,9 +41,11 @@ export interface PriceLevelCell {
   skipHoverTextSize?: boolean;
   /** Cell is always at least as wide as this string (measured at render font). */
   minWidthText?: string;
-  /** Draws a canvas arrow icon to the left of the text. Hidden when hoverText is showing. */
-  icon?: 'arrow-up' | 'arrow-down';
+  /** Draws a canvas icon to the left of the text. Hidden when hoverText is showing. */
+  icon?: PriceLevelIcon;
 }
+
+export type PriceLevelIcon = 'arrow-up' | 'arrow-down' | 'clock' | 'trash';
 
 export type PriceLevelCells = Record<string, PriceLevelCell>;
 
@@ -94,6 +96,11 @@ const FONT_PX = 12;
 const FONT = `${FONT_PX}px ${FONT_FAMILY}`;
 const FONT_ZONE_HOVER = `14px ${FONT_FAMILY}`;
 const ICON_SLOT = 11; // px reserved for arrow icon + gap
+const PATH_ICON_SLOT = 16; // px reserved for clock/trash icon (11px) + gap
+function iconSlot(icon: PriceLevelIcon | undefined): number {
+  if (!icon) return 0;
+  return icon === 'arrow-up' || icon === 'arrow-down' ? ICON_SLOT : PATH_ICON_SLOT;
+}
 
 // Cursor override (single style tag, shared across all primitive instances)
 const CURSOR_STYLE_ID = 'pricelevel-primitive-cursor-style';
@@ -160,7 +167,33 @@ interface CellAnimation {
   flashColor: string;
 }
 
-function drawCellIcon(ctx: CanvasRenderingContext2D, icon: 'arrow-up' | 'arrow-down', cx: number, cy: number, color: string, scale = 1): void {
+/** Draws a 24×24-viewBox stroke icon (same paths as components/icons) centred on cx,cy at 11px. */
+function drawPathIcon(ctx: CanvasRenderingContext2D, paths: string[], cx: number, cy: number, color: string, lineWidth: number): void {
+  const size = 11;
+  const s = size / 24;
+  ctx.save();
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(s, s);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const d of paths) ctx.stroke(new Path2D(d));
+  ctx.restore();
+}
+
+const ICON_PATHS: Record<'clock' | 'trash', { paths: string[]; width: number }> = {
+  // AlarmClockIcon
+  clock: { paths: ['M20 13a8 8 0 1 1-16 0a8 8 0 1 1 16 0', 'M12 9v4l2 2M5 3 2 6M22 6l-3-3'], width: 2.4 },
+  trash: { paths: ['M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6'], width: 2.2 },
+};
+
+function drawCellIcon(ctx: CanvasRenderingContext2D, icon: PriceLevelIcon, cx: number, cy: number, color: string, scale = 1): void {
+  if (icon === 'clock' || icon === 'trash') {
+    const def = ICON_PATHS[icon];
+    drawPathIcon(ctx, def.paths, cx, cy, color, def.width);
+    return;
+  }
   // Stroke-based arrow: shaft + open chevron head (matches SVG arrow style)
   const shaftH = 8 * scale;
   const wingL = 3 * scale;
@@ -307,13 +340,17 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
         const arrowScale = anim ? (1 + 0.6 * (1 - animEased)) : 1; // 1.6× → 1.0×
         if (cell.fontSize) ctx.font = `${cell.fontSize}px ${FONT_FAMILY}`;
         ctx.fillStyle = displayColor;
-        if (showIcon) {
+        if (showIcon && displayText === '') {
+          drawCellIcon(ctx, cell.icon!, mainLeft + mainW / 2, cr.y + cr.h / 2, displayColor, arrowScale);
+        } else if (showIcon) {
+          const slot = iconSlot(cell.icon);
           const textW = ctx.measureText(displayText).width;
-          const contentW = ICON_SLOT + textW;
+          const contentW = slot + textW;
           const contentStart = mainLeft + (mainW - contentW) / 2;
-          drawCellIcon(ctx, cell.icon!, contentStart + ICON_SLOT / 2 - 1, cr.y + cr.h / 2, displayColor, arrowScale);
+          const iconCx = slot === ICON_SLOT ? contentStart + slot / 2 - 1 : contentStart + 5.5;
+          drawCellIcon(ctx, cell.icon!, iconCx, cr.y + cr.h / 2, displayColor, arrowScale);
           ctx.textAlign = 'left';
-          ctx.fillText(displayText, contentStart + ICON_SLOT, cr.y + cr.h / 2);
+          ctx.fillText(displayText, contentStart + slot, cr.y + cr.h / 2);
           ctx.textAlign = 'center';
         } else {
           ctx.fillText(displayText, mainLeft + mainW / 2, cr.y + cr.h / 2);
@@ -674,11 +711,12 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
       const rightZoneW = hasRight ? (symW || rightRaw) : 0;
       const mainPad = (hasLeft || hasRight) ? 4 : CELL_PAD_H;
       if (cell.fontSize) ctx.font = `${cell.fontSize}px ${FONT_FAMILY}`;
-      const iconSlot = cell.icon ? ICON_SLOT : 0;
+      // Icon-only cells only need the icon itself (11px); with text, reserve icon + gap
+      const slot = cell.icon && cell.text === '' ? 11 : iconSlot(cell.icon);
       const textMeasure = Math.max(
-        ctx.measureText(cell.text).width + iconSlot,
+        ctx.measureText(cell.text).width + slot,
         (!cell.skipHoverTextSize && cell.hoverText) ? ctx.measureText(cell.hoverText).width : 0,
-        cell.minWidthText ? (ctx.measureText(cell.minWidthText).width + iconSlot) : 0,
+        cell.minWidthText ? (ctx.measureText(cell.minWidthText).width + slot) : 0,
       );
       if (cell.fontSize) ctx.font = FONT;
       const mainW = Math.ceil(textMeasure) + mainPad * 2;

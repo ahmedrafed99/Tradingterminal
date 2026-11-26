@@ -5,6 +5,7 @@ import type { Condition, ConditionStatus } from '../types/condition';
 import { OrderType, OrderSide } from '../types/enums';
 import type { PlaceOrderParams } from '../adapters/types';
 import * as barAggregator from './barAggregator';
+import { isCloseConditionMet } from './triggerConditions';
 
 const sseClients = new Set<Response>();
 
@@ -49,9 +50,7 @@ export async function evaluateBar(
     : '?';
 
   for (const condition of armed) {
-    const met =
-      (condition.conditionType === 'closes_above' && close > condition.triggerPrice) ||
-      (condition.conditionType === 'closes_below' && close < condition.triggerPrice);
+    const met = isCloseConditionMet(condition.conditionType, condition.triggerPrice, close);
 
     if (!met) {
       console.log(`[conditionEngine] ${condition.conditionType} trigger=${condition.triggerPrice} close=${close} → not met (delay: ${delaySec}s)`);

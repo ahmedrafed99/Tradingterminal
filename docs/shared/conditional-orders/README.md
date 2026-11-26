@@ -104,6 +104,8 @@ Currently supported:
 - **Closes Above** -- triggers when candle close > trigger price
 - **Closes Below** -- triggers when candle close < trigger price
 
+The condition logic lives in `backend/src/services/triggerConditions.ts`, shared with price alerts (`docs/shared/price-alerts/`). That module also defines **Crosses Above / Crosses Below**, which alerts use; conditional orders only accept the close conditions for now.
+
 Future candidates: crosses MA, volume spike, multi-condition chains.
 
 ## Chart-first interaction

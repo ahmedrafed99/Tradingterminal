@@ -21,6 +21,8 @@ function getPersistedState() {
     watchlistOpen: store.watchlistOpen,
     watchlistWidth: store.watchlistWidth,
     watchlistSettings: store.watchlistSettings,
+    alertsPanelOpen: store.alertsPanelOpen,
+    alertsListScope: store.alertsListScope,
     orderSize: store.orderSize,
     bracketPresets: store.bracketPresets,
     activePresetId: store.activePresetId,

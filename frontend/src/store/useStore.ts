@@ -17,6 +17,7 @@ import { createBacktestSlice } from './slices/backtestSlice';
 import { createLiveStrategySlice } from './slices/liveStrategySlice';
 import { createRiskGuardSlice } from './slices/riskGuardSlice';
 import { createIdentitySlice } from './slices/identitySlice';
+import { createAlertsSlice } from './slices/alertsSlice';
 import { WATCHLIST_SETTINGS_DEFAULTS } from './slices/layoutSlice';
 
 // Slice types
@@ -35,6 +36,7 @@ import type { BacktestSlice } from './slices/backtestSlice';
 import type { LiveStrategySlice } from './slices/liveStrategySlice';
 import type { RiskGuardSlice } from './slices/riskGuardSlice';
 import type { IdentitySlice } from './slices/identitySlice';
+import type { AlertsSlice } from './slices/alertsSlice';
 
 // Re-export commonly used types so consumers don't need to change imports
 export type { Timeframe } from './slices/instrumentSlice';
@@ -46,10 +48,10 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 26;
+const STORE_VERSION = 27;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
-  & DrawingsSlice & LayoutSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice;
+  & DrawingsSlice & LayoutSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice;
 
 export const useStore = create<Store>()(
   persist(
@@ -69,6 +71,7 @@ export const useStore = create<Store>()(
       ...createLiveStrategySlice(set as any),
       ...createRiskGuardSlice(set as any),
       ...createIdentitySlice(set as any),
+      ...createAlertsSlice(set as any),
     }),
     {
       name: 'chart-store',
@@ -112,6 +115,8 @@ export const useStore = create<Store>()(
         watchlistOpen: s.watchlistOpen,
         watchlistWidth: s.watchlistWidth,
         watchlistSettings: s.watchlistSettings,
+        alertsPanelOpen: s.alertsPanelOpen,
+        alertsListScope: s.alertsListScope,
         orderSize: s.orderSize,
         bracketPresets: s.bracketPresets,
         activePresetId: s.activePresetId,
@@ -179,6 +184,7 @@ export const useStore = create<Store>()(
         backtestBottomPreviousRatio: s.backtestBottomPreviousRatio,
         riskGuardEnabled: s.riskGuardEnabled,
         riskGuardMaxLoss: s.riskGuardMaxLoss,
+        alertRepeat: s.alertRepeat,
       }),
     },
   ),

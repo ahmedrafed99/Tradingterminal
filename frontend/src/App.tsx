@@ -25,7 +25,10 @@ import { IS_DEMO } from './adapters/demo/index';
 import { isViewOnlyContract } from './utils/viewOnly';
 import { AuthModal } from './components/auth/AuthModal';
 import { WatchlistPanel } from './components/watchlist/WatchlistPanel';
+import { AlertsPanel } from './components/alerts/AlertsPanel';
+import { RightRail } from './components/side-panel/RightRail';
 import { useIdentitySession } from './hooks/useIdentitySession';
+import { useAlertsSync } from './hooks/useAlertsSync';
 import { DEFAULT_VIEW_ONLY_CONTRACT_ID } from './constants/viewOnly';
 
 export default function App() {
@@ -62,6 +65,9 @@ export default function App() {
 
   // Restore the signed-in app user; handle verify / reset links from emails
   useIdentitySession();
+
+  // Live list of server-side price alerts (chart alert lines) + fired notifications
+  useAlertsSync();
 
   // On mount: restore backend-connected adapters + auto-connect saved profiles
   useEffect(() => {
@@ -323,6 +329,8 @@ export default function App() {
           </div>
         )}
         <WatchlistPanel />
+        <AlertsPanel />
+        <RightRail />
       </main>
 
       {settingsOpen && <SettingsModal />}

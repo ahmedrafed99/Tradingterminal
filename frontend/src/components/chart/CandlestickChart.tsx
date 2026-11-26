@@ -18,13 +18,18 @@ import { MarketDepthPrimitive } from './MarketDepthPrimitive';
 import { BidAskPrimitive } from './BidAskPrimitive';
 import { NewsEventsPrimitive } from './primitives/NewsEventsPrimitive';
 import type { PriceLevelPrimitive } from './primitives/PriceLevelPrimitive';
-import { getPriceScaleWidth } from './barUtils';
+import { getPriceScaleWidth, snapToTickSize } from './barUtils';
 import { useChartWidgets } from './hooks/useChartWidgets';
 import { useBacktestTradeMarkers } from './hooks/useBacktestTradeMarkers';
 import { useChartBars } from './hooks/useChartBars';
 import { useChartDrawings } from './hooks/useChartDrawings';
 import { useChartContextMenu } from './hooks/useChartContextMenu';
-import { ChartContextMenu } from './ChartContextMenu';
+import { ChartContextMenu, type ChartMenuAlert } from './ChartContextMenu';
+import { useAlertLines, formatAlertPrice } from './hooks/useAlertLines';
+import type { AlertConditionType } from '../../services/alertService';
+import { useAlertsAvailable } from '../../hooks/useAlertsAvailable';
+import { crossFor } from '../../constants/alerts';
+import { AlertCreateModal } from '../alerts/AlertCreateModal';
 import { ChartTimeScaleContextMenu } from './ChartTimeScaleContextMenu';
 import { GoToModal } from './GoToModal';
 import { useQuickOrder } from './hooks/useQuickOrder';
@@ -359,11 +364,30 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   usePriceLimitLines(refs, tradeContract, chartId, loading);
   useRiskGuardLine(refs, tradeContract, chartId);
 
+  // Price alerts (signed-in only; view-only instruments included; not on the backtest chart)
+  const alertsAvailable = useAlertsAvailable();
+  const alertContract = alertsAvailable && chartId !== 'backtest' ? contract : null;
+  useAlertLines(refs, alertContract);
+
   const priceLimitBlocked = useStore((s) => s.priceLimitBlocked);
   const showFps = chartSettings.showFpsCounter;
   const fps = useFpsCounter(showFps);
 
-  const { menuState, closeMenu, timeScaleMenuState, closeTimeScaleMenu } = useChartContextMenu(refs, timeframe);
+  const { menuState, closeMenu, timeScaleMenuState, closeTimeScaleMenu } = useChartContextMenu(refs, timeframe, alertContract != null);
+
+  // "Create alert" modal, prefilled from the right-clicked price.
+  const [alertDraft, setAlertDraft] = useState<{ priceText: string; condition: AlertConditionType } | null>(null);
+
+  /** "Create alert" menu row for the right-clicked price — opens the modal. */
+  function alertMenuFor(rawPrice: number | null): ChartMenuAlert | undefined {
+    if (!alertContract || rawPrice == null) return undefined;
+    const price = snapToTickSize(rawPrice, alertContract.tickSize);
+    const priceText = formatAlertPrice(price, alertContract.tickSize);
+    return {
+      priceText,
+      onOpen: () => setAlertDraft({ priceText, condition: crossFor(price, lastBarRef.current?.close ?? null) }),
+    };
+  }
   const [goToOpen, setGoToOpen] = useState(false);
   const [goToTarget, setGoToTarget] = useState<number | null>(null);
 
@@ -558,8 +582,9 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
         <ChartContextMenu
           x={menuState.x}
           y={menuState.y}
-          candleSeconds={menuState.candleSeconds}
-          onSelectTimeframe={(tf) => drillIntoCandle(menuState.candleTime, tf)}
+          candleSeconds={menuState.candleTime != null ? menuState.candleSeconds : null}
+          onSelectTimeframe={(tf) => { if (menuState.candleTime != null) drillIntoCandle(menuState.candleTime, tf); }}
+          alert={alertMenuFor(menuState.price)}
           onClose={closeMenu}
         />
       )}
@@ -575,6 +600,15 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
         <GoToModal
           onClose={() => setGoToOpen(false)}
           onGoTo={goToTime}
+        />
+      )}
+      {alertDraft && alertContract && (
+        <AlertCreateModal
+          contract={alertContract}
+          chartTimeframe={timeframe.label}
+          initialPrice={alertDraft.priceText}
+          initialCondition={alertDraft.condition}
+          onClose={() => setAlertDraft(null)}
         />
       )}
     </div>

@@ -184,13 +184,24 @@ export const WATCHLIST_SETTINGS_DEFAULTS: WatchlistSettings = {
   symbolDisplay: 'symbol',
 };
 
+/** Alerts list scope: only the selected chart's instrument, or every alert. */
+export type AlertsListScope = 'symbol' | 'all';
+
+/**
+ * Right-edge side panels (watchlist, alerts). Only one is open at a time; both share
+ * `watchlistWidth` so switching panels doesn't make the chart jump.
+ */
 export interface WatchlistPanelState {
   watchlistOpen: boolean;
   watchlistWidth: number;
   watchlistSettings: WatchlistSettings;
+  alertsPanelOpen: boolean;
+  alertsListScope: AlertsListScope;
   setWatchlistOpen: (open: boolean) => void;
   setWatchlistWidth: (width: number) => void;
   setWatchlistSettings: (patch: Partial<WatchlistSettings>) => void;
+  setAlertsPanelOpen: (open: boolean) => void;
+  setAlertsListScope: (scope: AlertsListScope) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -353,9 +364,15 @@ export const createLayoutSlice = (set: Set): LayoutSlice => ({
   watchlistSettings: WATCHLIST_SETTINGS_DEFAULTS,
   setWatchlistSettings: (patch) =>
     set((s) => ({ watchlistSettings: { ...s.watchlistSettings, ...patch } })),
-  setWatchlistOpen: (watchlistOpen) => set({ watchlistOpen }),
+  setWatchlistOpen: (watchlistOpen) =>
+    set(watchlistOpen ? { watchlistOpen, alertsPanelOpen: false } : { watchlistOpen }),
   setWatchlistWidth: (width) =>
     set({ watchlistWidth: Math.round(Math.max(WATCHLIST_MIN_WIDTH, Math.min(WATCHLIST_MAX_WIDTH, width))) }),
+  alertsPanelOpen: false,
+  alertsListScope: 'symbol' as AlertsListScope,
+  setAlertsPanelOpen: (alertsPanelOpen) =>
+    set(alertsPanelOpen ? { alertsPanelOpen, watchlistOpen: false } : { alertsPanelOpen }),
+  setAlertsListScope: (alertsListScope) => set({ alertsListScope }),
 
   // News
   newsEvents: [] as NewsEvent[],

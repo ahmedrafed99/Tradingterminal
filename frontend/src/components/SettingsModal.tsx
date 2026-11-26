@@ -9,6 +9,7 @@ import { useStore } from '../store/useStore';
 import type { ConnectionProfile } from '../store/slices/connectionSlice';
 import { DatabaseTab } from './settings/DatabaseTab';
 import { SoundTab } from './settings/SoundTab';
+import { AlertsTab } from './settings/AlertsTab';
 import { ShortcutsTab } from './settings/ShortcutsTab';
 import { RecordingTab } from './settings/RecordingTab';
 import { CopyTradingTab } from './settings/CopyTradingTab';
@@ -19,12 +20,13 @@ import { Button } from './shared/Button';
 
 const DEFAULT_BASE_URL = 'https://api.topstepx.com';
 
-type SettingsTab = 'datafeed' | 'database' | 'sound' | 'shortcuts' | 'recording' | 'copytrading' | 'trading';
+type SettingsTab = 'datafeed' | 'database' | 'sound' | 'alerts' | 'shortcuts' | 'recording' | 'copytrading' | 'trading';
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'datafeed', label: 'Data Feed' },
   { id: 'database', label: 'Database' },
   { id: 'sound', label: 'Sound' },
+  { id: 'alerts', label: 'Alerts' },
   { id: 'shortcuts', label: 'Shortcuts' },
   { id: 'recording', label: 'Recording' },
   { id: 'copytrading', label: 'Copy Trading' },
@@ -380,6 +382,7 @@ export function SettingsModal() {
               <div style={{ maxWidth: 720, padding: '24px 32px' }}>
                 {tab === 'database' && <DatabaseTab />}
                 {tab === 'sound' && <SoundTab />}
+                {tab === 'alerts' && <AlertsTab />}
                 {tab === 'shortcuts' && <ShortcutsTab />}
                 {tab === 'recording' && <RecordingTab />}
                 {tab === 'copytrading' && <CopyTradingTab />}

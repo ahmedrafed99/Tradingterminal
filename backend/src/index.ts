@@ -19,6 +19,7 @@ import credentialRoutes from './routes/credentialRoutes';
 import newsRoutes from './routes/newsRoutes';
 import holidayRoutes from './routes/holidayRoutes';
 import conditionRoutes from './routes/conditionRoutes';
+import alertRoutes from './routes/alertRoutes';
 import databaseRoutes from './routes/databaseRoutes';
 import drawingRoutes from './routes/drawingRoutes';
 import blacklistRoutes from './routes/blacklistRoutes';
@@ -31,6 +32,8 @@ import WebSocket from 'ws';
 import { realtimeService } from './services/realtimeService';
 import * as conditionEngine from './services/conditionEngine';
 import * as conditionStore from './services/conditionStore';
+import * as alertEngine from './services/alertEngine';
+import * as alertStore from './services/alertStore';
 import * as databaseService from './services/databaseService';
 import * as backfillService from './services/backfillService';
 import * as tickAggregator from './services/tickAggregator';
@@ -96,6 +99,7 @@ app.use('/credentials', credentialRoutes);
 app.use('/news', newsRoutes);
 app.use('/holidays', holidayRoutes);
 app.use('/conditions', conditionRoutes);
+app.use('/alerts', alertRoutes);
 app.use('/database', databaseRoutes);
 app.use('/drawings', drawingRoutes);
 app.use('/blacklist', blacklistRoutes);
@@ -112,6 +116,7 @@ app.get('/health', (_req, res) => {
     timestamp: new Date().toISOString(),
     connected: isConnected(),
     conditions: { armed: armed.length, total: conditionStore.getAll().length },
+    alerts: { active: alertStore.getActive().length, total: alertStore.getAll().length },
     backfill: { autoSyncRunning: backfillService.isAutoSyncRunning() },
   });
 });
@@ -271,27 +276,22 @@ server.listen(PORT, async () => {
   databaseService.startAutoBackup();
   await autoConnect();
   conditionEngine.start();
+  alertEngine.start();
   backfillService.startAutoSync();
   telegramBot.start();
   liveStrategyManager.init();
 });
 
 // Graceful shutdown
-process.on('SIGINT', () => {
+function shutdown(): void {
   telegramBot.stop();
   backfillService.stopAutoSync();
   conditionEngine.stop();
+  alertEngine.stop();
   liveStrategyManager.shutdown();
   realtimeService.disconnect().catch(() => {});
   databaseService.close();
   process.exit(0);
-});
-process.on('SIGTERM', () => {
-  telegramBot.stop();
-  backfillService.stopAutoSync();
-  conditionEngine.stop();
-  liveStrategyManager.shutdown();
-  realtimeService.disconnect().catch(() => {});
-  databaseService.close();
-  process.exit(0);
-});
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

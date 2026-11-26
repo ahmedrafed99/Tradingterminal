@@ -42,6 +42,7 @@ docs/
 │   ├── stats-dashboard/       — Stats popover: KPI cards, equity curve, PnL calendar
 │   ├── chat-bot/              — AI chat panel with tool use
 │   ├── conditional-orders/    — Candle-close triggered orders
+│   ├── price-alerts/          — Server-side price alerts (cross / close conditions)
 │   ├── database/              — Local SQLite for 1-min candles
 │   ├── instrument-selector/   — Popover instrument picker with category/exchange filters
 │   ├── journal/               — Trade journaling with screenshots
@@ -125,6 +126,7 @@ docs/
 | Max loss per trade safeguard (auto-flatten)     | `docs/shared/risk-guard/` |
 | Conditional orders (candle-close triggers)  | `docs/shared/conditional-orders/` |
 | Voice notifications on fills                | `docs/shared/voice-notifications/` |
+| Price alerts (signed-in only; server-side, cross/close conditions, once or every time; per-account limit; toast / sound / desktop notification, Settings → Alerts; alerts side panel — + New form, this symbol or all, pause / resume, cancel; chart alert lines — drag to move, bin to cancel; right-click → Create alert) | `docs/shared/price-alerts/` |
 | Chart video recording                       | `docs/shared/video-recording/` |
 | Live data-flow monitor + session logs       | `docs/shared/system-monitor/` |
 | News / economic calendar markers            | `docs/shared/news-display/` |
