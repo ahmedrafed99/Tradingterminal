@@ -75,6 +75,15 @@ export interface PriceLevelPrimitiveOptions {
   hoverPrefixCells?: string[];
   /** Z-order for the line pane view. Cells are always 'top'. Defaults to 'normal' (below crosshair). */
   zOrder?: PrimitivePaneViewZOrder;
+  /** Rounded outline drawn around the whole label (all cells). */
+  labelBorder?: string;
+  /** Color of the 1px separator between cells. Defaults to COLOR_LABEL_TEXT. */
+  dividerColor?: string;
+}
+
+interface LabelFrame {
+  border: string | null;
+  divider: string;
 }
 
 type CellKey = string;
@@ -182,14 +191,31 @@ function drawPathIcon(ctx: CanvasRenderingContext2D, paths: string[], cx: number
   ctx.restore();
 }
 
-const ICON_PATHS: Record<'clock' | 'trash', { paths: string[]; width: number }> = {
+const ICON_PATHS: Record<'clock', { paths: string[]; width: number }> = {
   // AlarmClockIcon
   clock: { paths: ['M20 13a8 8 0 1 1-16 0a8 8 0 1 1 16 0', 'M12 9v4l2 2M5 3 2 6M22 6l-3-3'], width: 2.4 },
-  trash: { paths: ['M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6'], width: 2.2 },
 };
 
+/** Same filled bin as the drawing toolbar's TrashIcon (28×28 viewBox). */
+const TRASH_PATH = 'M18 7h5v1h-2.01l-1.33 14.64a1.5 1.5 0 0 1-1.5 1.36H9.84a1.5 1.5 0 0 1-1.49-1.36L7.01 8H5V7h5V6c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v1Zm-6-2a1 1 0 0 0-1 1v1h6V6a1 1 0 0 0-1-1h-4ZM8.02 8l1.32 14.54a.5.5 0 0 0 .5.46h8.33a.5.5 0 0 0 .5-.46L19.99 8H8.02Z';
+const TRASH_SIZE = 16;
+
+function drawTrashIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string): void {
+  const s = TRASH_SIZE / 28;
+  ctx.save();
+  ctx.translate(cx - TRASH_SIZE / 2, cy - TRASH_SIZE / 2);
+  ctx.scale(s, s);
+  ctx.fillStyle = color;
+  ctx.fill(new Path2D(TRASH_PATH));
+  ctx.restore();
+}
+
 function drawCellIcon(ctx: CanvasRenderingContext2D, icon: PriceLevelIcon, cx: number, cy: number, color: string, scale = 1): void {
-  if (icon === 'clock' || icon === 'trash') {
+  if (icon === 'trash') {
+    drawTrashIcon(ctx, cx, cy, color);
+    return;
+  }
+  if (icon === 'clock') {
     const def = ICON_PATHS[icon];
     drawPathIcon(ctx, def.paths, cx, cy, color, def.width);
     return;
@@ -265,6 +291,7 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
   private _hoveredKey: CellKey | null;
   private _hoveredZone: 'left' | 'right' | null;
   private _cellAnimations: Map<string, CellAnimation>;
+  private _frame: LabelFrame;
 
   constructor(
     y: number | null,
@@ -273,6 +300,7 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
     hoveredKey: CellKey | null,
     hoveredZone: 'left' | 'right' | null,
     cellAnimations: Map<string, CellAnimation>,
+    frame: LabelFrame,
   ) {
     this._y = y;
     this._cellRects = cellRects;
@@ -280,6 +308,7 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
     this._hoveredKey = hoveredKey;
     this._hoveredZone = hoveredZone;
     this._cellAnimations = cellAnimations;
+    this._frame = frame;
   }
 
   draw(target: CanvasRenderingTarget2D): void {
@@ -303,6 +332,11 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
           animEased = 1 - Math.pow(1 - animationT, 3); // ease-out cubic
         }
 
+        // Paint the base fill under the hover tint so a translucent hoverBg never lets the line show through.
+        if (isHover && bg !== cell.bg) {
+          ctx.fillStyle = cell.bg;
+          ctx.fillRect(cr.x, cr.y, cr.w, cr.h);
+        }
         ctx.fillStyle = bg;
         ctx.fillRect(cr.x, cr.y, cr.w, cr.h);
 
@@ -314,7 +348,7 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
         }
 
         if (i > 0) {
-          ctx.fillStyle = COLOR_LABEL_TEXT;
+          ctx.fillStyle = this._frame.divider;
           ctx.fillRect(cr.x, cr.y, 1, cr.h); // 1px separator
         }
 
@@ -370,6 +404,15 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
           if (zoneHot) ctx.font = FONT;
         }
       }
+      if (this._frame.border) {
+        const first = this._cellRects[0];
+        const last = this._cellRects[this._cellRects.length - 1];
+        ctx.strokeStyle = this._frame.border;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(first.x + 0.5, first.y + 0.5, last.x + last.w - first.x - 1, first.h - 1, 3);
+        ctx.stroke();
+      }
       ctx.restore();
     });
   }
@@ -405,6 +448,7 @@ class PriceLevelCellsPaneView implements IPrimitivePaneView {
   private _hoveredKey: CellKey | null = null;
   private _hoveredZone: 'left' | 'right' | null = null;
   private _cellAnimations: Map<string, CellAnimation> = new Map();
+  private _frame: LabelFrame = { border: null, divider: COLOR_LABEL_TEXT };
 
   update(
     y: number | null,
@@ -413,6 +457,7 @@ class PriceLevelCellsPaneView implements IPrimitivePaneView {
     hoveredKey: CellKey | null,
     hoveredZone: 'left' | 'right' | null,
     cellAnimations: Map<string, CellAnimation>,
+    frame: LabelFrame,
   ): void {
     this._y = y;
     this._cellRects = cellRects;
@@ -420,10 +465,11 @@ class PriceLevelCellsPaneView implements IPrimitivePaneView {
     this._hoveredKey = hoveredKey;
     this._hoveredZone = hoveredZone;
     this._cellAnimations = cellAnimations;
+    this._frame = frame;
   }
 
   renderer(): IPrimitivePaneRenderer {
-    return new PriceLevelCellsRenderer(this._y, this._cellRects, this._cells, this._hoveredKey, this._hoveredZone, this._cellAnimations);
+    return new PriceLevelCellsRenderer(this._y, this._cellRects, this._cells, this._hoveredKey, this._hoveredZone, this._cellAnimations, this._frame);
   }
 
   zOrder(): PrimitivePaneViewZOrder { return 'top'; }
@@ -467,6 +513,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
   private _onDragEnd?: (price: number) => void;
   private _allowPriceMove: boolean;
   private _hoverPrefixOrder: string[] = [];
+  private _frame: LabelFrame;
 
   private _coordinator: IAxisCoordinator | null = null;
   private _coordinatorId = '';
@@ -514,6 +561,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
     this._allowPriceMove = opts.allowPriceMove ?? true;
     this._hoverPrefixOrder = opts.hoverPrefixCells ?? [];
     this._lineView._zOrder = opts.zOrder ?? 'normal';
+    this._frame = { border: opts.labelBorder ?? null, divider: opts.dividerColor ?? COLOR_LABEL_TEXT };
   }
 
   // ── Lifecycle ──
@@ -674,7 +722,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
     this._cellRects = (yCoord === null) ? [] : this._computeCellRects(yCoord, plotWidth);
 
     this._lineView.update(yCoord, plotWidth, this._lineColor, this._lineWidth, this._lineStyle);
-    this._cellsView.update(yCoord, this._cellRects, this._cells, this._hoveredKey, this._hoveredZone, this._cellAnimations);
+    this._cellsView.update(yCoord, this._cellRects, this._cells, this._hoveredKey, this._hoveredZone, this._cellAnimations, this._frame);
     return this._paneViewsArr;
   }
 
@@ -709,10 +757,11 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
       const symW = (hasLeft && hasRight) ? Math.max(leftRaw, rightRaw) : 0;
       const leftZoneW = hasLeft ? (symW || leftRaw) : 0;
       const rightZoneW = hasRight ? (symW || rightRaw) : 0;
-      const mainPad = (hasLeft || hasRight) ? 4 : CELL_PAD_H;
+      const iconOnly = !!cell.icon && cell.text === '';
+      const mainPad = (hasLeft || hasRight || iconOnly) ? 4 : CELL_PAD_H;
       if (cell.fontSize) ctx.font = `${cell.fontSize}px ${FONT_FAMILY}`;
-      // Icon-only cells only need the icon itself (11px); with text, reserve icon + gap
-      const slot = cell.icon && cell.text === '' ? 11 : iconSlot(cell.icon);
+      // Icon-only cells only need the icon itself; with text, reserve icon + gap
+      const slot = iconOnly ? (cell.icon === 'trash' ? TRASH_SIZE : 11) : iconSlot(cell.icon);
       const textMeasure = Math.max(
         ctx.measureText(cell.text).width + slot,
         (!cell.skipHoverTextSize && cell.hoverText) ? ctx.measureText(cell.hoverText).width : 0,

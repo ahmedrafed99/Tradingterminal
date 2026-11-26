@@ -5,11 +5,11 @@ import { useStore } from '../../../store/useStore';
 import { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 import type { ChartRefs } from './types';
 import { showToast, errorMessage } from '../../../utils/toast';
-import { LABEL_BG, LABEL_TEXT } from './labelUtils';
-import { COLOR_ERROR, COLOR_TEXT_MUTED } from '../../../constants/colors';
+import { COLOR_ERROR, COLOR_TEXT_BRIGHT, COLOR_TEXT_MUTED } from '../../../constants/colors';
 import { snapToTickSize } from '../barUtils';
 import {
   ALERT_CONDITION_LABELS, ALERT_LINE_COLOR, ALERT_LINE_COLOR_PAUSED, ALERT_PRICE_TAG_COLOR,
+  ALERT_LABEL_BG, ALERT_LABEL_DIVIDER, ALERT_BIN_HOVER_BG,
   crossFor, isCrossCondition,
 } from '../../../constants/alerts';
 
@@ -22,7 +22,7 @@ export function formatAlertPrice(price: number, tickSize: number): string {
 }
 
 function labelText(cond: AlertConditionType, price: number, timeframe: string, tickSize: number): string {
-  const base = `${ALERT_CONDITION_LABELS[cond]}${formatAlertPrice(price, tickSize)}`;
+  const base = `${ALERT_CONDITION_LABELS[cond].trimEnd()} ${formatAlertPrice(price, tickSize)}`;
   return isCrossCondition(cond) ? base : `${base} · ${timeframe}`;
 }
 
@@ -62,7 +62,7 @@ export function useAlertLines(refs: ChartRefs, contract: Contract | null): void 
     for (const alert of visibleRef.current) {
       const paused = alert.status === 'paused';
       const lineColor = paused ? ALERT_LINE_COLOR_PAUSED : ALERT_LINE_COLOR;
-      const textColor = paused ? COLOR_TEXT_MUTED : LABEL_TEXT;
+      const textColor = paused ? COLOR_TEXT_MUTED : COLOR_TEXT_BRIGHT;
       let cond = alert.conditionType;
 
       const line = new PriceLevelPrimitive({
@@ -71,22 +71,24 @@ export function useAlertLines(refs: ChartRefs, contract: Contract | null): void 
         lineStyle: 'dashed',
         lineWidth: 1,
         labelPosition: 'right',
+        labelBorder: lineColor,
+        dividerColor: ALERT_LABEL_DIVIDER,
         priceLabel: { visible: true, tickSize, color: ALERT_PRICE_TAG_COLOR },
         cellOrder: ['label', 'bin'],
         cells: {
           label: {
             icon: 'clock',
             text: labelText(cond, alert.triggerPrice, alert.timeframe, tickSize),
-            bg: LABEL_BG,
+            bg: ALERT_LABEL_BG,
             color: textColor,
-            hoverBg: LABEL_BG,
+            hoverBg: ALERT_LABEL_BG,
           },
           bin: {
             icon: 'trash',
             text: '',
-            bg: LABEL_BG,
+            bg: ALERT_LABEL_BG,
             color: COLOR_TEXT_MUTED,
-            hoverBg: LABEL_BG,
+            hoverBg: ALERT_BIN_HOVER_BG,
             hoverColor: COLOR_ERROR,
             onClick: () => {
               alertService.remove(alert.id)

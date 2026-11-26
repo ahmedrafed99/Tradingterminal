@@ -1,5 +1,6 @@
 import type { AlertConditionType, AlertRepeat } from '../services/alertService';
 import type { Timeframe } from '../store/slices/instrumentSlice';
+import { COLOR_LABEL_TEXT } from './colors';
 
 // Display names live with the other alert labels (alerts list, chart, menu share them).
 export { ALERT_CONDITION_LABELS, ALERT_REPEAT_LABELS } from '../utils/alertDisplay';
@@ -32,3 +33,8 @@ export function crossFor(level: number, marketPrice: number | null): AlertCondit
 export const ALERT_LINE_COLOR = 'rgba(255,255,255,0.85)';
 export const ALERT_LINE_COLOR_PAUSED = 'rgba(255,255,255,0.35)';
 export const ALERT_PRICE_TAG_COLOR = '#ffffff';
+
+/** Chart label: chart-background fill with a white outline; faint divider before the bin. */
+export const ALERT_LABEL_BG = COLOR_LABEL_TEXT; // same color the chart canvas is painted with
+export const ALERT_LABEL_DIVIDER = 'rgba(255,255,255,0.35)';
+export const ALERT_BIN_HOVER_BG = 'rgba(242,54,69,0.12)';

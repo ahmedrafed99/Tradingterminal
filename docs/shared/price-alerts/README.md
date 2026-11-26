@@ -94,10 +94,10 @@ When a `fired` event arrives (`useAlertsSync` → `alertNotifier.notify`):
 
 ## Chart lines and "Create alert" (frontend)
 
-**Line:** each active or paused alert on the chart's instrument is a dashed white line (paused = faded) with a white price tag on the axis. Label at the right: clock icon + condition + value (`Cross Above 65,000`, close conditions add ` · 1h`) and a bin cell. Fired "once" alerts disappear (status `triggered`).
+**Line:** each active or paused alert on the chart's instrument is a dashed white line (paused = faded) with a white price tag on the axis. Label at the right: dark (chart-colored) box with a white outline and white text: clock icon + condition + value (`Cross Above 65,000`, close conditions add ` · 1h`), then a faint divider and a bin cell using the app's standard bin icon. Fired "once" alerts disappear (status `triggered`).
 
 - **Drag** the line or its label → `PATCH /alerts/:id { triggerPrice }`, snapped to tick size. A Cross alert flips Above/Below as it passes the current price (`conditionType` sent too). On failure the line snaps back + error toast.
-- **Bin** (turns red on hover) → `DELETE /alerts/:id`.
+- **Bin** (grey; turns red with a faint red background on hover) → `DELETE /alerts/:id`.
 - Not shown on the backtest chart. View-only instruments are included.
 
 **Right-click menu:** right-clicking anywhere on the price pane opens the chart menu (previously only on candles). "Open bar in timeframe" still only appears when the click is on a candle.
