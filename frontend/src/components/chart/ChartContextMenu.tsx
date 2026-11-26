@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from 'react';
+import { useRef, useEffect, useLayoutEffect, useState } from 'react';
 import type { Timeframe } from '../../store/useStore';
 import { TimeframePicker } from './TimeframePicker';
 import { SHADOW, Z, RADIUS } from '../../constants/layout';
@@ -55,14 +55,33 @@ export function ChartContextMenu({ x, y, candleSeconds, onSelectTimeframe, alert
     closeTimer.current = setTimeout(() => setDrillOpen(false), SUBMENU_CLOSE_MS);
   };
 
-  // Adjust position so menu (and its submenu) don't overflow the viewport
-  const adjustedX = Math.min(x, window.innerWidth - 340);
-  const adjustedY = Math.min(y, window.innerHeight - (alert ? 100 : 60));
+  // Menu's top-left sits at the cursor; only when it would overflow does it get
+  // pushed back so it sticks flush to the viewport edge. Measured, not guessed.
+  const [pos, setPos] = useState({ left: x, top: y });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const { width, height } = el.getBoundingClientRect();
+    setPos({
+      left: Math.max(0, Math.min(x, window.innerWidth - width)),
+      top: Math.max(0, Math.min(y, window.innerHeight - height)),
+    });
+  }, [x, y, alert, candleSeconds]);
+
+  // Submenu opens to the left when there's no room for it on the right.
+  const [drillLeft, setDrillLeft] = useState(false);
+  const drillRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!drillOpen || !ref.current || !drillRef.current) return;
+    const menu = ref.current.getBoundingClientRect();
+    const sub = drillRef.current.getBoundingClientRect();
+    setDrillLeft(menu.right + sub.width > window.innerWidth);
+  }, [drillOpen, pos]);
 
   return (
     <div
       ref={ref}
-      style={{ ...PANEL_STYLE, position: 'fixed', left: adjustedX, top: adjustedY, zIndex: Z.DROPDOWN + 10, padding: '4px 0', minWidth: 200 }}
+      style={{ ...PANEL_STYLE, position: 'fixed', left: pos.left, top: pos.top, zIndex: Z.DROPDOWN + 10, padding: '4px 0', minWidth: 200 }}
     >
       {alert && (
         <MenuItem icon={<AlarmClockIcon />} onClick={() => { alert.onOpen(); onClose(); }}>
@@ -81,9 +100,14 @@ export function ChartContextMenu({ x, y, candleSeconds, onSelectTimeframe, alert
 
           {drillOpen && (
             <div
+              ref={drillRef}
               onMouseEnter={enterDrill}
               onMouseLeave={leaveDrill}
-              style={{ ...PANEL_STYLE, position: 'absolute', top: 0, left: '100%', minWidth: 120, padding: '4px 0', zIndex: Z.DROPDOWN + 11 }}
+              style={{
+                ...PANEL_STYLE, position: 'absolute', top: 0,
+                ...(drillLeft ? { right: '100%' } : { left: '100%' }),
+                minWidth: 120, padding: '4px 0', zIndex: Z.DROPDOWN + 11,
+              }}
             >
               <TimeframePicker
                 maxSeconds={candleSeconds}
