@@ -32,11 +32,14 @@ The dead rectangle where the right price scale border meets the time scale borde
 
 ## Quick Popover
 
-A small popover that appears on gear click, opening upward from the bottom-right corner. Currently one item.
+A small popover that appears on gear click (or right-click on the price axis), opening upward from the bottom-right corner.
 
 ```
 ┌─────────────────────────┐
 │  ✓  Invert scale        │
+│  ✓  Plus button         │
+│ ─────────────────────── │
+│     Settings...         │
 └─────────────────────────┘
 ```
 
@@ -44,7 +47,8 @@ A small popover that appears on gear click, opening upward from the bottom-right
 
 | Item | Indicator | Action |
 |------|-----------|--------|
-| Invert scale | Blue checkmark (`#2962ff`) when active, hidden when inactive | Toggles `rightPriceScale.invertScale` on the chart via `chart.applyOptions()` |
+| Invert scale | Checkmark when active, hidden when inactive | Toggles `rightPriceScale.invertScale` on the chart via `chart.applyOptions()` |
+| Plus button | Checkmark when active, hidden when inactive | Toggles `chartSettings.showQuickOrder` (the quick-order + button on the price scale). On view-only instruments the item is greyed out, not clickable, and shows "Not available on view-only instruments" (`viewOnly` prop from `CandlestickChart`). |
 
 ### Styling
 

@@ -553,7 +553,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
         </svg>
       </button>
       <DrawingEditToolbar contractId={contract ? String(contract.id) : undefined} containerRef={containerRef} />
-      <ChartSettingsButton chartRef={chartRef} containerRef={containerRef} />
+      <ChartSettingsButton chartRef={chartRef} containerRef={containerRef} viewOnly={viewOnly} />
       {menuState && (
         <ChartContextMenu
           x={menuState.x}

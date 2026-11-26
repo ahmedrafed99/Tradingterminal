@@ -7,6 +7,8 @@ import { CHART_ICON_SIZE, FONT_FAMILY, FONT_SIZE, RADIUS, SHADOW, Z } from '../.
 interface Props {
   chartRef: React.RefObject<IChartApi | null>;
   containerRef: React.RefObject<HTMLDivElement | null>;
+  /** True when the chart shows a view-only instrument: trading options are greyed out. */
+  viewOnly?: boolean;
 }
 
 /**
@@ -43,7 +45,7 @@ function getMenuStyle(
   };
 }
 
-export function ChartSettingsButton({ chartRef, containerRef }: Props) {
+export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false }: Props) {
   const [open, setOpen] = useState(false);
   const [inverted, setInverted] = useState(false);
   const showQuickOrder = useStore((s) => s.chartSettings.showQuickOrder);
@@ -276,8 +278,11 @@ export function ChartSettingsButton({ chartRef, containerRef }: Props) {
           </button>
           <button
             onClick={() => setChartSettings({ showQuickOrder: !showQuickOrder })}
-            className="hover:bg-(--color-border) transition-colors cursor-pointer"
+            disabled={viewOnly}
+            title={viewOnly ? 'Not available on view-only instruments' : undefined}
+            className={viewOnly ? 'cursor-default' : 'hover:bg-(--color-border) transition-colors cursor-pointer'}
             style={{
+              opacity: viewOnly ? 0.4 : 1,
               display: 'flex',
               alignItems: 'center',
               gap: 8,
@@ -306,7 +311,14 @@ export function ChartSettingsButton({ chartRef, containerRef }: Props) {
                 <path d="M2 6.5l2.5 2.5L10 3" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </span>
-            <span>Plus button</span>
+            <span style={{ display: 'flex', flexDirection: 'column' }}>
+              <span>Plus button</span>
+              {viewOnly && (
+                <span style={{ fontSize: FONT_SIZE.OVERLAY - 2, color: 'var(--color-text-muted)' }}>
+                  Not available on view-only instruments
+                </span>
+              )}
+            </span>
           </button>
           {/* Divider */}
           <div style={{ height: 1, background: 'var(--color-border)', margin: '4px 0' }} />
