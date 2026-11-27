@@ -58,7 +58,6 @@ export function LayoutTemplatesMenu() {
   const activeId = useStore((s) => s.activeLayoutTemplateId);
   const autosave = useStore((s) => s.layoutAutosave);
   const setAutosave = useStore((s) => s.setLayoutAutosave);
-  const signedIn = useStore((s) => s.user !== null);
   const customShortcuts = useStore((s) => s.customShortcuts);
   const addToast = useStore((s) => s.addToast);
   const modified = useActiveModified();
@@ -158,11 +157,11 @@ export function LayoutTemplatesMenu() {
           <div style={{ padding: '8px 16px' }}>
             <Toggle value={autosave} onChange={setAutosave} label={<span style={{ fontSize: 13 }}>Autosave</span>} />
           </div>
-          <div style={{ padding: '8px 16px' }} title={signedIn ? 'Anyone with the link can view a read-only copy of the saved version' : 'Sign in to share layouts'}>
+          <div style={{ padding: '8px 16px' }} title="Signed-in users with the link can open a read-only copy of the saved version">
             <Toggle
               value={!!active?.shareToken}
               onChange={(v) => { void toggleShare(v); }}
-              disabled={!signedIn || !active}
+              disabled={!active}
               label={<span style={{ fontSize: 13 }}>Share layout</span>}
             />
           </div>

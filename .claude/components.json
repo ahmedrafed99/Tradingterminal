@@ -40,6 +40,7 @@
         "frontend/src/layoutTemplates/downloadChartData.ts",
         "frontend/src/store/slices/layoutTemplatesSlice.ts",
         "frontend/src/hooks/useLayoutTemplatesSync.ts",
+        "frontend/src/hooks/useLayoutTemplatesAvailable.ts",
         "frontend/src/services/layoutTemplateService.ts",
         "frontend/src/components/layoutTemplates/LayoutTemplatesMenu.tsx",
         "frontend/src/components/layoutTemplates/OpenLayoutModal.tsx",
@@ -60,7 +61,7 @@
         { "event": "keydown Ctrl+S / .", "element": "window", "purpose": "save layout / open layout list" },
         { "event": "click", "element": "star in Open layout list", "purpose": "setDefaultLayoutTemplate (opens on startup)" }
       ],
-      "notes": "Snapshot = layoutId + chartPanes + splitSizes + layoutSync + chartSettings, versioned by TEMPLATE_SCHEMA_VERSION (add upgrade steps in upgradeSnapshot). Templates are stored one row per template server-side (not in the settings blob); guests keep them in browser storage. Futures roll to the front month on open. First run saves the current charts as \"Layout 1\". See docs/shared/layout-templates/."
+      "notes": "Snapshot = layoutId + chartPanes + splitSizes + layoutSync + chartSettings, versioned by TEMPLATE_SCHEMA_VERSION (add upgrade steps in upgradeSnapshot). Signed-in only (useLayoutTemplatesAvailable gates the toolbar menu; guests opening a share link are asked to sign in). Templates are stored one row per template server-side (not in the settings blob). Futures roll to the front month on open. First run saves the current charts as \"Layout 1\". See docs/shared/layout-templates/."
     },
     {
       "name": "UserAccounts",

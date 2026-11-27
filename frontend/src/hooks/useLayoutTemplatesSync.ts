@@ -5,13 +5,13 @@ import {
   getActiveTemplate, isActiveModified, openTemplate, saveActiveTemplate, saveAsNewTemplate, upgradeTemplate,
 } from '../layoutTemplates/templateActions';
 import { debugLog } from '../utils/debugLog';
+import { IS_DEMO } from '../adapters/demo/index';
 
 const AUTOSAVE_DELAY_MS = 1500;
 
 /**
- * Loads the layout templates for the signed-in user (or the guest's browser copy) and:
+ * Loads the signed-in user's layout templates (guests have none — the feature is account-only) and:
  *  - first run: saves the current charts as "Layout 1", so nobody loses their setup
- *  - guest → sign-in: moves the guest's templates into the account
  *  - startup: opens the default template, if one is set
  *  - autosave: saves the active template shortly after the charts change
  *  - tab refocus: picks up changes made on another device
@@ -31,15 +31,8 @@ export function useLayoutTemplatesSync() {
     s.setLayoutTemplatesLoaded(false);
     loadOk.current = false;
 
-    if (userId === null) {
-      // Guest: keep this browser's guest templates; never show a signed-out account's
-      const list = s.layoutTemplatesOwner === null ? s.layoutTemplates.map(upgradeTemplate) : [];
-      s.setLayoutTemplates(list, null);
-      if (s.layoutTemplatesOwner !== null) s.setActiveLayoutTemplate(null);
-      loadOk.current = true;
-      s.setLayoutTemplatesLoaded(true);
-      return;
-    }
+    // Guests: nothing to load. The account's cached list stays for when they sign back in.
+    if (userId === null || IS_DEMO) return;
 
     let cancelled = false;
     layoutTemplateService
@@ -47,14 +40,7 @@ export function useLayoutTemplatesSync() {
       .then((remote) => {
         if (cancelled) return;
         const st = useStore.getState();
-        if (remote.length === 0 && st.layoutTemplatesOwner === null && st.layoutTemplates.length > 0) {
-          // Guest templates move into the account
-          const list = st.layoutTemplates.map(upgradeTemplate);
-          st.setLayoutTemplates(list, userId);
-          for (const t of list) layoutTemplateService.save(t).catch((err) => debugLog.log('layoutTemplates', { uploadFailed: t.id, err: String(err) }));
-        } else {
-          st.setLayoutTemplates(remote.map(upgradeTemplate), userId);
-        }
+        st.setLayoutTemplates(remote.map(upgradeTemplate), userId);
         loadOk.current = true;
         st.setLayoutTemplatesLoaded(true);
       })
@@ -93,7 +79,7 @@ export function useLayoutTemplatesSync() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const unsub = useStore.subscribe((s, prev) => {
-      if (!s.layoutAutosave || !s.layoutTemplatesLoaded || !s.activeLayoutTemplateId) return;
+      if (!s.user || !s.layoutAutosave || !s.layoutTemplatesLoaded || !s.activeLayoutTemplateId) return;
       if (
         s.layoutId === prev.layoutId && s.chartPanes === prev.chartPanes && s.layoutSizes === prev.layoutSizes
         && s.layoutSync === prev.layoutSync && s.chartSettings === prev.chartSettings

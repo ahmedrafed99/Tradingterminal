@@ -7,6 +7,7 @@ import { requireUser, type AuthedRequest } from '../identity/session';
 
 /**
  * Chart layout templates (one row per template) and their read-only share links.
+ * Signed-in accounts only — opening a share link also requires signing in.
  * See docs/shared/layout-templates/README.md.
  */
 const router = Router();
@@ -33,7 +34,10 @@ const toTemplate = (r: TemplateRow) => ({
   shareToken: r.share_token,
 });
 
-// GET /layouts/shared/:token — public: anyone with the link can read the frozen copy
+router.use(requireUser);
+const userId = (req: Request) => (req as AuthedRequest).user.id;
+
+// GET /layouts/shared/:token — any signed-in user with the link can read the frozen copy
 router.get('/shared/:token', (req, res) => {
   const row = getIdentityDb()
     .prepare('SELECT name, data, schema_version FROM shared_layouts WHERE token = ?')
@@ -44,9 +48,6 @@ router.get('/shared/:token', (req, res) => {
   }
   res.json({ success: true, data: { name: row.name, snapshot: JSON.parse(row.data), schemaVersion: row.schema_version } });
 });
-
-router.use(requireUser);
-const userId = (req: Request) => (req as AuthedRequest).user.id;
 
 // GET /layouts — the signed-in user's templates
 router.get('/', (req, res) => {

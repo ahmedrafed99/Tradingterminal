@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../../store/useStore';
 import { Modal } from '../shared/Modal';
 import { Button } from '../shared/Button';
@@ -10,29 +10,62 @@ import { copySharedSnapshot, viewSharedSnapshot } from '../../layoutTemplates/te
 import { LAYOUT_MODAL_CLASS } from './LayoutNameModal';
 
 const PARAM = 'layout';
+/** Holds the token while a guest signs in (survives the refresh a Google sign-in does). */
+const PENDING_KEY = 'pending-shared-layout';
 
-/** Opening a share link (?layout=<token>) asks whether to view the layout or save a copy. */
+function readPending(): string | null {
+  try { return sessionStorage.getItem(PENDING_KEY); } catch { return null; }
+}
+function writePending(token: string | null) {
+  try {
+    if (token) sessionStorage.setItem(PENDING_KEY, token);
+    else sessionStorage.removeItem(PENDING_KEY);
+  } catch { /* storage blocked: the link just needs reopening after sign-in */ }
+}
+
+/**
+ * Opening a share link (?layout=<token>) asks whether to view the layout or save a copy.
+ * Saved layouts are account-only: a guest is asked to sign in first, then the prompt appears.
+ */
 export function SharedLayoutPrompt() {
   const loaded = useStore((s) => s.layoutTemplatesLoaded);
+  const identityLoaded = useStore((s) => s.identityLoaded);
+  const signedIn = useStore((s) => s.user !== null);
   const connected = useStore((s) => s.connected);
   const addToast = useStore((s) => s.addToast);
+  const openAuthModal = useStore((s) => s.openAuthModal);
+  const [token] = useState<string | null>(() => {
+    // Move the token out of the address bar so a refresh doesn't ask again
+    const url = new URL(window.location.href);
+    const fromUrl = url.searchParams.get(PARAM);
+    if (fromUrl) {
+      url.searchParams.delete(PARAM);
+      window.history.replaceState(window.history.state, '', url.toString());
+      writePending(fromUrl);
+    }
+    return fromUrl ?? readPending();
+  });
   const [shared, setShared] = useState<{ name: string; snapshot: LayoutSnapshot } | null>(null);
+  const handled = useRef(false);
+
+  // Guest: ask to sign in (once); the token waits in sessionStorage
+  useEffect(() => {
+    if (!token || !identityLoaded || signedIn) return;
+    addToast({ kind: 'info', title: 'Sign in to open this shared layout', duration: 6000 });
+    openAuthModal();
+  }, [token, identityLoaded, signedIn, addToast, openAuthModal]);
 
   useEffect(() => {
-    if (!loaded) return;
-    const url = new URL(window.location.href);
-    const token = url.searchParams.get(PARAM);
-    if (!token) return;
-    // Drop the token from the address bar so a refresh doesn't ask again
-    url.searchParams.delete(PARAM);
-    window.history.replaceState(window.history.state, '', url.toString());
+    if (!token || !loaded || !signedIn || handled.current) return;
+    handled.current = true;
+    writePending(null);
     layoutTemplateService
       .getShared(token)
       .then((s) => setShared({ name: s.name, snapshot: upgradeSnapshot(s.snapshot, s.schemaVersion) }))
       .catch((err) => addToast({
         kind: 'error', title: "Couldn't open the shared layout", detail: err instanceof Error ? err.message : String(err), duration: 6000,
       }));
-  }, [loaded, addToast]);
+  }, [token, loaded, signedIn, addToast]);
 
   if (!shared) return null;
   const needsBroker = !connected && shared.snapshot.chartPanes.some((p) => isRollingContract(p.contract));

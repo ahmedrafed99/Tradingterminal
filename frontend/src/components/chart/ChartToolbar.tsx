@@ -18,6 +18,7 @@ import { CHART_ICON_SIZE, RADIUS, SHADOW, Z } from '../../constants/layout';
 import { MarketDepthSettingsPopover } from './toolbar/MarketDepthSettingsPopover';
 import { LayoutPicker } from './toolbar/LayoutPicker';
 import { LayoutTemplatesMenu } from '../layoutTemplates/LayoutTemplatesMenu';
+import { useLayoutTemplatesAvailable } from '../../hooks/useLayoutTemplatesAvailable';
 import { selectActiveContract, selectActivePane, selectActiveTimeframe, selectVisibleChartCount } from '../../store/chartSelectors';
 import type { Timeframe } from '../../store/useStore';
 
@@ -213,6 +214,7 @@ export function ChartToolbar() {
 
   const connected = useStore((s) => s.connected);
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
+  const layoutTemplatesAvailable = useLayoutTemplatesAvailable();
 
   const marketType = useStore((s) => selectActiveContract(s)?.marketType ?? 'futures') as MarketType;
   const { time: nyClock } = useNYClock(marketType);
@@ -368,8 +370,8 @@ export function ChartToolbar() {
       {/* Right icon group — flush hit areas */}
       <div className="flex items-stretch self-stretch">
 
-      {/* Saved layout templates + chart layout picker */}
-      <LayoutTemplatesMenu />
+      {/* Saved layout templates (signed-in only) + chart layout picker */}
+      {layoutTemplatesAvailable && <LayoutTemplatesMenu />}
       <LayoutPicker />
 
       {/* Screenshot button */}
