@@ -11,6 +11,8 @@ interface MenuItemProps {
   danger?: boolean;
   /** Show right-chevron indicator for submenus */
   hasSubmenu?: boolean;
+  /** Muted text on the right, e.g. a keyboard shortcut */
+  hint?: React.ReactNode;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }
@@ -19,7 +21,7 @@ interface MenuItemProps {
  * Standard menu row: inset rounded, 8px 12px padding, icon + label layout.
  * Must be placed inside a Popover (or any container with py-1 vertical padding).
  */
-export function MenuItem({ onClick, icon, children, disabled, danger, hasSubmenu, onMouseEnter, onMouseLeave }: MenuItemProps) {
+export function MenuItem({ onClick, icon, children, disabled, danger, hasSubmenu, hint, onMouseEnter, onMouseLeave }: MenuItemProps) {
   return (
     <button
       onClick={onClick}
@@ -41,6 +43,7 @@ export function MenuItem({ onClick, icon, children, disabled, danger, hasSubmenu
         </span>
       )}
       <span className="flex-1">{children}</span>
+      {hint != null && <span className="shrink-0 ml-4 text-xs font-normal text-(--color-text-muted)">{hint}</span>}
       {hasSubmenu && <ChevronRight size={12} className="shrink-0 ml-2" />}
     </button>
   );

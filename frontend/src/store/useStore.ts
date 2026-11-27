@@ -18,6 +18,7 @@ import { createLiveStrategySlice } from './slices/liveStrategySlice';
 import { createRiskGuardSlice } from './slices/riskGuardSlice';
 import { createIdentitySlice } from './slices/identitySlice';
 import { createAlertsSlice } from './slices/alertsSlice';
+import { createLayoutTemplatesSlice } from './slices/layoutTemplatesSlice';
 import { WATCHLIST_SETTINGS_DEFAULTS } from './slices/layoutSlice';
 import { createChartPanesSlice, migrateLegacyChartSettings, normalizePanes, LAYOUT_SYNC_DEFAULTS } from './slices/chartPanesSlice';
 import type { ChartPanesSlice } from './slices/chartPanesSlice';
@@ -40,6 +41,7 @@ import type { LiveStrategySlice } from './slices/liveStrategySlice';
 import type { RiskGuardSlice } from './slices/riskGuardSlice';
 import type { IdentitySlice } from './slices/identitySlice';
 import type { AlertsSlice } from './slices/alertsSlice';
+import type { LayoutTemplatesSlice } from './slices/layoutTemplatesSlice';
 
 // Re-export commonly used types so consumers don't need to change imports
 export type { Timeframe } from './slices/instrumentSlice';
@@ -51,10 +53,10 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 28;
+const STORE_VERSION = 29;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
-  & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice;
+  & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice & LayoutTemplatesSlice;
 
 export const useStore = create<Store>()(
   persist(
@@ -76,6 +78,7 @@ export const useStore = create<Store>()(
       ...createRiskGuardSlice(set as any),
       ...createIdentitySlice(set as any),
       ...createAlertsSlice(set as any),
+      ...createLayoutTemplatesSlice(set as any),
     }),
     {
       name: 'chart-store',
@@ -177,6 +180,11 @@ export const useStore = create<Store>()(
         riskGuardEnabled: s.riskGuardEnabled,
         riskGuardMaxLoss: s.riskGuardMaxLoss,
         alertRepeat: s.alertRepeat,
+        layoutTemplates: s.layoutTemplates,
+        layoutTemplatesOwner: s.layoutTemplatesOwner,
+        activeLayoutTemplateId: s.activeLayoutTemplateId,
+        defaultLayoutTemplateId: s.defaultLayoutTemplateId,
+        layoutAutosave: s.layoutAutosave,
       }),
     },
   ),

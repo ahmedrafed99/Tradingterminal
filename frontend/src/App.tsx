@@ -16,6 +16,8 @@ import { useStore } from './store/useStore';
 import { selectActiveContract, selectPane } from './store/chartSelectors';
 import type { Contract } from './services/marketDataService';
 import { useSettingsSync } from './hooks/useSettingsSync';
+import { useLayoutTemplatesSync } from './hooks/useLayoutTemplatesSync';
+import { SharedLayoutPrompt } from './components/layoutTemplates/SharedLayoutPrompt';
 import { useRemoteDrawings } from './hooks/useRemoteDrawings';
 import { getCmeSessionStart, getDateRange } from './utils/cmeSession';
 import { allTradesCache } from './components/bottom-panel/TradesTab';
@@ -74,6 +76,9 @@ export default function App() {
 
   // Sync settings to/from backend file storage
   useSettingsSync();
+
+  // Saved layout templates: load, first-run template, default on startup, autosave
+  useLayoutTemplatesSync();
 
   // Poll backend for Claude-pushed drawings
   useRemoteDrawings();
@@ -357,6 +362,7 @@ export default function App() {
         </Suspense>
       )}
       <ToastContainer />
+      <SharedLayoutPrompt />
     </div>
   );
 }

@@ -29,6 +29,8 @@ export const SHORTCUT_DEFS: ShortcutDef[] = [
   { id: 'drawing.shiftRuler', label: 'Quick ruler (hold)', category: 'Drawing', defaults: [{ key: 'Shift+Hold' }], rebindable: false },
   { id: 'drawing.toggleMagnet', label: 'Toggle magnet snap', category: 'Drawing', defaults: [{ key: 'm' }], rebindable: true },
   { id: 'drawing.magnetHold', label: 'Magnet snap (hold)', category: 'Drawing', defaults: [{ key: 'Alt+Hold' }], rebindable: false },
+  { id: 'layout.save', label: 'Save layout', category: 'Layouts', defaults: [{ key: 's', ctrl: true }], rebindable: true },
+  { id: 'layout.open', label: 'Open layout', category: 'Layouts', defaults: [{ key: '.' }], rebindable: true },
 ];
 
 /** Default combos keyed by shortcut ID */

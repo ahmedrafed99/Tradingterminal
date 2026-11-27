@@ -32,6 +32,37 @@
       "notes": "Layouts are split trees in LAYOUT_GROUPS (add one line to add a layout). Per-chart state (instrument, timeframe, dom settings, footprint) lives in chartPanes[index]; the 'selected chart' drives toolbar, order panel, alerts, watchlist, positions filter. Old contract/timeframe/dualChart/second* settings are migrated by migrateLegacyChartSettings. chartId is number | 'backtest'. Bars are shared across panes via sharedBarsCache (same contract+TF → instant copy, no fetch). See docs/shared/chart-layout/."
     },
     {
+      "name": "LayoutTemplates",
+      "keywords": ["layout template", "saved layout", "save layout", "open layout", "autosave", "share layout", "share link", "make a copy", "rename layout", "default layout", "recently used", "download chart data", "csv", "ctrl+s"],
+      "files": [
+        "frontend/src/layoutTemplates/snapshot.ts",
+        "frontend/src/layoutTemplates/templateActions.ts",
+        "frontend/src/layoutTemplates/downloadChartData.ts",
+        "frontend/src/store/slices/layoutTemplatesSlice.ts",
+        "frontend/src/hooks/useLayoutTemplatesSync.ts",
+        "frontend/src/services/layoutTemplateService.ts",
+        "frontend/src/components/layoutTemplates/LayoutTemplatesMenu.tsx",
+        "frontend/src/components/layoutTemplates/OpenLayoutModal.tsx",
+        "frontend/src/components/layoutTemplates/LayoutNameModal.tsx",
+        "frontend/src/components/layoutTemplates/UnsavedChangesModal.tsx",
+        "frontend/src/components/layoutTemplates/SharedLayoutPrompt.tsx",
+        "backend/src/routes/layoutRoutes.ts",
+        "backend/src/identity/db.ts"
+      ],
+      "dependencies": [
+        "shared/Dropdown, MenuItem (hint prop), Toggle, Button, Modal",
+        "chartPanesSlice (newPane, normalizePanes)",
+        "sharedBarsCache (CSV export)",
+        "constants/shortcuts (layout.save, layout.open)"
+      ],
+      "events": [
+        { "event": "click", "element": "layout name button (toolbar)", "purpose": "open/close the templates menu" },
+        { "event": "keydown Ctrl+S / .", "element": "window", "purpose": "save layout / open layout list" },
+        { "event": "click", "element": "star in Open layout list", "purpose": "setDefaultLayoutTemplate (opens on startup)" }
+      ],
+      "notes": "Snapshot = layoutId + chartPanes + splitSizes + layoutSync + chartSettings, versioned by TEMPLATE_SCHEMA_VERSION (add upgrade steps in upgradeSnapshot). Templates are stored one row per template server-side (not in the settings blob); guests keep them in browser storage. Futures roll to the front month on open. First run saves the current charts as \"Layout 1\". See docs/shared/layout-templates/."
+    },
+    {
       "name": "UserAccounts",
       "keywords": ["account", "sign in", "sign up", "login", "logout", "register", "google", "password", "reset", "verify", "email confirmation", "session", "identity", "user icon", "auth modal"],
       "files": [

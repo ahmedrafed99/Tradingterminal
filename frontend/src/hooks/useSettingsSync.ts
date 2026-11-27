@@ -34,6 +34,10 @@ function getPersistedState() {
     chartPanes: store.chartPanes,
     layoutSizes: store.layoutSizes,
     layoutSync: store.layoutSync,
+    // Layout templates themselves are saved one by one (useLayoutTemplatesSync); only these preferences ride along
+    activeLayoutTemplateId: store.activeLayoutTemplateId,
+    defaultLayoutTemplateId: store.defaultLayoutTemplateId,
+    layoutAutosave: store.layoutAutosave,
     bottomPanelOpen: store.bottomPanelOpen,
     bottomPanelRatio: store.bottomPanelRatio,
     bottomPanelTab: store.bottomPanelTab,

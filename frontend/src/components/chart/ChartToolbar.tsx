@@ -17,6 +17,7 @@ import { RecordingIndicator } from './recording/RecordingIndicator';
 import { CHART_ICON_SIZE, RADIUS, SHADOW, Z } from '../../constants/layout';
 import { MarketDepthSettingsPopover } from './toolbar/MarketDepthSettingsPopover';
 import { LayoutPicker } from './toolbar/LayoutPicker';
+import { LayoutTemplatesMenu } from '../layoutTemplates/LayoutTemplatesMenu';
 import { selectActiveContract, selectActivePane, selectActiveTimeframe, selectVisibleChartCount } from '../../store/chartSelectors';
 import type { Timeframe } from '../../store/useStore';
 
@@ -367,7 +368,8 @@ export function ChartToolbar() {
       {/* Right icon group — flush hit areas */}
       <div className="flex items-stretch self-stretch">
 
-      {/* Chart layout picker */}
+      {/* Saved layout templates + chart layout picker */}
+      <LayoutTemplatesMenu />
       <LayoutPicker />
 
       {/* Screenshot button */}
