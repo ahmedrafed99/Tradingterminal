@@ -5,7 +5,7 @@ import { useStore } from '../../../store/useStore';
 import { getCandlePeriodSeconds, getPriceScaleWidth } from '../barUtils';
 import { snapPriceToOHLC } from '../drawings/magnetSnap';
 import { matchTrades } from '../TradeZonePrimitive';
-import type { ChartRefs } from './types';
+import type { ChartRefs, ChartId } from './types';
 import { COLOR_TEXT, COLOR_TEXT_MEDIUM } from '../../../constants/colors';
 
 /**
@@ -15,7 +15,7 @@ export function useChartWidgets(
   refs: ChartRefs,
   contract: Contract | null,
   timeframe: Timeframe,
-  chartId: string,
+  chartId: ChartId,
 ): { showScrollBtn: boolean; scrollBtnPos: { right: number; bottom: number } } {
 
   // `!== false` so settings persisted before these existed default to visible

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { marketDataService, type Contract, type ViewOnlyExchange } from '../services/marketDataService';
 import { useStore } from '../store/useStore';
+import { selectActiveContract } from '../store/chartSelectors';
 import { useInstrumentSearch, type InstrumentSearchScope } from '../hooks/useInstrumentSearch';
 import { useClickOutside } from '../hooks/useClickOutside';
 import { isViewOnlyContract } from '../utils/viewOnly';
@@ -49,12 +50,11 @@ function SearchIcon() {
 }
 
 export function InstrumentSelectorPopover() {
-  const contract = useStore((s) =>
-    s.selectedChart === 'left' ? s.contract : s.secondContract,
-  );
-  const setContract = useStore((s) =>
-    s.selectedChart === 'left' ? s.setContract : s.setSecondContract,
-  );
+  const contract = useStore(selectActiveContract);
+  const setContract = (c: Contract) => {
+    const s = useStore.getState();
+    s.setChartContract(s.selectedChart, c);
+  };
 
   const connected = useStore((s) => s.connected);
 

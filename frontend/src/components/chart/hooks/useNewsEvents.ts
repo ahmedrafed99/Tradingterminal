@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import type { Contract } from '../../../services/marketDataService';
 import { useStore } from '../../../store/useStore';
 import { fetchEconomicEvents } from '../../../services/newsService';
 import { fetchHolidays } from '../../../services/holidayService';
@@ -8,22 +9,26 @@ import { COLOR_NEWS_EVENT } from '../../../constants/colors';
 import type { VLineDrawing } from '../../../types/drawing';
 import { NEWS_MARKER_RADIUS, NEWS_BOTTOM_OFFSET } from '../primitives/NewsEventsPrimitive';
 
-export function useNewsEvents(refs: ChartRefs): void {
+/** News + holidays are shared by every chart in the layout — fetch them once per page load. */
+let newsLoad: Promise<void> | null = null;
+function loadNewsOnce(): void {
+  if (newsLoad) return;
+  newsLoad = Promise.allSettled([
+    fetchEconomicEvents().then((events) => useStore.getState().setNewsEvents(events)),
+    fetchHolidays().then((holidays) => setHolidays(holidays)),
+  ]).then((results) => {
+    // Allow a retry on a later chart mount if anything failed
+    if (results.some((r) => r.status === 'rejected')) newsLoad = null;
+  });
+}
+
+export function useNewsEvents(refs: ChartRefs, contract: Contract | null): void {
+  // Latest instrument of this chart, read by the marker click handler
+  const contractRef = useRef(contract);
+  useEffect(() => { contractRef.current = contract; }, [contract]);
+
   // Fetch news events + holidays on mount
-  useEffect(() => {
-    let cancelled = false;
-    fetchEconomicEvents()
-      .then((events) => {
-        if (!cancelled) useStore.getState().setNewsEvents(events);
-      })
-      .catch(() => {});
-    fetchHolidays()
-      .then((holidays) => {
-        if (!cancelled) setHolidays(holidays);
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
+  useEffect(() => { loadNewsOnce(); }, []);
 
   // Sync events + visibility to the primitive
   useEffect(() => {
@@ -57,7 +62,8 @@ export function useNewsEvents(refs: ChartRefs): void {
     if (!primitive) return;
 
     primitive.setOnMarkerClick((timeUnixSec: number | null) => {
-      const { contract, drawings, addDrawing, removeDrawing } = useStore.getState();
+      const { drawings, addDrawing, removeDrawing } = useStore.getState();
+      const contract = contractRef.current;
       if (!contract) return;
       const contractId = String(contract.id);
 

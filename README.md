@@ -32,7 +32,7 @@ docs/
 │   ├── design-tokens/         — Color palette rules + UI tokens
 │   ├── chart-trading/         — + button, order lines, preview overlay, drag, labels
 │   ├── chart-screenshot/      — Screenshot capture + clipboard
-│   ├── chart-layout/          — Dual chart + crosshair sync
+│   ├── chart-layout/          — Multi-chart layouts (1–16 charts) + sync
 │   ├── drawing-tools/         — HLine, oval, arrow path, free draw, renderers, templates
 │   │   └── undo/              — Ctrl+Z undo stack for drawings
 │   ├── order-panel/           — Order entry sidebar, market/limit, buy/sell, symbol blacklist
@@ -107,7 +107,9 @@ docs/
 | Bracket preset configuration UI             | `docs/shared/order-panel/bracket-settings/` |
 | Drawing renderers and hit testing           | `docs/shared/drawing-tools/` |
 | Chart screenshot / clipboard                | `docs/shared/chart-screenshot/` |
-| Dual chart layout + crosshair sync          | `docs/shared/chart-layout/` |
+| Multi-chart layouts (1–16 charts, picker, draggable dividers) | `docs/shared/chart-layout/` |
+| Sync in layout: symbol / interval / crosshair / time | `docs/shared/chart-layout/` → UI |
+| Adding a new layout to the picker           | `docs/shared/chart-layout/` → Layout catalog |
 | Crosshair price label + primitive z-order   | `docs/shared/candlestick-chart/` → Price Scale Primitives |
 | Chart settings gear + modal                 | `docs/shared/chart-settings-menu/` |
 | Volume profile data source (GatewayDepth)   | `docs/shared/candlestick-chart/indicators/volume-profile/` |

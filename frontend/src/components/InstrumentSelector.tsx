@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import type { Contract } from '../services/marketDataService';
 import { useStore } from '../store/useStore';
+import { selectActiveContract } from '../store/chartSelectors';
 import { useInstrumentSearch } from '../hooks/useInstrumentSearch';
 import { useClickOutside } from '../hooks/useClickOutside';
 import { SHADOW, Z } from '../constants/layout';
@@ -18,20 +19,18 @@ function StarIcon({ filled }: { filled: boolean }) {
 }
 
 export function InstrumentSelector({ fixed }: { fixed?: boolean }) {
-  const contract = useStore((s) =>
-    fixed ? s.orderContract
-      : s.selectedChart === 'left' ? s.contract : s.secondContract,
-  );
-  const setContract = useStore((s) =>
-    fixed ? s.setOrderContract
-      : s.selectedChart === 'left' ? s.setContract : s.setSecondContract,
-  );
-  const setLinkedChartContract = useStore((s) =>
-    !fixed ? null
-      : s.orderLinkedToChart === 'left' ? s.setContract
-      : s.orderLinkedToChart === 'right' ? s.setSecondContract
-      : null,
-  );
+  const contract = useStore((s) => (fixed ? s.orderContract : selectActiveContract(s)));
+
+  function setContract(c: Contract) {
+    const s = useStore.getState();
+    if (fixed) s.setOrderContract(c);
+    else s.setChartContract(s.selectedChart, c);
+  }
+  /** Order panel linked to a chart: picking here also changes that chart. */
+  function setLinkedChartContract(c: Contract) {
+    const s = useStore.getState();
+    if (fixed && s.orderLinkedToChart != null) s.setChartContract(s.orderLinkedToChart, c);
+  }
 
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -48,7 +47,7 @@ export function InstrumentSelector({ fixed }: { fixed?: boolean }) {
 
   function handleSelect(c: Contract) {
     setContract(c);
-    if (setLinkedChartContract) setLinkedChartContract(c);
+    setLinkedChartContract(c);
     setQuery('');
     setOpen(false);
   }

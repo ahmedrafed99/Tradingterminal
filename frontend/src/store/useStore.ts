@@ -19,6 +19,9 @@ import { createRiskGuardSlice } from './slices/riskGuardSlice';
 import { createIdentitySlice } from './slices/identitySlice';
 import { createAlertsSlice } from './slices/alertsSlice';
 import { WATCHLIST_SETTINGS_DEFAULTS } from './slices/layoutSlice';
+import { createChartPanesSlice, migrateLegacyChartSettings, normalizePanes, LAYOUT_SYNC_DEFAULTS } from './slices/chartPanesSlice';
+import type { ChartPanesSlice } from './slices/chartPanesSlice';
+import { getLayout } from '../constants/chartLayouts';
 
 // Slice types
 import type { ConnectionSlice } from './slices/connectionSlice';
@@ -48,10 +51,10 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 27;
+const STORE_VERSION = 28;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
-  & DrawingsSlice & LayoutSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice;
+  & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice;
 
 export const useStore = create<Store>()(
   persist(
@@ -61,6 +64,7 @@ export const useStore = create<Store>()(
       ...createTradingSlice(set as any),
       ...createDrawingsSlice(set as any),
       ...createLayoutSlice(set as any),
+      ...createChartPanesSlice(set as any),
       ...createConditionsSlice(set as any),
       ...createToastSlice(set as any),
       ...createChartSettingsSlice(set as any),
@@ -91,12 +95,19 @@ export const useStore = create<Store>()(
           delete persisted.blacklistedSymbols;
           persisted.blacklist = { global: old, accounts: {} };
         }
+        // Single/dual chart settings → multi-chart layout (keyed on shape, not version)
+        migrateLegacyChartSettings(persisted);
         return persisted;
       },
       // Shallow merge would replace chartSettings wholesale and drop keys added after it was saved
+      // (migrateLegacyChartSettings also runs here: migrate() is skipped when the version didn't change)
       merge: (persisted: any, current) => ({
         ...current,
-        ...persisted,
+        ...migrateLegacyChartSettings(persisted ?? {}),
+        chartPanes: normalizePanes(persisted?.chartPanes ?? current.chartPanes),
+        layoutId: getLayout(persisted?.layoutId ?? current.layoutId).id,
+        selectedChart: typeof persisted?.selectedChart === 'number' ? persisted.selectedChart : 0,
+        layoutSync: { ...LAYOUT_SYNC_DEFAULTS, ...(persisted?.layoutSync ?? {}) },
         chartSettings: { ...CHART_SETTINGS_DEFAULTS, ...(persisted?.chartSettings ?? {}) },
         watchlistSettings: {
           ...WATCHLIST_SETTINGS_DEFAULTS,
@@ -108,7 +119,6 @@ export const useStore = create<Store>()(
       partialize: (s) => ({
         baseUrl: s.baseUrl,
         activeAccountId: s.activeAccountId,
-        timeframe: s.timeframe,
         pinnedTimeframes: s.pinnedTimeframes,
         pinnedInstruments: s.pinnedInstruments,
         watchlist: s.watchlist,
@@ -125,34 +135,16 @@ export const useStore = create<Store>()(
         drawingDefaults: s.drawingDefaults,
         hlineTemplates: s.hlineTemplates,
         customColors: s.customColors,
-        dualChart: s.dualChart,
-        secondTimeframe: s.secondTimeframe,
-        splitRatio: s.splitRatio,
-        domEnabled: s.domEnabled,
-        domColor: s.domColor,
-        domHoverExpand: s.domHoverExpand,
-        domRowLayout: s.domRowLayout,
-        domRowSize: s.domRowSize,
-        domBarPlacement: s.domBarPlacement,
-        domBarOffset: s.domBarOffset,
-        domBarLength: s.domBarLength,
-        secondDomEnabled: s.secondDomEnabled,
-        secondDomColor: s.secondDomColor,
-        secondDomHoverExpand: s.secondDomHoverExpand,
-        secondDomRowLayout: s.secondDomRowLayout,
-        secondDomRowSize: s.secondDomRowSize,
-        secondDomBarPlacement: s.secondDomBarPlacement,
-        secondDomBarOffset: s.secondDomBarOffset,
-        secondDomBarLength: s.secondDomBarLength,
-        bidAskEnabled: s.bidAskEnabled,
-        secondBidAskEnabled: s.secondBidAskEnabled,
+        layoutId: s.layoutId,
+        chartPanes: s.chartPanes,
+        selectedChart: s.selectedChart,
+        layoutSizes: s.layoutSizes,
+        layoutSync: s.layoutSync,
         bottomPanelOpen: s.bottomPanelOpen,
         bottomPanelRatio: s.bottomPanelRatio,
         bottomPanelPreviousRatio: s.bottomPanelPreviousRatio,
         bottomPanelTab: s.bottomPanelTab,
         tradesDatePreset: s.tradesDatePreset,
-        contract: s.contract,
-        secondContract: s.secondContract,
         orderContract: s.orderContract,
         orderLinkedToChart: s.orderLinkedToChart,
         newsImpactFilter: s.newsImpactFilter,

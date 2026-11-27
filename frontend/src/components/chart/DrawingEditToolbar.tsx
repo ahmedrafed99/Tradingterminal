@@ -82,11 +82,7 @@ function DrawingEditToolbarInner({
   const removeDrawing = useStore((s) => s.removeDrawing);
   const removeDrawings = useStore((s) => s.removeDrawings);
   const setSelectedDrawingIds = useStore((s) => s.setSelectedDrawingIds);
-  const contract = useStore((s) => {
-    if (s.contract?.id === contractId) return s.contract;
-    if (s.secondContract?.id === contractId) return s.secondContract;
-    return null;
-  });
+  const contract = useStore((s) => s.chartPanes.find((p) => p.contract?.id === contractId)?.contract ?? null);
   const autoTickSize = contract?.tickSize ?? 0.25;
 
   const [showColor, setShowColor] = useState(false);

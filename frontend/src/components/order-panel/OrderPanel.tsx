@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
+import { selectActiveContract, selectVisibleContractIds } from '../../store/chartSelectors';
 import { realtimeService } from '../../services/realtimeService';
 import { orderService, type Order } from '../../services/orderService';
 import { positionService } from '../../services/positionService';
@@ -226,9 +227,7 @@ export function OrderPanel({ side = 'left', collapsed = false }: { side?: 'left'
   })));
 
   // Always mirror the currently selected chart's contract
-  const activeChartContract = useStore((s) =>
-    s.selectedChart === 'left' ? s.contract : s.secondContract,
-  );
+  const activeChartContract = useStore(selectActiveContract);
   // View-only instruments can't be ordered — keep the last tradable contract in the panel.
   useEffect(() => {
     if (activeChartContract && !isViewOnlyContract(activeChartContract)) setOrderContract(activeChartContract);
@@ -742,12 +741,12 @@ export function OrderPanel({ side = 'left', collapsed = false }: { side?: 'left'
   // Seed lastPrice from latest bar so UP&L shows immediately (before first quote tick).
   // Skip if the chart already has the same contract loaded — the quote subscription will
   // fill lastPrice almost immediately, making this extra bars fetch redundant.
-  const chartContract = useStore((s) => s.contract);
+  const chartContractIds = useStore(selectVisibleContractIds);
   useEffect(() => {
     if (!connected || !orderContract) return;
-    // Chart will subscribe to quotes for the same contract, so lastPrice will be set by the
-    // quote handler before the user notices. Only fetch bars when contracts differ.
-    if (chartContract && chartContract.id === orderContract.id) return;
+    // A chart will subscribe to quotes for the same contract, so lastPrice will be set by the
+    // quote handler before the user notices. Only fetch bars when no chart shows it.
+    if (chartContractIds.split('|').includes(orderContract.id)) return;
     const now = new Date();
     const fiveMinAgo = new Date(now.getTime() - 5 * 60_000);
     marketDataService.retrieveBars({
@@ -764,7 +763,7 @@ export function OrderPanel({ side = 'left', collapsed = false }: { side?: 'left'
     }).catch((err) => {
       console.error('[OrderPanel] Last price seed failed:', err instanceof Error ? err.message : err);
     });
-  }, [connected, orderContract, chartContract, setLastPrice]);
+  }, [connected, orderContract, chartContractIds, setLastPrice]);
 
   // Update lastPrice / bid / ask from quote stream (RAF-throttled)
   useEffect(() => {

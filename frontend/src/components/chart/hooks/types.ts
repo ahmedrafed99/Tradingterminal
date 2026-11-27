@@ -10,6 +10,9 @@ import type { NewsEventsPrimitive } from '../primitives/NewsEventsPrimitive';
 import type { BidAskPrimitive } from '../BidAskPrimitive';
 import type { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 
+/** Which chart a hook serves: an index into the layout's chart panes, or the Strategy Lab chart. */
+export type ChartId = number | 'backtest';
+
 // ── Single order/position line entry ──────────────────────────────────────────
 export type OrderLineEntry = {
   key: string;

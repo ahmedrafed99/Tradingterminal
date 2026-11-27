@@ -78,8 +78,8 @@ export function ConditionsTab() {
     const entryPrice = c.orderPrice;
 
     // Resolve contract for accurate point→price conversion; fall back to tick formula
-    const storeContract = useStore.getState().contract;
-    const contract = storeContract?.id === c.contractId
+    const storeContract = useStore.getState().chartPanes.find((p) => p.contract?.id === c.contractId)?.contract;
+    const contract = storeContract
       ? storeContract
       : { tickSize: c.contractTickSize, ticksPerPoint: Math.round(1 / c.contractTickSize) } as Parameters<typeof pointsToPrice>[1];
 

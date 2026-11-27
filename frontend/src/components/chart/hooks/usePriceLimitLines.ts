@@ -12,7 +12,7 @@ import {
   isPriceNearLimit,
   type PriceLimitLevels,
 } from '../../../utils/priceLimits';
-import type { ChartRefs } from './types';
+import type { ChartRefs, ChartId } from './types';
 
 // ── Colors ────────────────────────────────────────────────────────────────────
 const COLOR_NORMAL      = 'rgba(255, 160, 0, 0.75)';  // amber line — neutral warning
@@ -50,7 +50,7 @@ function makeLimitLabel(text: string, lineColor: string, bgColor: string) {
 export function usePriceLimitLines(
   refs: ChartRefs,
   contract: Contract | null,
-  chartId: 'left' | 'right' | 'backtest',
+  chartId: ChartId,
   barsLoading: boolean,
 ): void {
   const showPriceLimits  = useStore((s) => s.chartSettings.showPriceLimits);

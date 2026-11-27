@@ -1,6 +1,35 @@
 {
   "components": [
     {
+      "name": "ChartLayouts",
+      "keywords": ["layout", "multi chart", "dual chart", "split", "grid", "2 charts", "4 charts", "16 charts", "divider", "separator", "resize", "selected chart", "sync in layout", "symbol sync", "interval sync", "crosshair sync", "time sync", "layout picker", "chart panes"],
+      "files": [
+        "frontend/src/constants/chartLayouts.ts",
+        "frontend/src/store/slices/chartPanesSlice.ts",
+        "frontend/src/store/chartSelectors.ts",
+        "frontend/src/components/chart/ChartArea.tsx",
+        "frontend/src/components/chart/hooks/useLayoutChartSync.ts",
+        "frontend/src/components/chart/toolbar/LayoutPicker.tsx",
+        "frontend/src/components/icons/LayoutIcon.tsx",
+        "frontend/src/components/chart/ChartToolbar.tsx",
+        "frontend/src/components/chart/CandlestickChart.tsx"
+      ],
+      "dependencies": [
+        "shared/Dropdown, Button, Toggle; SECTION_LABEL",
+        "CandlestickChart handle (getChartApi, getSeriesApi, setCrosshairPrice, setPeerSync, setPeerHovered, isQoHovered)",
+        "chartRegistry (charts registered by String(index); screenshots composite all visible charts)"
+      ],
+      "events": [
+        { "event": "click", "element": "layout toolbar button", "purpose": "open/close the layout picker" },
+        { "event": "click", "element": "layout icon in picker", "purpose": "setLayout(id)" },
+        { "event": "click", "element": "Symbol / Interval / Crosshair / Time toggles", "purpose": "setLayoutSync" },
+        { "event": "mousedown → window mousemove/mouseup", "element": "divider between charts", "purpose": "drag to resize the split (rAF-throttled, saved per layout)" },
+        { "event": "mousedown", "element": "chart container", "purpose": "setSelectedChart(index)" },
+        { "event": "mouseenter / mouseleave", "element": "chart panel", "purpose": "decides which chart drives crosshair/time sync" }
+      ],
+      "notes": "Layouts are split trees in LAYOUT_GROUPS (add one line to add a layout). Per-chart state (instrument, timeframe, dom settings, footprint) lives in chartPanes[index]; the 'selected chart' drives toolbar, order panel, alerts, watchlist, positions filter. Old contract/timeframe/dualChart/second* settings are migrated by migrateLegacyChartSettings. chartId is number | 'backtest'. See docs/shared/chart-layout/."
+    },
+    {
       "name": "UserAccounts",
       "keywords": ["account", "sign in", "sign up", "login", "logout", "register", "google", "password", "reset", "verify", "email confirmation", "session", "identity", "user icon", "auth modal"],
       "files": [
@@ -127,7 +156,8 @@
       "dependencies": [
         "drawingsSlice (drawing defaults, updateDrawing, selectedDrawingIds)",
         "useChartBars (live volume map accumulation from trade ticks)",
-        "DrawingsPrimitive (pane view registration, preview renderers, hover price relay)"
+        "DrawingsPrimitive (pane view registration, setPreview/clearPreview slots, hover price relay); creation previews live in each <Type>Renderer.ts as a factory (ovalPreview, rectPreview, rulerPreview, frvpAnchorPreview, ...) built on PreviewPaneView in rendererUtils.ts",
+        "frvpRangeVolume (range-mode pMin/pMax bounds and per-tick volume map from bars)"
       ],
       "events": [
         { "event": "mousedown", "element": "chart container", "purpose": "start ctrl+drag selection, resize handle drag, drawing drag, or FRVP creation" },
@@ -143,7 +173,7 @@
       "keywords": ["market depth", "dom", "indicator", "settings", "popover", "row layout", "placement", "offset", "length", "indicators popover", "IndicatorsPopover"],
       "files": [
         "frontend/src/components/chart/toolbar/MarketDepthSettingsPopover.tsx",
-        "frontend/src/store/slices/layoutSlice.ts",
+        "frontend/src/store/slices/chartPanesSlice.ts",
         "frontend/src/components/chart/MarketDepthPrimitive.ts",
         "frontend/src/components/chart/hooks/useChartBars.ts",
         "frontend/src/components/chart/ChartToolbar.tsx"

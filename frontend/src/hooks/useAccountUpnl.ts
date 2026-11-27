@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { useStore } from '../store/useStore';
+import { visibleContracts } from '../store/chartSelectors';
 import { realtimeService } from '../services/realtimeService';
 import { marketDataService, type Contract } from '../services/marketDataService';
 import type { GatewayQuote } from '../services/realtimeService';
@@ -32,8 +33,7 @@ export function useAccountUpnl(): number {
     const st = useStore.getState();
     // Seed cache with any contracts already loaded in the store
     if (st.orderContract) contractsRef.current.set(st.orderContract.id, st.orderContract);
-    if (st.contract) contractsRef.current.set(st.contract.id, st.contract);
-    if (st.secondContract) contractsRef.current.set(st.secondContract.id, st.secondContract);
+    for (const c of visibleContracts(st)) contractsRef.current.set(c.id, c);
 
     const activeIds = new Set<string>();
     for (const p of positions) {

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore, DEFAULT_PINNED, MORE_TIMEFRAMES } from '../../store/useStore';
+import { selectActiveContract, selectActiveTimeframe } from '../../store/chartSelectors';
 import { resolveConditionServerUrl } from '../../store/slices/conditionsSlice';
 import { conditionService } from '../../services/conditionService';
 import type { CreateConditionInput, PatchConditionInput, ConditionBracket } from '../../services/conditionService';
@@ -60,13 +61,13 @@ export function ConditionModal() {
     conditionServerUrl: s.conditionServerUrl,
     conditions: s.conditions,
     upsertCondition: s.upsertCondition,
-    contract: s.contract,
+    contract: selectActiveContract(s),
     activeAccountId: s.activeAccountId,
     orderSize: s.orderSize,
     lastPrice: s.lastPrice,
     bracketPresets: s.bracketPresets,
     addToast: s.addToast,
-    timeframe: s.timeframe,
+    timeframe: selectActiveTimeframe(s),
   })));
 
   const [conditionType, setConditionType] = useState<'closes_above' | 'closes_below'>('closes_above');

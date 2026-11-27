@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useStore } from '../../store/useStore';
+import { selectActiveContract } from '../../store/chartSelectors';
 import type { WatchlistGroupBy, WatchlistSettings } from '../../store/slices/layoutSlice';
 import { useWatchlistQuotes, type WatchlistQuote } from '../../hooks/useWatchlistQuotes';
 import type { Contract } from '../../services/marketDataService';
@@ -100,7 +101,7 @@ export function WatchlistPanel() {
   const setOpen = useStore((s) => s.setWatchlistOpen);
   const watchlist = useStore((s) => s.watchlist);
   const toggleWatchlist = useStore((s) => s.toggleWatchlist);
-  const activeContractId = useStore((s) => (s.selectedChart === 'left' ? s.contract : s.secondContract)?.id);
+  const activeContractId = useStore((s) => selectActiveContract(s)?.id);
 
   const settings = useStore((s) => s.watchlistSettings);
 
@@ -119,7 +120,7 @@ export function WatchlistPanel() {
 
   const openOnChart = useCallback((c: Contract) => {
     const s = useStore.getState();
-    (s.selectedChart === 'left' ? s.setContract : s.setSecondContract)(c);
+    s.setChartContract(s.selectedChart, c);
   }, []);
 
   if (!open) return null;

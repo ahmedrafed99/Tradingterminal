@@ -15,14 +15,14 @@ import {
   floorToCandlePeriod,
   generateWhitespace,
 } from '../barUtils';
-import type { ChartRefs } from './types';
+import type { ChartRefs, ChartId } from './types';
 import { debugLog } from '../../../utils/debugLog';
 import type { BacktestConfig } from '../CandlestickChart';
 import { getSchedule, isTimestampInCMETradingSession, getCurrentSessionStartSec } from '../../../utils/marketHours';
 
 export function useHistoricalBars(
   refs: ChartRefs,
-  chartId: 'left' | 'right' | 'backtest',
+  chartId: ChartId,
   contract: Contract | null,
   timeframe: Timeframe,
   backtestConfig: BacktestConfig | undefined,

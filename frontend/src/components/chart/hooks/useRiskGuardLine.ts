@@ -3,7 +3,7 @@ import type { Contract } from '../../../services/marketDataService';
 import { useStore } from '../../../store/useStore';
 import { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 import { PositionType } from '../../../types/enums';
-import type { ChartRefs } from './types';
+import type { ChartRefs, ChartId } from './types';
 import { SELL_TEXT } from './labelUtils';
 import { roundToTick } from '../../../utils/instrument';
 
@@ -13,7 +13,7 @@ const GUARD_COLOR = '#9f1239';
 export function useRiskGuardLine(
   refs: ChartRefs,
   contract: Contract | null,
-  chartId: 'left' | 'right' | 'backtest',
+  chartId: ChartId,
 ): void {
   const primitiveRef      = useRef<PriceLevelPrimitive | null>(null);
   const lastGuardPriceRef = useRef<number | null>(null);

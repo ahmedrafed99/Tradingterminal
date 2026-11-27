@@ -1,194 +1,69 @@
-# Feature: Dual Chart Layout
+# Feature: Multi-Chart Layouts
 
-Side-by-side chart layout with independent instruments, timeframes, draggable separator, crosshair sync, and selection-aware toolbar routing. Default second chart is MNQ.
+TradingView-style chart layouts: 1 to 16 charts in rows, columns, grids and mixed splits. Each chart has its own instrument, timeframe, market depth and footprint settings. Dividers are draggable. Instrument, timeframe, crosshair and time can be synced across the charts.
 
-**Status**: Implemented
-
----
-
-## Overview
-
-Toggling "dual chart" mode splits the chart area into two independent candlestick charts separated by a draggable divider. Each chart has its own instrument and timeframe. The toolbar (instrument selector + timeframe picker) routes to whichever chart is selected (blue border).
-
-**Order panel** has its own instrument (`orderContract` in store). A **link toggle** (chain-link icon next to the "Instrument" label) can bind it to a specific chart (`'left'` or `'right'`). When linked, changing the chart instrument updates the order panel and vice versa. The link is per-chart — linking to the left chart does not affect the right chart. The icon reflects whether the *currently selected* chart is the linked one (orange `#f0a830` when active, dim `#787b86` otherwise).
+**Status**: Implemented (replaces the old single/dual chart toggle)
 
 ---
 
-## UI Layout
+## UI
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│  [NQ ▼]  1m  5m  15m  1h  ▼        [□□] | [📷] | 12:34:56 New York │
-├───────────────────────────────┬──┬───────────────────────────────────┤
-│                               │  │                                   │
-│    Left Chart (NQ)            │▐ │    Right Chart (MNQ)              │
-│    border-2 rgba(41,98,255,0.5)│▐ │                                   │
-│    (selected)                 │▐ │                                   │
-│                               │  │                                   │
-├───────────────────────────────┴──┴───────────────────────────────────┤
-```
+- **Layout button**: in the chart toolbar's right icon group (before the camera). Its icon is the current layout.
+- **Picker dropdown**: one row per chart count (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16), the same catalog as TradingView (59 layouts). The current layout is highlighted.
+- **Sync in layout** (toggles at the bottom of the picker):
+  | Toggle | Effect |
+  |---|---|
+  | Symbol | Picking an instrument on any chart sets it on every chart on screen. Turning it on copies the selected chart's instrument to all. |
+  | Interval | Same, for the timeframe. |
+  | Crosshair | (default on) The chart under the mouse drives the crosshair (same time and price) on every other chart. If that time is outside another chart's visible range, that chart's crosshair is hidden. |
+  | Time | Scrolling or zooming the chart under the mouse moves every other chart to the same time range. |
+- **Selected chart**: clicking a chart selects it (blue border, only shown with 2+ charts). The toolbar (instrument, timeframe, indicators, recording), order panel, positions filter, alerts panel and watchlist all act on the selected chart.
+- **Dividers**: 4px bars between charts. Drag to resize. A chart can shrink to at most 8% of its split. Sizes are remembered per layout.
+- **New charts**: when a layout adds charts, they open with the selected chart's instrument and timeframe. Switching to a smaller layout keeps the hidden charts' settings for when you switch back.
+- **Screenshot**: "Copy chart image" and "Custom snapshot" capture every chart on screen, composited at their on-screen positions.
 
-- **Selection border**: Absolute overlay (`pointer-events-none`, `z-50`) with `border: 1px solid rgba(41, 98, 255, 0.5)` on the selected chart panel. Renders on both panels (always mounted in dual mode) with `border-color` transitioning between transparent and blue (0.25s ease) for smooth selection changes.
-- **Separator**: 4px vertical bar, draggable to resize (clamped 0.2–0.8)
-- **Layout toggle**: stroke-only SVG icon (`#787b86`) in right section of toolbar — single rectangle (□) vs dual rectangles (□|□), separated from camera and clock by vertical dividers
-
----
-
-## Files Modified
-
-| File | Changes |
-|------|---------|
-| `frontend/src/store/useStore.ts` | Added `DualChartState` slice |
-| `frontend/src/components/chart/CandlestickChart.tsx` | Refactored to accept `contract`/`timeframe`/`chartId` as props via `forwardRef`, exposed imperative handle |
-| `frontend/src/components/chart/ChartArea.tsx` | **New** — layout container, separator, crosshair sync, MNQ auto-load, single `DrawingToolbar` |
-| `frontend/src/components/chart/ChartToolbar.tsx` | Added layout toggle button, selection-aware timeframe routing |
-| `frontend/src/components/InstrumentSelector.tsx` | Selection-aware contract routing (left/right chart) |
-| `frontend/src/App.tsx` | Replaced inline chart with `<ChartArea />` |
-| `frontend/src/components/chart/index.ts` | Added `ChartArea` export |
+Everything (layout, every chart's settings, divider sizes, sync toggles, selected chart) is saved in the browser and, for signed-in users, in account settings. A refresh restores it.
 
 ---
 
-## Store — DualChartState slice
+## How it works
 
+### Layout catalog — `frontend/src/constants/chartLayouts.ts`
+Each layout is a **split tree**: a leaf is one chart, a split puts its children in a `row` (side by side) or `col` (stacked). Chart indices go to leaves in depth-first order, so chart 0 is always the first leaf.
+- `LAYOUT_GROUPS` is the catalog. To add a layout, add a line built with the helpers `row`, `col`, `cols(n)`, `rows(n)`, `grid(c, r)`, `gridCols(c, r)`.
+- A layout's `id` is its serialized tree (e.g. `R(L,C(L,L,L))`), which is the value that gets saved.
+- `computeLayoutGeometry(layout, sizes)` turns a tree + saved sizes into chart rectangles and dividers (fractions of the area). The chart area, the divider handles and the picker icons (`components/icons/LayoutIcon.tsx`) are all drawn from it.
+- Split sizes are keyed by node path (`''` = root, `'0.1'` = second child of the first child).
+
+### Store — `frontend/src/store/slices/chartPanesSlice.ts`
 ```ts
-interface DualChartState {
-  dualChart: boolean;            // default false, persisted
-  secondContract: Contract | null; // default null, NOT persisted (IDs expire)
-  secondTimeframe: Timeframe;    // default 1m, persisted
-  selectedChart: 'left' | 'right'; // default 'left', not persisted
-  splitRatio: number;            // default 0.5, persisted, clamped 0.2–0.8
-  setDualChart: (enabled: boolean) => void;
-  setSecondContract: (contract: Contract) => void;
-  setSecondTimeframe: (timeframe: Timeframe) => void;
-  setSelectedChart: (chart: 'left' | 'right') => void;
-  setSplitRatio: (ratio: number) => void;
-}
+layoutId: string;
+chartPanes: ChartPane[];          // { contract, timeframe, dom: DomSettings, bidAskEnabled }
+selectedChart: number;
+layoutSizes: Record<layoutId, Record<path, number[]>>;
+layoutSync: { symbol, interval, crosshair, time };
+setLayout, setSelectedChart, setChartContract(i, c), setChartTimeframe(i, tf),
+setChartDom(i, patch), setChartBidAsk(i, on), setLayoutSplitSizes(layoutId, path, sizes), setLayoutSync(patch)
 ```
+`setChartContract` / `setChartTimeframe` apply to every chart on screen when Symbol / Interval sync is on.
 
-Persisted fields: `dualChart`, `secondTimeframe`, `splitRatio`.
+Selectors in `frontend/src/store/chartSelectors.ts`: `selectActivePane`, `selectActiveContract`, `selectActiveTimeframe`, `selectPane(s, i)`, `selectVisibleChartCount`, `visibleContracts(s)` and `selectVisibleContractIds` (a stable string key for effects).
 
----
+**Migrating old settings**: `migrateLegacyChartSettings` converts the old shape (`contract`, `timeframe`, `dualChart`, `secondContract`, `secondTimeframe`, `splitRatio`, `dom*`/`secondDom*`, `bidAskEnabled`/`secondBidAskEnabled`, `orderLinkedToChart: 'left'|'right'`) into `chartPanes` + `layoutId`. It runs in the persist `merge` (browser storage) and in `useSettingsSync` (server-saved settings).
 
-## CandlestickChart — Props & Imperative Handle
+### Chart area — `frontend/src/components/chart/ChartArea.tsx`
+- Charts are absolutely positioned from the geometry and keyed by chart index. Switching layouts never recreates a chart that stays on screen; it only resizes.
+- Charts beyond the layout's count are unmounted, which stops their data feeds.
+- A chart without an instrument shows "Select an instrument to get started" (clicking it selects that chart).
+- While a divider is dragged, the charts get `pointer-events: none`. Size updates are throttled to one per animation frame.
+- `CandlestickChart` takes `chartId: number | 'backtest'` (`ChartId` in `chart/hooks/types.ts`). Order, position and quick-order overlays render only on the selected chart.
 
-```ts
-interface CandlestickChartProps {
-  chartId: 'left' | 'right';
-  contract: Contract | null;
-  timeframe: Timeframe;
-}
+### Sync — `frontend/src/components/chart/hooks/useLayoutChartSync.ts`
+- The chart the mouse is physically inside (panel `mouseenter`/`mouseleave`) is the only one allowed to drive the others. This blocks echoes from programmatic crosshair moves.
+- A crosshair leaving the plot clears the other charts after 16ms, unless the quick-order (+) button is hovered. Echoes of our own clears are swallowed with a per-chart `clearing` set.
+- Quick-order drag mirrors the crosshair directly through each chart's `setPeerSync` callback.
+- Time sync uses `subscribeVisibleTimeRangeChange` → `setVisibleRange` on the others.
+- It re-subscribes when the layout or the set of mounted charts changes. It waits up to 30 frames for all charts, then syncs whichever exist.
 
-interface CandlestickChartHandle {
-  getChartApi: () => IChartApi | null;
-  getSeriesApi: () => ISeriesApi<'Candlestick'> | null;
-  getDataMap: () => Map<number, number>;  // UTCTimestamp → close price
-  isQoHovered: () => boolean;             // true while quick-order (+) button is hovered
-  setCrosshairPrice: (price: number | null) => void;  // directly update HTML crosshair label
-}
-```
-
-Key changes from prior single-chart design:
-- Wrapped with `forwardRef<CandlestickChartHandle, CandlestickChartProps>` + `memo`
-- Contract and timeframe come from props (not store)
-- `dataMapRef` populated on `setData()` and each `series.update()` — used for crosshair sync
-- `mousedown` listener on container calls `setSelectedChart(chartId)`
-- Drawings filter uses `contract?.id` from props
-- **`isOrderChart` guard**: order/position overlays and preview lines only render when `chartId === 'left'` (tied to order panel). Drawing tools render on both charts.
-- **Drawing toolbar**: `DrawingToolbar` is rendered once in `ChartArea` (not per chart). `DrawingEditToolbar` is rendered per chart but scoped via `contractId` prop — only the chart owning the selected drawing shows the edit popover.
-
----
-
-## ChartArea Component
-
-Layout container (`ChartArea.tsx`) managing single/dual chart view:
-
-- Uses `flex` layout with `style={{ flex: splitRatio }}` / `style={{ flex: 1 - splitRatio }}`
-- **Right chart always mounted**: the right chart panel renders at all times but uses `display: 'none'` when `!dualChart`. This avoids destroying and recreating the chart (including `series.setData()`) on every toggle — toggling dual mode is now instant. `rightChartReady` only flips `true` once (first dual-mode enable) and is never reset.
-- **Center column constrained**: `App.tsx` adds `min-w-0 overflow-hidden` to the center column so LightweightCharts canvas elements can never push the order panel off screen during separator drag.
-- **MNQ auto-load**: when `dualChart` becomes true and `secondContract` is null, searches for active MNQ contract
-- **Placeholder**: shows "Select an instrument" / "Loading MNQ..." text when contract is null
-
-### Crosshair Sync
-
-Both charts expose `getDataMap()` returning `Map<UTCTimestamp, closePrice>`.
-
-Sync logic in a `useEffect`:
-1. Subscribe to `subscribeCrosshairMove()` on both charts
-2. When chart A fires at time T with pixel position `point.y`, verify chart B has data at T
-3. Convert `point.y` to chart B's price via `seriesB.coordinateToPrice(point.y)`
-4. Call `chartB.setCrosshairPosition(targetPrice, T, seriesB)` — horizontal line matches the mouse's vertical screen position
-5. Call `chartBRef.setCrosshairPrice(targetPrice)` — directly updates the HTML crosshair label on chart B (see below)
-6. If no data at T → `chartB.clearCrosshairPosition()` + `chartBRef.setCrosshairPrice(null)`
-7. `syncingToRight`/`syncingToLeft` flags prevent A→B→A feedback loop — set before each `setCrosshairPosition`/`clearCrosshairPosition` call, checked at the top of the peer's handler
-8. Cleanup: `unsubscribeCrosshairMove` on both
-
-**Why `setCrosshairPrice` is needed**: The crosshair price label is an HTML element (not a canvas LWC primitive), so it only updates when `updateCrosshairPrice()` is called explicitly. LWC's `subscribeCrosshairMove` does not reliably fire for programmatic `setCrosshairPosition()` calls, so the label must be updated directly alongside the crosshair position.
-
-**Quick-order hover persistence**: When the mouse transitions to the quick-order (+) button overlay, LWC fires a crosshair-leave event on the source chart. Instead of immediately calling `clearCrosshairPosition()` on the synced chart, the handler delays by 16ms (~1 frame) and checks `isQoHovered()` on the source chart's imperative handle. If the quick-order button is hovered by then, the clear is skipped so the synced chart's crosshair persists alongside the source chart's.
-
-**Quick-order drag sync**: During QO drag, `useQuickOrder` bypasses the async crosshair callback chain entirely. It directly updates the local crosshair label via `refs.crosshairLabel.current?.updateCrosshairPrice()` and syncs to the peer chart via `refs.peerSync.current?.()`. The `peerSync` callback is populated by `ChartArea` inside the sync effect closure (so it has access to the syncing flags) and cleared on cleanup. This eliminates the 1–2 frame lag that would occur if updates went through `setCrosshairPosition` → async callback → sync handler.
-
-**Note**: The vertical crosshair line (time axis) snaps to candle positions on the synced chart — this is inherent to the `setCrosshairPosition` API and standard for synced charts. The horizontal line (price axis) matches the mouse's vertical position via `coordinateToPrice`.
-
-### Draggable Separator
-
-Internal `DraggableSeparator` component:
-- `w-1` (4px) vertical bar between charts
-- Colors: `bg-(--color-panel)` default, `hover:bg-(--color-text-dim)`, `bg-(--color-accent)` while dragging
-- `cursor: col-resize`
-- Tracks `dragging` state via `mousedown` → `window.mousemove` → `window.mouseup`
-- **Rect cached on mousedown** (not re-queried per mousemove) — avoids synchronous layout reflow on every move event (per CLAUDE.md performance rules)
-- **RAF-throttled**: `setSplitRatio` is called inside `requestAnimationFrame` so at most one resize fires per rendered frame
-- **Pointer-events blocked**: both chart panels get `pointer-events: none` while `separatorDragging` is true — prevents charts from receiving stray mouse events mid-resize
-- **`lockVisibleTimeRangeOnResize: true`** on `CHART_OPTIONS.timeScale` — LightweightCharts natively locks the visible time range during canvas resize, preventing the visible range from shifting/drifting as the chart width changes
-- Ratio clamped to [0.2, 0.8] by the store's `setSplitRatio`
-- `App.tsx`'s vertical separator (`VerticalSeparator`) uses the same rect-cache pattern
-
----
-
-## ChartToolbar — Selection-Aware Routing
-
-**Timeframe routing**:
-```ts
-const timeframe = useStore((s) =>
-  s.selectedChart === 'left' ? s.timeframe : s.secondTimeframe,
-);
-const setTimeframe = useStore((s) =>
-  s.selectedChart === 'left' ? s.setTimeframe : s.setSecondTimeframe,
-);
-```
-
-**Volume Profile routing** (same pattern):
-```ts
-const vpEnabled = useStore((s) =>
-  s.selectedChart === 'left' ? s.vpEnabled : s.secondVpEnabled);
-const setVpEnabled = useStore((s) =>
-  s.selectedChart === 'left' ? s.setVpEnabled : s.setSecondVpEnabled);
-```
-Each chart also reads its own VP state via `chartId` in `CandlestickChart`, so depth subscriptions and color are independent per chart.
-
-**Layout toggle button**: positioned in the right section of the toolbar (after flex spacer), between dividers alongside the camera icon and NY clock. Toggles `dualChart`, resets `selectedChart` to `'left'` when enabling dual mode.
-
----
-
-## InstrumentSelector — Selection-Aware Routing
-
-```ts
-const contract = useStore((s) =>
-  fixed ? s.orderContract
-    : s.selectedChart === 'left' ? s.contract : s.secondContract,
-);
-const setContract = useStore((s) =>
-  fixed ? s.setOrderContract
-    : s.selectedChart === 'left' ? s.setContract : s.setSecondContract,
-);
-```
-
-- `fixed` prop: order panel's own contract (independent of chart selection)
-- Without `fixed`: routes to the selected chart's contract
-
----
-
-## App.tsx
-
-Replaced inline chart rendering with `<ChartArea />`. The null-contract placeholder moved into ChartArea.
+### Order panel
+The order panel follows the selected chart's tradable instrument. `orderLinkedToChart` is now a chart index (or null).

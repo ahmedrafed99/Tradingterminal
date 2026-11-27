@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { ChartRefs } from './types';
+import type { ChartRefs, ChartId } from './types';
 import { useStore } from '../../../store/useStore';
 import type { TradeZone } from '../TradeZonePrimitive';
 import type { Trade } from '../../../services/tradeService';
@@ -25,7 +25,7 @@ function toZone(trade: BacktestTrade): TradeZone {
   };
 }
 
-export function useBacktestTradeMarkers(refs: ChartRefs, chartId: string): void {
+export function useBacktestTradeMarkers(refs: ChartRefs, chartId: ChartId): void {
   useEffect(() => {
     if (chartId !== 'backtest') return;
 

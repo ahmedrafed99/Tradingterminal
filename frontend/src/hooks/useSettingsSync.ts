@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from '../store/useStore';
 import { persistenceService } from '../services/persistenceService';
+import { migrateLegacyChartSettings, normalizePanes } from '../store/slices/chartPanesSlice';
 
 /** Debounce timer for saving settings to backend */
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -14,7 +15,6 @@ function getPersistedState() {
   return {
     baseUrl: store.baseUrl,
     activeAccountId: store.activeAccountId,
-    timeframe: store.timeframe,
     pinnedTimeframes: store.pinnedTimeframes,
     pinnedInstruments: store.pinnedInstruments,
     watchlist: store.watchlist,
@@ -30,18 +30,13 @@ function getPersistedState() {
     drawingToolbarOpen: store.drawingToolbarOpen,
     drawingDefaults: store.drawingDefaults,
     hlineTemplates: store.hlineTemplates,
-    dualChart: store.dualChart,
-    secondTimeframe: store.secondTimeframe,
-    splitRatio: store.splitRatio,
-    domEnabled: store.domEnabled,
-    domColor: store.domColor,
-    secondDomEnabled: store.secondDomEnabled,
-    secondDomColor: store.secondDomColor,
+    layoutId: store.layoutId,
+    chartPanes: store.chartPanes,
+    layoutSizes: store.layoutSizes,
+    layoutSync: store.layoutSync,
     bottomPanelOpen: store.bottomPanelOpen,
     bottomPanelRatio: store.bottomPanelRatio,
     bottomPanelTab: store.bottomPanelTab,
-    contract: store.contract,
-    secondContract: store.secondContract,
     orderContract: store.orderContract,
     rememberCredentials: store.rememberCredentials,
     hideBalance: store.hideBalance,
@@ -71,7 +66,11 @@ export function useSettingsSync() {
     }
     persistenceService
       .loadSettings()
-      .then((saved) => {
+      .then((raw) => {
+        // Files saved before multi-chart layouts hold contract / dualChart / second* keys
+        const saved: Record<string, unknown> = migrateLegacyChartSettings({ ...(raw ?? {}) });
+        if (Array.isArray(saved.chartPanes)) saved.chartPanes = normalizePanes(saved.chartPanes);
+        if (typeof saved.selectedChart !== 'number') delete saved.selectedChart;
         if (saved && Object.keys(saved).length > 0) {
           // File has data — merge into store (file wins over localStorage).
           // Only apply keys whose values actually changed (by value, not reference)

@@ -13,6 +13,8 @@ import { credentialService } from './services/credentialService';
 import { marketDataService } from './services/marketDataService';
 import { realtimeService } from './services/realtimeService';
 import { useStore } from './store/useStore';
+import { selectActiveContract, selectPane } from './store/chartSelectors';
+import type { Contract } from './services/marketDataService';
 import { useSettingsSync } from './hooks/useSettingsSync';
 import { useRemoteDrawings } from './hooks/useRemoteDrawings';
 import { getCmeSessionStart, getDateRange } from './utils/cmeSession';
@@ -30,6 +32,19 @@ import { RightRail } from './components/side-panel/RightRail';
 import { useIdentitySession } from './hooks/useIdentitySession';
 import { useAlertsSync } from './hooks/useAlertsSync';
 import { DEFAULT_VIEW_ONLY_CONTRACT_ID } from './constants/viewOnly';
+
+/**
+ * Puts an auto-picked default instrument on chart 0 and on every chart that has none.
+ * `replacePlaceholder` also swaps charts still showing chart 0's previous (guest placeholder) instrument.
+ */
+function setDefaultChartContract(contract: Contract, replacePlaceholder: boolean) {
+  const s = useStore.getState();
+  const placeholderId = selectPane(s, 0).contract?.id;
+  s.chartPanes.forEach((pane, i) => {
+    const replace = i === 0 || !pane.contract || (replacePlaceholder && pane.contract.id === placeholderId);
+    if (replace) useStore.getState().setChartContract(i, contract);
+  });
+}
 
 export default function App() {
   const connected = useStore((s) => s.connected);
@@ -150,7 +165,8 @@ export default function App() {
   // Auto-load NQ into chart and order panel when connected (single search)
   useEffect(() => {
     if (!connected || !settingsHydrated) return;
-    const { contract: c, orderContract: oc } = useStore.getState();
+    const { orderContract: oc } = useStore.getState();
+    const c = selectPane(useStore.getState(), 0).contract;
     // The guest placeholder chart gives way to NQ once a broker connects; a chart the user picked never does.
     const replaceGuestDefault = autoDefaultContractRef.current && isViewOnlyContract(c);
     if (c && oc && !replaceGuestDefault) return; // both already set
@@ -160,9 +176,9 @@ export default function App() {
         const active = contracts.find((ct) => ct.activeContract);
         if (!active) return;
         const state = useStore.getState();
-        if (!state.contract || replaceGuestDefault) {
+        if (!selectPane(state, 0).contract || replaceGuestDefault) {
           autoDefaultContractRef.current = false;
-          state.setContract(active);
+          setDefaultChartContract(active, replaceGuestDefault);
         }
         if (!state.orderContract) state.setOrderContract(active);
       })
@@ -174,21 +190,21 @@ export default function App() {
   // Guests (no Topstep connection) still get a chart: load the default view-only instrument.
   useEffect(() => {
     if (connected || !settingsHydrated || !startupDone || connecting) return;
-    const current = useStore.getState().contract;
+    const current = selectPane(useStore.getState(), 0).contract;
     // A remembered futures chart can't load without the broker — swap in the placeholder.
     if (current && isViewOnlyContract(current)) return;
     marketDataService.getViewOnlyContract(DEFAULT_VIEW_ONLY_CONTRACT_ID).then((c) => {
       const state = useStore.getState();
       if (c && !state.connected) {
         autoDefaultContractRef.current = true;
-        state.setContract(c);
+        setDefaultChartContract(c, true);
       }
     });
   }, [connected, connecting, settingsHydrated, startupDone]);
 
   // Trading UI (order panel, orders/positions/trades) only exists for a connected broker
   // AND a tradable instrument. View-only charts get the full width.
-  const activeChartContract = useStore((s) => (s.selectedChart === 'left' ? s.contract : s.secondContract));
+  const activeChartContract = useStore(selectActiveContract);
   const tradingVisible = connected && !isViewOnlyContract(activeChartContract);
 
   // Derive session trades from allTradesCache (populated by TradesTab)

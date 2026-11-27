@@ -39,7 +39,7 @@ class RiskGuardService {
 
     let contract = this.contractCache.get(contractId);
     if (!contract) {
-      const known = [state.contract, state.secondContract, state.orderContract]
+      const known = [...state.chartPanes.map((p) => p.contract), state.orderContract]
         .find((c) => c != null && String(c.id) === contractId);
       if (known) {
         contract = known;

@@ -32,8 +32,9 @@ export interface PositionsState {
 export interface OrderPanelState {
   orderContract: Contract | null;
   setOrderContract: (contract: Contract) => void;
-  orderLinkedToChart: 'left' | 'right' | null;
-  setOrderLinkedToChart: (linked: 'left' | 'right' | null) => void;
+  /** Chart index whose instrument follows the order panel's (null = not linked). */
+  orderLinkedToChart: number | null;
+  setOrderLinkedToChart: (linked: number | null) => void;
   orderType: 'market' | 'limit';
   limitPrice: number | null;
   orderSize: number;
@@ -178,7 +179,7 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
   // Order Panel
   orderContract: null,
   setOrderContract: (orderContract) => set({ orderContract }),
-  orderLinkedToChart: null as 'left' | 'right' | null,
+  orderLinkedToChart: null as number | null,
   setOrderLinkedToChart: (orderLinkedToChart) => set({ orderLinkedToChart }),
   orderType: 'market',
   limitPrice: null,

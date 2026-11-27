@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../store/useStore';
+import { selectActiveContract, selectActiveTimeframe } from '../../store/chartSelectors';
 import type { AlertsListScope } from '../../store/slices/layoutSlice';
 import { alertService, type AlertStatus, type PriceAlert } from '../../services/alertService';
 import { marketDataService } from '../../services/marketDataService';
@@ -119,8 +120,8 @@ export function AlertsPanel() {
   const alerts = useStore((s) => s.alerts);
   const removeAlert = useStore((s) => s.removeAlert);
   const upsertAlert = useStore((s) => s.upsertAlert);
-  const contract = useStore((s) => (s.selectedChart === 'left' ? s.contract : s.secondContract));
-  const chartTimeframe = useStore((s) => (s.selectedChart === 'left' ? s.timeframe : s.secondTimeframe).label);
+  const contract = useStore(selectActiveContract);
+  const chartTimeframe = useStore((s) => selectActiveTimeframe(s).label);
   const available = useAlertsAvailable();
 
   const [exchangeLabels, setExchangeLabels] = useState<Record<string, string>>({});

@@ -4,7 +4,7 @@ import type { Timeframe } from '../../../store/useStore';
 import { useStore } from '../../../store/useStore';
 import { realtimeService } from '../../../services/realtimeService';
 import { isViewOnlyContract } from '../../../utils/viewOnly';
-import type { ChartRefs } from './types';
+import type { ChartRefs, ChartId } from './types';
 import type { BacktestConfig } from '../CandlestickChart';
 import { useHistoricalBars } from './useHistoricalBars';
 import { useRealtimeQuotes } from './useRealtimeQuotes';
@@ -13,7 +13,7 @@ import { useChartInteraction } from './useChartInteraction';
 
 export function useChartBars(
   refs: ChartRefs,
-  chartId: 'left' | 'right' | 'backtest',
+  chartId: ChartId,
   contract: Contract | null,
   timeframe: Timeframe,
   backtestConfig?: BacktestConfig,

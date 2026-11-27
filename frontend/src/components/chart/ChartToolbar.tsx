@@ -16,6 +16,9 @@ import { useRecording } from './recording/useRecording';
 import { RecordingIndicator } from './recording/RecordingIndicator';
 import { CHART_ICON_SIZE, RADIUS, SHADOW, Z } from '../../constants/layout';
 import { MarketDepthSettingsPopover } from './toolbar/MarketDepthSettingsPopover';
+import { LayoutPicker } from './toolbar/LayoutPicker';
+import { selectActiveContract, selectActivePane, selectActiveTimeframe, selectVisibleChartCount } from '../../store/chartSelectors';
+import type { Timeframe } from '../../store/useStore';
 
 const SnapshotPreview = lazy(() => import('./screenshot/SnapshotPreview').then(m => ({ default: m.SnapshotPreview })));
 
@@ -43,16 +46,18 @@ function useNYClock(marketType: MarketType = 'futures') {
 }
 
 function IndicatorsPopover() {
-  const domEnabled = useStore((s) =>
-    s.selectedChart === 'left' ? s.domEnabled : s.secondDomEnabled);
-  const setDomEnabled = useStore((s) =>
-    s.selectedChart === 'left' ? s.setDomEnabled : s.setSecondDomEnabled);
-  const domColor = useStore((s) =>
-    s.selectedChart === 'left' ? s.domColor : s.secondDomColor);
-  const bidAskEnabled = useStore((s) =>
-    s.selectedChart === 'left' ? s.bidAskEnabled : s.secondBidAskEnabled);
-  const setBidAskEnabled = useStore((s) =>
-    s.selectedChart === 'left' ? s.setBidAskEnabled : s.setSecondBidAskEnabled);
+  // Indicators apply to the selected chart
+  const domEnabled = useStore((s) => selectActivePane(s).dom.enabled);
+  const domColor = useStore((s) => selectActivePane(s).dom.color);
+  const bidAskEnabled = useStore((s) => selectActivePane(s).bidAskEnabled);
+  const setDomEnabled = (enabled: boolean) => {
+    const s = useStore.getState();
+    s.setChartDom(s.selectedChart, { enabled });
+  };
+  const setBidAskEnabled = (enabled: boolean) => {
+    const s = useStore.getState();
+    s.setChartBidAsk(s.selectedChart, enabled);
+  };
 
   const [open, setOpen] = useState(false);
   const [domSettingsOpen, setDomSettingsOpen] = useState(false);
@@ -198,24 +203,17 @@ export function ChartToolbar() {
   const unpinTimeframe = useStore((s) => s.unpinTimeframe);
   const addCustomTimeframe = useStore((s) => s.addCustomTimeframe);
   const removeCustomTimeframe = useStore((s) => s.removeCustomTimeframe);
-  const dualChart = useStore((s) => s.dualChart);
-  const setDualChart = useStore((s) => s.setDualChart);
-  const setSelectedChart = useStore((s) => s.setSelectedChart);
-
-  // Selection-aware timeframe: route to left or right chart
-  const timeframe = useStore((s) =>
-    s.selectedChart === 'left' ? s.timeframe : s.secondTimeframe,
-  );
-  const setTimeframe = useStore((s) => {
-    const setLeft = s.setTimeframe;
-    const setRight = s.setSecondTimeframe;
-    return s.selectedChart === 'left' ? setLeft : setRight;
-  });
+  // Selection-aware timeframe: routes to the selected chart
+  const timeframe = useStore(selectActiveTimeframe);
+  const setTimeframe = useCallback((tf: Timeframe) => {
+    const s = useStore.getState();
+    s.setChartTimeframe(s.selectedChart, tf);
+  }, []);
 
   const connected = useStore((s) => s.connected);
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
 
-  const marketType = useStore((s) => s.contract?.marketType ?? 'futures') as MarketType;
+  const marketType = useStore((s) => selectActiveContract(s)?.marketType ?? 'futures') as MarketType;
   const { time: nyClock, marketOpen, is24h } = useNYClock(marketType);
 
   // Screenshot state
@@ -269,41 +267,41 @@ export function ChartToolbar() {
     return canvas;
   }
 
+  /** Screenshot of every chart on screen, composited at their on-screen positions. */
   const captureChartCanvas = useCallback((options: ScreenshotOptions): HTMLCanvasElement | null => {
-    const leftEntry = getChartEntry('left');
-    if (!leftEntry) return null;
-
-    let chartCanvas: HTMLCanvasElement;
-
-    if (!dualChart) {
-      chartCanvas = screenshotEntry(leftEntry, options);
-    } else {
-      // Dual mode: composite both charts side-by-side
-      const rightEntry = getChartEntry('right');
-      if (!rightEntry) {
-        chartCanvas = screenshotEntry(leftEntry, options);
-      } else {
-        const leftCanvas = screenshotEntry(leftEntry, options);
-        const rightCanvas = screenshotEntry(rightEntry, options);
-        const gap = 2;
-        const canvasWidth = leftCanvas.width + gap + rightCanvas.width;
-        const canvasHeight = Math.max(leftCanvas.height, rightCanvas.height);
-
-        chartCanvas = document.createElement('canvas');
-        chartCanvas.width = canvasWidth;
-        chartCanvas.height = canvasHeight;
-        const ctx = chartCanvas.getContext('2d')!;
-        ctx.fillStyle = COLOR_BG;
-        ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-        ctx.drawImage(leftCanvas, 0, 0);
-        ctx.fillStyle = COLOR_BORDER;
-        ctx.fillRect(leftCanvas.width, 0, gap, canvasHeight);
-        ctx.drawImage(rightCanvas, leftCanvas.width + gap, 0);
-      }
+    const count = selectVisibleChartCount(useStore.getState());
+    const shots: { canvas: HTMLCanvasElement; rect: DOMRect }[] = [];
+    for (let i = 0; i < count; i++) {
+      const entry = getChartEntry(String(i));
+      if (!entry?.containerEl) continue;
+      shots.push({ canvas: screenshotEntry(entry, options), rect: entry.containerEl.getBoundingClientRect() });
     }
+    if (shots.length === 0) return null;
+    if (shots.length === 1) return shots[0].canvas;
 
+    // Scale from CSS px to canvas px (all charts share the device pixel ratio)
+    const dpr = shots[0].canvas.width / shots[0].rect.width;
+    const left = Math.min(...shots.map((s) => s.rect.left));
+    const top = Math.min(...shots.map((s) => s.rect.top));
+    const right = Math.max(...shots.map((s) => s.rect.right));
+    const bottom = Math.max(...shots.map((s) => s.rect.bottom));
+
+    const chartCanvas = document.createElement('canvas');
+    chartCanvas.width = Math.round((right - left) * dpr);
+    chartCanvas.height = Math.round((bottom - top) * dpr);
+    const ctx = chartCanvas.getContext('2d')!;
+    // Gaps between charts show the divider color
+    ctx.fillStyle = COLOR_BORDER;
+    ctx.fillRect(0, 0, chartCanvas.width, chartCanvas.height);
+    for (const s of shots) {
+      const x = Math.round((s.rect.left - left) * dpr);
+      const y = Math.round((s.rect.top - top) * dpr);
+      ctx.fillStyle = COLOR_BG;
+      ctx.fillRect(x, y, s.canvas.width, s.canvas.height);
+      ctx.drawImage(s.canvas, x, y);
+    }
     return chartCanvas;
-  }, [dualChart]);
+  }, []);
 
   async function handleCopyChartImage() {
     const canvas = captureChartCanvas({ showDrawings: true, showPositions: true, showTrades: true });
@@ -335,7 +333,7 @@ export function ChartToolbar() {
       await stopRecording();
     } else {
       const withMic = localStorage.getItem('recording-mic-enabled') === 'true';
-      await startRecording(selectedChart, { withMic });
+      await startRecording(String(selectedChart), { withMic });
     }
   }
 
@@ -369,28 +367,8 @@ export function ChartToolbar() {
       {/* Right icon group — flush hit areas */}
       <div className="flex items-stretch self-stretch">
 
-      {/* Layout toggle */}
-      <button
-        onClick={() => {
-          const next = !dualChart;
-          setDualChart(next);
-          if (next) setSelectedChart('left');
-        }}
-        className="self-stretch flex items-center rounded text-(--color-text) hover:bg-(--color-border) transition-colors"
-        style={{ paddingLeft: 12, paddingRight: 12 }}
-        title={dualChart ? 'Single chart' : 'Dual chart'}
-      >
-        {dualChart ? (
-          <svg width="16" height="12" viewBox="0 0 16 12" stroke="currentColor" strokeWidth="1.2">
-            <rect x="0.6" y="0.6" width="14.8" height="10.8" rx="1.5" fill="none" />
-            <line x1="8" y1="0.6" x2="8" y2="11.4" />
-          </svg>
-        ) : (
-          <svg width="16" height="12" viewBox="0 0 16 12" stroke="currentColor" strokeWidth="1.2">
-            <rect x="0.6" y="0.6" width="14.8" height="10.8" rx="1.5" fill="none" />
-          </svg>
-        )}
-      </button>
+      {/* Chart layout picker */}
+      <LayoutPicker />
 
       {/* Screenshot button */}
       <div ref={cameraRef} className="relative self-stretch flex items-center">

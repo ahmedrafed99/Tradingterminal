@@ -1,6 +1,8 @@
 import { useState, useRef, useCallback } from 'react';
 import { useClickOutside } from '../../../hooks/useClickOutside';
 import { useStore } from '../../../store/useStore';
+import { selectPane } from '../../../store/chartSelectors';
+import type { DomSettings } from '../../../store/slices/chartPanesSlice';
 import { RADIUS, Z, SHADOW } from '../../../constants/layout';
 import { ColorSwatchButton } from '../ColorPopover';
 import { DropdownButton } from '../../shared/DropdownButton';
@@ -12,43 +14,35 @@ interface MarketDepthSettingsPopoverProps {
 }
 
 export function MarketDepthSettingsPopover({ onClose }: MarketDepthSettingsPopoverProps) {
-  const isLeft = useStore((s) => s.selectedChart === 'left');
+  // Edits the selected chart's settings; the chart is fixed while the popover is open
+  const [chartIndex] = useState(() => useStore.getState().selectedChart);
+  const dom = useStore((s) => selectPane(s, chartIndex).dom);
+  const setChartDom = useStore((s) => s.setChartDom);
+  const patch = (p: Partial<DomSettings>) => setChartDom(chartIndex, p);
 
-  // Read current values
-  const domColor = useStore((s) => isLeft ? s.domColor : s.secondDomColor);
-  const domHoverExpand = useStore((s) => isLeft ? s.domHoverExpand : s.secondDomHoverExpand);
-  const domRowLayout = useStore((s) => isLeft ? s.domRowLayout : s.secondDomRowLayout);
-  const domRowSize = useStore((s) => isLeft ? s.domRowSize : s.secondDomRowSize);
-  const domBarPlacement = useStore((s) => isLeft ? s.domBarPlacement : s.secondDomBarPlacement);
-  const domBarOffset = useStore((s) => isLeft ? s.domBarOffset : s.secondDomBarOffset);
-  const domBarLength = useStore((s) => isLeft ? s.domBarLength : s.secondDomBarLength);
+  const domColor = dom.color;
+  const domHoverExpand = dom.hoverExpand;
+  const domRowLayout = dom.rowLayout;
+  const domRowSize = dom.rowSize;
+  const domBarPlacement = dom.barPlacement;
+  const domBarOffset = dom.barOffset;
+  const domBarLength = dom.barLength;
 
-  // Setters
-  const setDomColor = useStore((s) => isLeft ? s.setDomColor : s.setSecondDomColor);
-  const setDomHoverExpand = useStore((s) => isLeft ? s.setDomHoverExpand : s.setSecondDomHoverExpand);
-  const setDomRowLayout = useStore((s) => isLeft ? s.setDomRowLayout : s.setSecondDomRowLayout);
-  const setDomRowSize = useStore((s) => isLeft ? s.setDomRowSize : s.setSecondDomRowSize);
-  const setDomBarPlacement = useStore((s) => isLeft ? s.setDomBarPlacement : s.setSecondDomBarPlacement);
-  const setDomBarOffset = useStore((s) => isLeft ? s.setDomBarOffset : s.setSecondDomBarOffset);
-  const setDomBarLength = useStore((s) => isLeft ? s.setDomBarLength : s.setSecondDomBarLength);
+  const setDomColor = (color: string) => patch({ color });
+  const setDomHoverExpand = (hoverExpand: boolean) => patch({ hoverExpand });
+  const setDomRowLayout = (rowLayout: DomSettings['rowLayout']) => patch({ rowLayout });
+  const setDomRowSize = (rowSize: number) => patch({ rowSize });
+  const setDomBarPlacement = (barPlacement: DomSettings['barPlacement']) => patch({ barPlacement });
+  const setDomBarOffset = (barOffset: number) => patch({ barOffset });
+  const setDomBarLength = (barLength: number) => patch({ barLength });
 
   const [tab, setTab] = useState<'input' | 'style'>('input');
 
   // Snapshot for cancel
-  const snapshot = useRef({
-    domColor, domHoverExpand, domRowLayout, domRowSize,
-    domBarPlacement, domBarOffset, domBarLength,
-  });
+  const snapshot = useRef(dom);
 
   const handleCancel = () => {
-    const s = snapshot.current;
-    setDomColor(s.domColor);
-    setDomHoverExpand(s.domHoverExpand);
-    setDomRowLayout(s.domRowLayout);
-    setDomRowSize(s.domRowSize);
-    setDomBarPlacement(s.domBarPlacement);
-    setDomBarOffset(s.domBarOffset);
-    setDomBarLength(s.domBarLength);
+    setChartDom(chartIndex, snapshot.current);
     onClose();
   };
 

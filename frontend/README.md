@@ -312,8 +312,8 @@ Client-side singleton that manages SL + multi-TP bracket orders after entry fill
 
 Combined store with `persist` middleware (key: `chart-store`). Dual-layer persistence: Zustand writes to `localStorage` (fast), `useSettingsSync` hook writes to `backend/data/user-settings.json` (resilient). On startup, file-based settings take priority. See `settings-persistence/README.md`.
 
-**Persisted fields** (to localStorage + backend JSON file): `baseUrl`, `activeAccountId`, `timeframe`, `pinnedTimeframes`, `pinnedInstruments`, `orderSize`, `bracketPresets`, `activePresetId`, `drawings`, `drawingToolbarOpen`, `hlineTemplates`, `dualChart`, `secondTimeframe`, `splitRatio`, `bottomPanelOpen`, `bottomPanelRatio`, `bottomPanelTab`, `vpEnabled`, `vpColor`, `secondVpEnabled`, `secondVpColor`, `contract`, `secondContract`, `newsVisible`
-**Not persisted** (live state): `connected`, `accounts`, `openOrders`, `positions`, `lastPrice`, `suspendedPresetId`, `settingsOpen`, `editingPresetId`, `draftSlPoints`, `draftTpPoints`, `adHocSlPoints`, `adHocTpLevels`, `activeTool`, `selectedDrawingId`, `selectedChart`, `vpTradeMode`, `sessionTrades`, `visibleTradeIds`, `toasts`, `newsEvents`
+**Persisted fields** (to localStorage + backend JSON file): `baseUrl`, `activeAccountId`, `pinnedTimeframes`, `pinnedInstruments`, `orderSize`, `bracketPresets`, `activePresetId`, `drawings`, `drawingToolbarOpen`, `hlineTemplates`, `layoutId`, `chartPanes`, `selectedChart`, `layoutSizes`, `layoutSync`, `bottomPanelOpen`, `bottomPanelRatio`, `bottomPanelTab`, `newsImpactFilter`
+**Not persisted** (live state): `connected`, `accounts`, `openOrders`, `positions`, `lastPrice`, `suspendedPresetId`, `settingsOpen`, `editingPresetId`, `draftSlPoints`, `draftTpPoints`, `adHocSlPoints`, `adHocTpLevels`, `activeTool`, `selectedDrawingId`, `vpTradeMode`, `sessionTrades`, `visibleTradeIds`, `toasts`, `newsEvents`
 
 ### Slices
 
@@ -321,7 +321,7 @@ Combined store with `persist` middleware (key: `chart-store`). Dual-layer persis
 |-------|--------|---------|
 | Auth | `connected`, `baseUrl` | `setConnected(connected, baseUrl?)` |
 | Accounts | `accounts[]`, `activeAccountId` | `setAccounts`, `setActiveAccountId` |
-| Instrument | `contract`, `timeframe`, `pinnedTimeframes`, `pinnedInstruments` | `setContract`, `setTimeframe`, `pinTimeframe`, `unpinTimeframe`, `pinInstrument`, `unpinInstrument` |
+| Instrument | `pinnedTimeframes`, `pinnedInstruments`, `watchlist` | `pinTimeframe`, `unpinTimeframe`, `pinInstrument`, `unpinInstrument` |
 | Orders | `openOrders[]` | `setOpenOrders`, `upsertOrder`, `removeOrder` |
 | Positions | `positions[]` | `upsertPosition`, `clearPositions` |
 | OrderPanel | `orderType`, `limitPrice`, `orderSize`, `previewEnabled`, `bracketPresets[]`, `activePresetId`, `suspendedPresetId`, `lastPrice`, `draftSlPoints`, `draftTpPoints[]`, `adHocSlPoints`, `adHocTpLevels[]` | `setOrderType`, `setLimitPrice`, `setOrderSize`, `togglePreview`, `setActivePresetId`, `suspendPreset`, `restorePreset`, `savePreset`, `deletePreset`, `setLastPrice`, `setDraftSlPoints`, `setDraftTpPoints`, `clearDraftOverrides`, `setAdHocSlPoints`, `addAdHocTp`, `removeAdHocTp`, `updateAdHocTpPoints`, `clearAdHocBrackets` |
@@ -329,7 +329,7 @@ Combined store with `persist` middleware (key: `chart-store`). Dual-layer persis
 | Drawings | `activeTool`, `drawingToolbarOpen`, `selectedDrawingId`, `drawings[]` | `setActiveTool`, `setDrawingToolbarOpen`, `setSelectedDrawingId`, `addDrawing`, `updateDrawing`, `removeDrawing` |
 | HLineTemplates | `hlineTemplates[]` | `addHLineTemplate`, `removeHLineTemplate` |
 | BottomPanel | `bottomPanelOpen`, `bottomPanelRatio`, `bottomPanelTab`, `sessionTrades[]`, `visibleTradeIds[]` | `setBottomPanelOpen`, `setBottomPanelRatio`, `setBottomPanelTab`, `setSessionTrades`, `toggleTradeVisibility`, `clearVisibleTradeIds` |
-| DualChart | `dualChart`, `secondContract`, `secondTimeframe`, `selectedChart`, `splitRatio` | `setDualChart`, `setSecondContract`, `setSecondTimeframe`, `setSelectedChart`, `setSplitRatio` |
+| ChartPanes (`chartPanesSlice`) | `layoutId`, `chartPanes[]` (per chart: `contract`, `timeframe`, `dom`, `bidAskEnabled`), `selectedChart`, `layoutSizes`, `layoutSync` | `setLayout`, `setSelectedChart`, `setChartContract`, `setChartTimeframe`, `setChartDom`, `setChartBidAsk`, `setLayoutSplitSizes`, `setLayoutSync` — read via `store/chartSelectors.ts`; see `docs/shared/chart-layout/` |
 | VolumeProfile | `vpEnabled`, `vpColor`, `secondVpEnabled`, `secondVpColor`, `vpTradeMode` | `setVpEnabled`, `setVpColor`, `setSecondVpEnabled`, `setSecondVpColor`, `setVpTradeMode` |
 | Toast | `toasts[]` | `addToast`, `dismissToast`, `clearToasts` |
 | News | `newsEvents[]`, `newsVisible` | `setNewsEvents`, `setNewsVisible` |

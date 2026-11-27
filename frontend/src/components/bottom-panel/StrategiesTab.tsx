@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../../store/useStore';
+import { selectActiveContract } from '../../store/chartSelectors';
 import type { LiveStrategyInfo } from '../../store/slices/liveStrategySlice';
 import {
   listStrategies,
@@ -315,7 +316,7 @@ interface ConfigModalProps {
 function ConfigModal({ strategy, serverUrl, onClose, onStarted }: ConfigModalProps) {
   const accounts = useStore((s) => s.accounts);
   const activeAccountId = useStore((s) => s.activeAccountId);
-  const contract = useStore((s) => s.contract);
+  const contract = useStore(selectActiveContract);
 
   const [accountId, setAccountId] = useState(activeAccountId ?? accounts[0]?.id ?? '');
   const [contractId, setContractId] = useState(contract?.id ?? '');

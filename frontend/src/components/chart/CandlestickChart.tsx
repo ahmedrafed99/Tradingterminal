@@ -44,7 +44,7 @@ import { MarketStatusBadge } from './MarketStatusBadge';
 import { isViewOnlyContract } from '../../utils/viewOnly';
 import { coinLogoUrl, exchangeLogoUrl } from '../../constants/viewOnly';
 import { SymbolLogo } from '../shared/SymbolLogo';
-import type { ChartRefs, HitTarget, PreviewLineRole, OrderLineEntry, PosDragState } from './hooks/types';
+import type { ChartId, ChartRefs, HitTarget, PreviewLineRole, OrderLineEntry, PosDragState } from './hooks/types';
 
 export interface BacktestConfig {
   exchange: string;
@@ -54,7 +54,8 @@ export interface BacktestConfig {
 }
 
 export interface CandlestickChartProps {
-  chartId: 'left' | 'right' | 'backtest';
+  /** Index of this chart in the layout, or 'backtest' for the Strategy Lab chart. */
+  chartId: ChartId;
   contract: Contract | null;
   timeframe: Timeframe;
   /** When provided the chart loads historical tick-aggregated bars instead of live data. */
@@ -262,14 +263,14 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
     goToMarkerRef.current = goToMarker;
     drawingsPrimitive.setCrosshairSuppressor((b) => crosshairLabel.suppress(b));
 
-    // Selection click — mark this chart as selected in dual-chart mode
+    // Selection click — mark this chart as the selected one in the layout
     const el = containerRef.current;
     const onSelectClick = () => {
-      if (chartId !== 'backtest') useStore.getState().setSelectedChart(chartId as 'left' | 'right');
+      if (chartId !== 'backtest') useStore.getState().setSelectedChart(chartId);
     };
     el.addEventListener('mousedown', onSelectClick);
 
-    registerChart(chartId, {
+    registerChart(String(chartId), {
       chart,
       primitive: drawingsPrimitive,
       overlayEl: overlayRef.current,
@@ -282,7 +283,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
     });
 
     return () => {
-      unregisterChart(chartId);
+      unregisterChart(String(chartId));
       chart.remove();
       chartRef.current = null;
       seriesRef.current = null;
@@ -304,7 +305,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   const { loading, error } = useChartBars(refs, chartId, contract, timeframe, backtestConfig);
 
   useChartDrawings(refs, contract);
-  useNewsEvents(refs);
+  useNewsEvents(refs, contract);
 
   // -- Apply chart settings (bar colors, background) from store --
   const chartSettings = useStore((s) => s.chartSettings);
@@ -426,12 +427,8 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   function drillIntoCandle(candleTime: number, targetTf: Timeframe) {
     if (chartId === 'backtest') return;
     const store = useStore.getState();
-    store.setPendingDrillTarget({ chartId: chartId as 'left' | 'right', time: candleTime });
-    if (chartId === 'left') {
-      store.setTimeframe(targetTf);
-    } else {
-      store.setSecondTimeframe(targetTf);
-    }
+    store.setPendingDrillTarget({ chartId, time: candleTime });
+    store.setChartTimeframe(chartId, targetTf);
   }
 
   return (

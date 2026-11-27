@@ -1,6 +1,7 @@
 ﻿import { useState, useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
+import { selectActiveContract } from '../../store/chartSelectors';
 import { OrderType, OrderSide } from '../../types/enums';
 import { showToast } from '../../utils/toast';
 import { detectHedge } from '../../utils/hedgeDetection';
@@ -32,7 +33,7 @@ export function BuySellButtons() {
     adHocTpLevels: s.adHocTpLevels,
     clearDraftOverrides: s.clearDraftOverrides,
     clearAdHocBrackets: s.clearAdHocBrackets,
-    marketType: (s.contract?.marketType ?? 'futures') as MarketType,
+    marketType: (selectActiveContract(s)?.marketType ?? 'futures') as MarketType,
     previewEnabled: s.previewEnabled,
     setPreviewSide: s.setPreviewSide,
     positions: s.positions,

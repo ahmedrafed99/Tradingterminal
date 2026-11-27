@@ -7,6 +7,7 @@ import { positionService } from '../../services/positionService';
 import { realtimeService, type GatewayQuote } from '../../services/realtimeService';
 import { tradeService, type Trade } from '../../services/tradeService';
 import { useStore } from '../../store/useStore';
+import { selectActiveContract, selectVisibleContractIds, visibleContracts } from '../../store/chartSelectors';
 import { OrderSide, OrderStatus, OrderType, PositionType } from '../../types/enums';
 import { shortSymbol, formatTime, formatDuration, formatAccountName } from '../../utils/formatters';
 import { calcPnl, roundToTick } from '../../utils/instrument';
@@ -103,8 +104,8 @@ export function PositionsTab() {
 
   const {
     positions, openOrders, accounts, activeAccountId, connected, orderContract,
-    contract: leftContract, secondContract, selectedChart, dualChart, pnlMode,
-    setContract, setSecondContract, setOrderContract, setActiveAccountId, setPnlMode,
+    activeChartContract, chartContractIds, pnlMode,
+    setOrderContract, setActiveAccountId, setPnlMode,
     positionsAccountFilter, positionsInstrumentFilter,
     setPositionsAccountFilter, setPositionsInstrumentFilter,
     setOpenPositions, storeLastPrice,
@@ -115,13 +116,9 @@ export function PositionsTab() {
     activeAccountId: s.activeAccountId,
     connected: s.connected,
     orderContract: s.orderContract,
-    contract: s.contract,
-    secondContract: s.secondContract,
-    selectedChart: s.selectedChart,
-    dualChart: s.dualChart,
+    activeChartContract: selectActiveContract(s),
+    chartContractIds: selectVisibleContractIds(s),
     pnlMode: s.pnlMode,
-    setContract: s.setContract,
-    setSecondContract: s.setSecondContract,
     setOrderContract: s.setOrderContract,
     setActiveAccountId: s.setActiveAccountId,
     setPnlMode: s.setPnlMode,
@@ -181,8 +178,7 @@ export function PositionsTab() {
     if (!connected) return;
     // Seed cache with any known contracts from the store
     if (orderContract) contractsRef.current.set(orderContract.id, orderContract);
-    if (leftContract) contractsRef.current.set(leftContract.id, leftContract);
-    if (secondContract) contractsRef.current.set(secondContract.id, secondContract);
+    for (const c of visibleContracts(useStore.getState())) contractsRef.current.set(c.id, c);
 
     const interesting = new Set<string>();
     for (const p of positions) {
@@ -209,7 +205,7 @@ export function PositionsTab() {
         }
       }
     }
-  }, [positions, connected, positionsAccountFilter, activeAccountId, orderContract, leftContract, secondContract]);
+  }, [positions, connected, positionsAccountFilter, activeAccountId, orderContract, chartContractIds]);
 
   // ── Listen for quote updates (rAF-throttled) ──
   useEffect(() => {
@@ -243,9 +239,7 @@ export function PositionsTab() {
   }, [accounts]);
 
   const rows = useMemo<PositionRow[]>(() => {
-    const activeContractId = selectedChart === 'left'
-      ? leftContract?.id
-      : secondContract?.id;
+    const activeContractId = activeChartContract?.id;
 
     return positions
       .filter((p) => p.size > 0)
@@ -312,7 +306,7 @@ export function PositionsTab() {
       });
   }, [
     positions, openOrders, positionsAccountFilter, positionsInstrumentFilter,
-    activeAccountId, leftContract, secondContract, selectedChart, accountMap,
+    activeAccountId, activeChartContract, accountMap,
     orderContract, storeLastPrice, tick,
   ]);
 
@@ -360,10 +354,10 @@ export function PositionsTab() {
     if (!r.contract) return;
     if (r.accountId !== activeAccountId) setActiveAccountId(r.accountId);
     // Set the active chart's contract (matches InstrumentSelector behavior)
-    if (dualChart && selectedChart === 'right') setSecondContract(r.contract);
-    else setContract(r.contract);
+    const s = useStore.getState();
+    s.setChartContract(s.selectedChart, r.contract);
     setOrderContract(r.contract);
-  }, [activeAccountId, dualChart, selectedChart, setActiveAccountId, setContract, setSecondContract, setOrderContract]);
+  }, [activeAccountId, setActiveAccountId, setOrderContract]);
 
   const handleClose = useCallback(async (r: PositionRow) => {
     setClosingKey(r.key);

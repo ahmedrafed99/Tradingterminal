@@ -1,6 +1,10 @@
 import { useEffect, useRef } from 'react';
 import type { Contract } from '../../../services/marketDataService';
 import { useStore } from '../../../store/useStore';
+import { DOM_DEFAULTS } from '../../../store/slices/chartPanesSlice';
+import type { ChartId } from './types';
+
+const BACKTEST_DOM = { ...DOM_DEFAULTS, color: '#2196f3', hoverExpand: false };
 import { realtimeService, type DepthEntry } from '../../../services/realtimeService';
 import { DepthType } from '../../../types/enums';
 import type { ChartRefs } from './types';
@@ -11,21 +15,24 @@ export function useMarketDepth(
   contract: Contract | null,
   backtestConfig: BacktestConfig | undefined,
   connected: boolean,
-  chartId: 'left' | 'right' | 'backtest',
+  chartId: ChartId,
 ): void {
   // Tracks which contract the depth primitive currently holds data for.
   // Used to distinguish a contract switch (must clear) from a reconnect (keep stale data).
   const domContractIdRef = useRef<string | null>(null);
 
-  const domEnabled = useStore((s) => chartId === 'left' ? s.domEnabled : chartId === 'right' ? s.secondDomEnabled : false);
-  const domColor = useStore((s) => chartId === 'left' ? s.domColor : chartId === 'right' ? s.secondDomColor : '#2196f3');
-  const domHoverExpand = useStore((s) => chartId === 'left' ? s.domHoverExpand : chartId === 'right' ? s.secondDomHoverExpand : false);
-  const domRowLayout = useStore((s) => chartId === 'left' ? s.domRowLayout : chartId === 'right' ? s.secondDomRowLayout : 'price');
-  const domRowSize = useStore((s) => chartId === 'left' ? s.domRowSize : chartId === 'right' ? s.secondDomRowSize : 1);
-  const domBarPlacement = useStore((s) => chartId === 'left' ? s.domBarPlacement : chartId === 'right' ? s.secondDomBarPlacement : 'left');
-  const domBarOffset = useStore((s) => chartId === 'left' ? s.domBarOffset : chartId === 'right' ? s.secondDomBarOffset : 0);
-  const domBarLength = useStore((s) => chartId === 'left' ? s.domBarLength : chartId === 'right' ? s.secondDomBarLength : 30);
-  const bidAskEnabled = useStore((s) => chartId === 'left' ? s.bidAskEnabled : chartId === 'right' ? s.secondBidAskEnabled : false);
+  // The backtest chart has no market depth / footprint settings — it uses the defaults (off).
+  const pane = useStore((s) => (chartId === 'backtest' ? null : s.chartPanes[chartId] ?? null));
+  const dom = pane?.dom ?? BACKTEST_DOM;
+  const domEnabled = dom.enabled;
+  const domColor = dom.color;
+  const domHoverExpand = dom.hoverExpand;
+  const domRowLayout = dom.rowLayout;
+  const domRowSize = dom.rowSize;
+  const domBarPlacement = dom.barPlacement;
+  const domBarOffset = dom.barOffset;
+  const domBarLength = dom.barLength;
+  const bidAskEnabled = pane?.bidAskEnabled ?? false;
 
   // -- Market depth subscription (always active when connected+contract) --
   // Depth data feeds both the Market Depth indicator and FRVP drawings — decouple from domEnabled.
