@@ -133,7 +133,11 @@ export function useLayoutChartSync(
         for (const src of peers) {
           const onRange = (range: IRange<Time> | null) => {
             if (!range || focus !== src.index) return;
-            for (const p of others(src.index)) p.chart.timeScale().setVisibleRange(range);
+            for (const p of others(src.index)) {
+              // Peers render only a recent window of bars — widen it so they can follow.
+              handle(p.index)?.ensureTimeRendered(range.from as number);
+              p.chart.timeScale().setVisibleRange(range);
+            }
           };
           src.chart.timeScale().subscribeVisibleTimeRangeChange(onRange);
           cleanups.push(() => src.chart.timeScale().unsubscribeVisibleTimeRangeChange(onRange));

@@ -19,6 +19,7 @@ import { BidAskPrimitive } from './BidAskPrimitive';
 import { NewsEventsPrimitive } from './primitives/NewsEventsPrimitive';
 import type { PriceLevelPrimitive } from './primitives/PriceLevelPrimitive';
 import { getPriceScaleWidth, snapToTickSize } from './barUtils';
+import { ensureWindowCovers } from './barWindow';
 import { useChartWidgets } from './hooks/useChartWidgets';
 import { useBacktestTradeMarkers } from './hooks/useBacktestTradeMarkers';
 import { useChartBars } from './hooks/useChartBars';
@@ -73,6 +74,8 @@ export interface CandlestickChartHandle {
   setPeerSync: (fn: ((price: number, time: unknown) => void) | null) => void;
   /** Signal that the peer chart is currently being hovered (suppresses QO display). */
   setPeerHovered: (value: boolean) => void;
+  /** Make sure bars back to this time (unix s) are rendered, so the chart can scroll there (see barWindow.ts). */
+  ensureTimeRendered: (sec: number) => void;
 }
 
 export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, CandlestickChartProps>(
@@ -85,6 +88,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   const lastBarRef = useRef<CandlestickData<UTCTimestamp> | null>(null);
   const dataMapRef = useRef<Map<number, number>>(new Map());
   const barsRef = useRef<Bar[]>([]);
+  const windowStartSecRef = useRef(0);
   // Persistent P&L cache — survives overlay effect rebuilds so labels never flash $0
   const lastPnlCache = useRef<{ text: string; bg: string }>({ text: '', bg: '' });
   const drawingsPrimitiveRef = useRef<DrawingsPrimitive | null>(null);
@@ -147,6 +151,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
     lastBar: lastBarRef,
     dataMap: dataMapRef,
     bars: barsRef,
+    windowStartSec: windowStartSecRef,
     drawingsPrimitive: drawingsPrimitiveRef,
     countdown: countdownRef,
     crosshairLabel: crosshairLabelRef,
@@ -185,6 +190,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
     getSeriesApi: () => seriesRef.current,
     getDataMap: () => dataMapRef.current,
     isQoHovered: () => qoHoveredRef.current,
+    ensureTimeRendered: (sec: number) => { ensureWindowCovers(refs, sec); },
     setCrosshairPrice: (price: number | null) => crosshairLabelRef.current?.updateCrosshairPrice(price),
     setPeerSync: (fn: ((price: number, time: unknown) => void) | null) => { peerSyncRef.current = fn; },
     setPeerHovered: (value: boolean) => { peerHoveredRef.current = value; },
@@ -416,6 +422,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       ? (range.to as number) - (range.from as number)
       : 3600;
     const half = Math.floor(windowSec / 2);
+    ensureWindowCovers(refs, utcSeconds - half);
     chart.priceScale('right').applyOptions({ autoScale: true });
     ts.setVisibleRange({
       from: (utcSeconds - half) as UTCTimestamp,

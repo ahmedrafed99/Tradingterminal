@@ -67,6 +67,7 @@ Each chart opens the exchange's **public websocket directly from the browser** (
 | `services/marketDataService.ts` | `retrieveBars` goes to `/public/bars` for `pub:` ids; `searchViewOnlyContracts`, `getViewOnlyContract`, `listViewOnlyExchanges` |
 
 After a socket reconnect the chart reloads history (market-reconnect event) so no candles are missing.
+A socket we closed ourselves (the last unsubscribe on a feed) never counts as a drop. If a quick re-subscribe opens a new socket before the old one finishes closing, the old one's events are ignored, so switching charts or layouts doesn't trigger a reconnect and a full history reload on every chart.
 Bid/ask follow the last trade (a trade stream has no book), so the bid/ask footprint is meaningless here.
 
 ## UI wiring

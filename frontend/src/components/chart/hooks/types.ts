@@ -71,6 +71,8 @@ export interface ChartRefs {
   lastBar: React.MutableRefObject<CandlestickData<UTCTimestamp> | null>;
   dataMap: React.MutableRefObject<Map<number, number>>;
   bars: React.MutableRefObject<Bar[]>;
+  /** Only bars at or after this time (unix s) are in the series — see chart/barWindow.ts. 0 = all. */
+  windowStartSec: React.MutableRefObject<number>;
 
   // Primitives
   drawingsPrimitive: React.MutableRefObject<DrawingsPrimitive | null>;

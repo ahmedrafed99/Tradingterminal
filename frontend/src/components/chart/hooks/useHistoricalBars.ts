@@ -17,6 +17,10 @@ import {
 } from '../barUtils';
 import type { ChartRefs, ChartId } from './types';
 import { debugLog } from '../../../utils/debugLog';
+import { buildVolumeAtPrice } from '../drawings/frvpRangeVolume';
+import { earliestTimeOfDrawings } from '../drawings/drawingTimes';
+import { expandWindowStart, initialWindowStart, nextChartFrame, windowCandles } from '../barWindow';
+import { barsCacheKey, getLiveBars, getSnapshot, hasCachedBars, registerLiveBars, setSnapshot } from '../sharedBarsCache';
 import type { BacktestConfig } from '../CandlestickChart';
 import { getSchedule, isTimestampInCMETradingSession, getCurrentSessionStartSec } from '../../../utils/marketHours';
 
@@ -38,13 +42,14 @@ export function useHistoricalBars(
   // TF of the bars currently in refs.bars.current — used to derive a coarser TF
   // via client-side aggregation on switch (skips the network round-trip entirely).
   const previousTimeframeRef = useRef<Timeframe | null>(null);
-  // Per-(contract, TF) bar cache — persists across TF switches so revisiting a TF
-  // only needs a small incremental fetch instead of re-requesting all 20 k bars.
-  // Keyed as `${contractId}:${unit}:${unitNumber}`. Updated (via snapshot) whenever
-  // we leave a TF so the stored array is always live at time of departure.
-  // cachedAt is wall-clock time (ms) when the entry was written — used for freshness
+  // Per-(contract, TF) bar cache, shared across all chart panes:
+  //  - another pane showing the same contract+TF → copy its live bars, no network.
+  //  - a snapshot left when a pane switched TF/contract or closed → incremental fetch.
+  // cachedAt is wall-clock time (ms) when the snapshot was written — used for freshness
   // so weekends/overnight closures don't expire the cache (last bar time is stale then).
-  const barsCacheRef = useRef<Map<string, { bars: Bar[]; cachedAt: number }>>(new Map());
+  // The cache itself lives in sharedBarsCache so every chart pane can reuse it.
+  // Last reconnectCount seen — a reconnect must refetch, never copy another pane.
+  const prevReconnectRef = useRef(reconnectCount);
   // Historical load-more state
   const earliestLoadedTimeRef = useRef<string | null>(null);
   const isLoadingMoreRef = useRef(false);
@@ -187,15 +192,12 @@ export function useHistoricalBars(
     // Save horizontal scroll position so same-instrument timeframe changes can restore it
     const savedScrollPos = !isNewContract ? (refs.chart.current?.timeScale().scrollPosition() ?? null) : null;
 
-    // Persist the outgoing TF's live bars into the cache so switch-back only needs
-    // a tiny incremental fetch instead of a full 20 k-bar request.
-    if (!isNewContract && previousTimeframeRef.current && refs.bars.current.length > 0) {
-      const prevTf = previousTimeframeRef.current;
-      barsCacheRef.current.set(
-        `${contract.id}:${prevTf.unit}:${prevTf.unitNumber}`,
-        { bars: refs.bars.current, cachedAt: Date.now() },
-      );
-    }
+    const tfKey = barsCacheKey(contract.id, timeframe);
+    const isReconnect = prevReconnectRef.current !== reconnectCount;
+    prevReconnectRef.current = reconnectCount;
+    // Set once this load succeeds: the key this chart publishes its live bars under.
+    // The effect cleanup unregisters it and leaves a snapshot behind for reuse.
+    let unregisterLive: (() => void) | null = null;
 
     // Snapshot bars + TF from the previous load so loadBars can derive the new
     // (coarser) TF locally — no network call when the target is an integer
@@ -217,8 +219,7 @@ export function useHistoricalBars(
       if (refs.bars.current.length < 50 * ratio) return null;
       // If the target TF is already cached, skip aggregation: the source (finer) TF
       // covers less history, so aggregating it would produce fewer bars than the cache.
-      const tfKey = `${contract!.id}:${timeframe.unit}:${timeframe.unitNumber}`;
-      if (barsCacheRef.current.has(tfKey)) return null;
+      if (hasCachedBars(tfKey)) return null;
       return { bars: refs.bars.current, sourcePeriodSec, targetPeriodSec };
     })();
 
@@ -284,7 +285,10 @@ export function useHistoricalBars(
           refs.dataMap.current.set(c.time as number, c.close);
         }
 
-        refs.series.current!.setData(allBars.map(barToCandle));
+        // Network history is only fetched once the window already covers every loaded
+        // bar, so the window now starts at the oldest fetched bar.
+        refs.windowStartSec.current = Math.floor(new Date(filtered[0].t).getTime() / 1000);
+        refs.series.current!.setData(windowCandles(allBars, refs.windowStartSec.current));
 
         if (visibleRange) {
           chart.timeScale().setVisibleRange(visibleRange);
@@ -304,6 +308,7 @@ export function useHistoricalBars(
       refs.lastBar.current = null;
       try {
         let bars: Bar[];
+        let liveCopy: Bar[] | null = null;
         if (aggregationSource) {
           // Fast path: derive bars from the previous (finer) TF — instant, no network.
           // Source bars are live-updated by real-time ticks, so the trailing aggregated
@@ -314,10 +319,15 @@ export function useHistoricalBars(
             aggregationSource.sourcePeriodSec,
             aggregationSource.targetPeriodSec,
           );
+        } else if (
+          // Fastest path: another pane already shows this contract+TF live — copy it.
+          // Skipped for tick bars (per-chart tick counter state) and after a reconnect.
+          timeframe.unit !== 7 && !isReconnect && (liveCopy = getLiveBars(tfKey))
+        ) {
+          bars = liveCopy;
         } else {
           const periodSec = getCandlePeriodSeconds(timeframe);
-          const tfKey = `${contract!.id}:${timeframe.unit}:${timeframe.unitNumber}`;
-          const cacheEntry = barsCacheRef.current.get(tfKey);
+          const cacheEntry = getSnapshot(tfKey);
           const cachedBars = cacheEntry?.bars ?? null;
           const lastCached = cachedBars && cachedBars.length > 0
             ? cachedBars[cachedBars.length - 1]
@@ -392,6 +402,10 @@ export function useHistoricalBars(
         }
 
         if (cancelled) return;
+        // Wait for this chart's own frame: the layout paints first, and charts
+        // loading together set up one per frame instead of in one long freeze.
+        await nextChartFrame();
+        if (cancelled) return;
 
         // Re-enable autoScale for new instruments so the price axis resets to
         // the new instrument's range. Skip for same-instrument timeframe changes
@@ -400,13 +414,14 @@ export function useHistoricalBars(
           refs.chart.current?.priceScale('right').applyOptions({ autoScale: true });
         }
 
-        const sorted = sortBarsAscending(bars);
+        // Bars copied from another pane were already sorted, normalized and deduped there.
+        const sorted = liveCopy ? bars : sortBarsAscending(bars);
         const countBeforeDedup = sorted.length;
 
         // Floor daily bar timestamps to midnight UTC — primary API returns 05:00 UTC
         // (midnight ET), chartapi returns 00:00 UTC; normalizing here makes both share
         // the same second so the dedup below collapses same-day bars from either source.
-        if (timeframe.unit === 4) {
+        if (!liveCopy && timeframe.unit === 4) {
           for (let i = 0; i < sorted.length; i++) {
             const ms = new Date(sorted[i].t).getTime();
             const floored = Math.floor(ms / 86_400_000) * 86_400_000;
@@ -418,7 +433,9 @@ export function useHistoricalBars(
         // common so we bump duplicates by 1s. For all other timeframes (including daily),
         // the API can occasionally return two bars with the same second-level timestamp
         // (e.g. at session boundaries or contract rollovers) — drop the earlier duplicate.
-        if (timeframe.unit === 7) {
+        if (liveCopy) {
+          // Already clean (see above).
+        } else if (timeframe.unit === 7) {
           for (let i = 1; i < sorted.length; i++) {
             const prevSec = Math.floor(new Date(sorted[i - 1].t).getTime() / 1000);
             const currSec = Math.floor(new Date(sorted[i].t).getTime() / 1000);
@@ -446,7 +463,19 @@ export function useHistoricalBars(
 
         refs.bars.current = sorted;
         previousTimeframeRef.current = timeframe;
-        const candles = sorted.map(barToCandle);
+        // Render only the recent window (see chart/barWindow.ts), widened back to the
+        // oldest drawing on this instrument and to a pending drill-down target so
+        // those can still be positioned. refs.bars keeps the full history.
+        const pendingDrill = useStore.getState().pendingDrillTarget;
+        const drawingsAnchor = earliestTimeOfDrawings(
+          useStore.getState().drawings.filter((d) => d.contractId === contract!.id),
+        );
+        const drillAnchor = pendingDrill && pendingDrill.chartId === chartId ? pendingDrill.time : null;
+        const anchorSec = drawingsAnchor != null && drillAnchor != null
+          ? Math.min(drawingsAnchor, drillAnchor)
+          : drawingsAnchor ?? drillAnchor;
+        refs.windowStartSec.current = initialWindowStart(sorted, anchorSec);
+        const candles = windowCandles(sorted, refs.windowStartSec.current);
 
         const periodSec = getCandlePeriodSeconds(timeframe);
         const TARGET_FUTURE_SECS = 90 * 86400;
@@ -461,7 +490,8 @@ export function useHistoricalBars(
 
         debugLog.log('load-bars-setData', {
           tf: `${timeframe.unitNumber}${['','s','m','h','d','w','mo','tick'][timeframe.unit] ?? '?'}`,
-          count: candles.length,
+          count: sorted.length,
+          rendered: candles.length,
           firstTime: candles[0]?.time,
           lastTime: candles[candles.length - 1]?.time,
           firstISO: candles[0] ? new Date((candles[0].time as number) * 1000).toISOString() : null,
@@ -540,19 +570,18 @@ export function useHistoricalBars(
 
         if (cancelled) return;
 
+        // Publish this chart's live bars so other panes on the same contract+TF reuse them.
+        unregisterLive = registerLiveBars(tfKey, () => refs.bars.current);
+
         if (refs.lastBar.current) {
           useStore.getState().setLastBarTime(refs.lastBar.current.time as number);
           refs.drawingsPrimitive.current?.setLastBarTime(refs.lastBar.current.time as number);
         }
         refs.bidAskPrimitive.current?.clear();
         refs.bidAskPrimitive.current?.setTickSize(contract!.tickSize);
+        // Drop the previous load's crosshair map now; the new one is built after paint (below).
+        refs.dataMap.current = new Map();
 
-        // Populate data map for crosshair sync (includes partial bars pushed above)
-        refs.dataMap.current.clear();
-        for (const bar of refs.bars.current) {
-          const c = barToCandle(bar);
-          refs.dataMap.current.set(c.time as number, c.close);
-        }
 
         // If a drill-down target is pending, scroll to that candle's open time;
         // otherwise restore the user's view (same instrument) or show default last ~100 bars.
@@ -605,28 +634,6 @@ export function useHistoricalBars(
           refs.drawingsPrimitive.current?.setDecimals(dec);
           refs.drawingsPrimitive.current?.setTickSize(contract?.tickSize ?? 0.01);
           refs.drawingsPrimitive.current?.setBarsRef(sorted);
-
-          // Build trade volume map for anchor-mode FRVP drawings.
-          // When market is open: restrict to current session. When closed: use all loaded bars.
-          // Distributes each bar's volume evenly across its price range (low→high).
-          const ts = contract?.tickSize ?? 0.01;
-          const marketOpen = getSchedule(contract?.marketType).isOpen();
-          const sessionStart = (contract?.marketType === 'futures' && marketOpen) ? getCurrentSessionStartSec() : 0;
-          const tradeMap = new Map<number, number>();
-          for (const bar of sorted) {
-            if (sessionStart > 0 && Math.floor(new Date(bar.t).getTime() / 1000) < sessionStart) continue;
-            if (bar.v <= 0 || bar.h < bar.l) continue;
-            const lowIdx = Math.round(bar.l / ts);
-            const highIdx = Math.round(bar.h / ts);
-            const numTicks = Math.max(highIdx - lowIdx + 1, 1);
-            const volPerTick = bar.v / numTicks;
-            for (let i = lowIdx; i <= highIdx; i++) {
-              const price = Math.round(i * ts * 1e10) / 1e10;
-              tradeMap.set(price, (tradeMap.get(price) ?? 0) + volPerTick);
-            }
-          }
-          tradeAnchorMapRef.current = tradeMap;
-          refs.drawingsPrimitive.current?.setSharedVolumeMap(tradeAnchorMapRef.current);
           refs.crosshairLabel.current?.setDecimals(dec);
           refs.crosshairLabel.current?.setTickSize(contract?.tickSize ?? 0);
           if (refs.lastBar.current) {
@@ -636,16 +643,42 @@ export function useHistoricalBars(
           }
         }
 
-        // Subscribe to left-edge scroll to fetch older batches on demand
+        // Near the left edge: first widen the rendered window over bars already in
+        // memory; only once every loaded bar is rendered, fetch older ones.
         const chart = refs.chart.current;
         if (chart && earliestLoadedTimeRef.current) {
           const onRangeChange = (range: LogicalRange | null) => {
-            if (!range || range.from > 50) return;
-            loadOlder();
+            if (!range || range.from > 50 || cancelled) return;
+            const newStart = expandWindowStart(refs.bars.current, refs.windowStartSec.current);
+            if (newStart === null) { loadOlder(); return; }
+            const visibleRange = chart.timeScale().getVisibleRange();
+            refs.windowStartSec.current = newStart;
+            series.setData(windowCandles(refs.bars.current, newStart));
+            if (visibleRange) chart.timeScale().setVisibleRange(visibleRange);
           };
           chart.timeScale().subscribeVisibleLogicalRangeChange(onRangeChange);
           rangeUnsub = () => chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);
         }
+
+        // Lookup tables that aren't needed to draw the chart are built after it's on
+        // screen, in a later frame: crosshair-sync price map and the anchor-mode FRVP
+        // volume map (session-only while a futures market is open, else all bars).
+        nextChartFrame().then(() => {
+          if (cancelled) return;
+          const dataMap = new Map<number, number>();
+          for (const bar of refs.bars.current) {
+            dataMap.set(Math.floor(new Date(bar.t).getTime() / 1000), bar.c);
+          }
+          refs.dataMap.current = dataMap;
+
+          const marketOpen = getSchedule(contract?.marketType).isOpen();
+          const sessionStart = (contract?.marketType === 'futures' && marketOpen) ? getCurrentSessionStartSec() : 0;
+          const sessionStartMs = sessionStart * 1000;
+          tradeAnchorMapRef.current = buildVolumeAtPrice(refs.bars.current, contract?.tickSize ?? 0.01, (bar) =>
+            bar.v > 0 && (sessionStart <= 0 || new Date(bar.t).getTime() >= sessionStartMs),
+          );
+          refs.drawingsPrimitive.current?.setSharedVolumeMap(tradeAnchorMapRef.current);
+        });
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Failed to load bars');
@@ -658,6 +691,12 @@ export function useHistoricalBars(
     loadBars();
     return () => {
       cancelled = true;
+      if (unregisterLive) {
+        unregisterLive();
+        unregisterLive = null;
+        // Leave a snapshot so switching back (or reopening a pane) only needs a delta fetch.
+        setSnapshot(tfKey, refs.bars.current);
+      }
       rangeUnsub?.();
       rangeUnsub = null;
       if (autoScaleTimer != null) clearTimeout(autoScaleTimer);

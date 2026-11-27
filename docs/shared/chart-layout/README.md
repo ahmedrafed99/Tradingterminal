@@ -58,6 +58,13 @@ Selectors in `frontend/src/store/chartSelectors.ts`: `selectActivePane`, `select
 - While a divider is dragged, the charts get `pointer-events: none`. Size updates are throttled to one per animation frame.
 - `CandlestickChart` takes `chartId: number | 'backtest'` (`ChartId` in `chart/hooks/types.ts`). Order, position and quick-order overlays render only on the selected chart.
 
+### Shared bar cache — `frontend/src/components/chart/sharedBarsCache.ts`
+- Every pane shares one bar cache, keyed by contract + timeframe (used by `useHistoricalBars`).
+- A pane opening a contract+TF that another pane already shows copies that pane's live bars. It renders right away, with no network request and without re-sorting or re-deduplicating them. This doesn't apply to tick charts or to reloads after a reconnect.
+- New panes render only the recent bar window and set up one per frame (see `docs/shared/candlestick-chart/` → Rendered bar window), so adding panes doesn't freeze the screen.
+- Time sync widens each peer's rendered window (`ensureTimeRendered`) before moving it, so a peer can follow a pane scrolled further back.
+- When a pane switches TF or contract, or closes, its bars are kept as a snapshot (at most 30). Reopening that contract+TF only fetches the missing bars.
+
 ### Sync — `frontend/src/components/chart/hooks/useLayoutChartSync.ts`
 - The chart the mouse is physically inside (panel `mouseenter`/`mouseleave`) is the only one allowed to drive the others. This blocks echoes from programmatic crosshair moves.
 - A crosshair leaving the plot clears the other charts after 16ms, unless the quick-order (+) button is hovered. Echoes of our own clears are swallowed with a per-chart `clearing` set.

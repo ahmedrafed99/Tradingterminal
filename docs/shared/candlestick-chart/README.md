@@ -176,6 +176,20 @@ Contract ID format: `CON.F.US.<PRODUCT>.<MONTH><YY>` (e.g. `CON.F.US.ENQ.M26`).
   historical data. After the visible range is set, `autoScale` is disabled on
   the right price scale so users can drag vertically immediately without first
   stretching the price axis.
+- **Rendered bar window** (`chart/barWindow.ts`): the full history (up to 20k
+  bars) stays in `refs.bars` for drawings, FRVP, ruler and crosshair lookups.
+  Only bars from `refs.windowStartSec` onward go to the chart library: the
+  last 1,500, widened back to the oldest drawing on the instrument and to a
+  pending drill-down target. Scrolling near the left edge adds 2,000 more from
+  memory. Once every loaded bar is shown, it fetches older history from the
+  network. "Go to date" and layout time sync widen the window first
+  (`ensureWindowCovers` / handle `ensureTimeRendered`). The gap backfill in
+  `useRealtimeQuotes` also renders only the window.
+- **Staggered setup**: each chart load waits for its own animation frame
+  (`nextChartFrame`), so a new layout paints first and its charts set up one
+  per frame instead of in one long freeze. The crosshair-sync price map and
+  the anchor-mode FRVP volume map are built in a later frame, after the chart
+  is drawn.
 - **Market-hours guard**: `handleQuote()` in `useChartBars` calls
   `getSchedule(contract?.marketType).isOpen()` (from `utils/marketHours.ts`)
   and silently drops incoming quotes when the market is closed. The schedule

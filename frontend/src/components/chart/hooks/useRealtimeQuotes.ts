@@ -1,18 +1,18 @@
 import { useEffect } from 'react';
 import type { MutableRefObject } from 'react';
 import type { CandlestickData, UTCTimestamp } from 'lightweight-charts';
-import type { Bar, Contract } from '../../../services/marketDataService';
+import type { Contract } from '../../../services/marketDataService';
 import type { Timeframe } from '../../../store/useStore';
 import { useStore } from '../../../store/useStore';
 import { marketDataService } from '../../../services/marketDataService';
 import { realtimeService, type GatewayQuote, type MarketTick } from '../../../services/realtimeService';
 import {
-  barToCandle,
   sortBarsAscending,
   getCandlePeriodSeconds,
   floorToCandlePeriod,
 } from '../barUtils';
 import type { ChartRefs } from './types';
+import { windowCandles } from '../barWindow';
 import { debugLog } from '../../../utils/debugLog';
 import type { BacktestConfig } from '../CandlestickChart';
 import { getSchedule } from '../../../utils/marketHours';
@@ -95,10 +95,11 @@ export function useRealtimeQuotes(
         );
         const mergedBars = [...existingBars, ...sorted];
         refs.bars.current = mergedBars;
-        const mergedCandles = mergedBars.map(barToCandle);
-        for (const c of mergedCandles) {
-          refs.dataMap.current.set(c.time as number, c.close);
+        for (const b of sorted) {
+          refs.dataMap.current.set(Math.floor(new Date(b.t).getTime() / 1000), b.c);
         }
+        // Only the rendered window goes to the chart (see chart/barWindow.ts).
+        const mergedCandles = windowCandles(mergedBars, refs.windowStartSec.current);
 
         const visibleRange = refs.chart.current?.timeScale().getVisibleRange() ?? null;
         refs.series.current!.setData(mergedCandles);

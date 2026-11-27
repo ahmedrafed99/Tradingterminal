@@ -9,6 +9,8 @@
         "frontend/src/store/chartSelectors.ts",
         "frontend/src/components/chart/ChartArea.tsx",
         "frontend/src/components/chart/hooks/useLayoutChartSync.ts",
+        "frontend/src/components/chart/sharedBarsCache.ts",
+        "frontend/src/components/chart/barWindow.ts",
         "frontend/src/components/chart/toolbar/LayoutPicker.tsx",
         "frontend/src/components/icons/LayoutIcon.tsx",
         "frontend/src/components/chart/ChartToolbar.tsx",
@@ -27,7 +29,7 @@
         { "event": "mousedown", "element": "chart container", "purpose": "setSelectedChart(index)" },
         { "event": "mouseenter / mouseleave", "element": "chart panel", "purpose": "decides which chart drives crosshair/time sync" }
       ],
-      "notes": "Layouts are split trees in LAYOUT_GROUPS (add one line to add a layout). Per-chart state (instrument, timeframe, dom settings, footprint) lives in chartPanes[index]; the 'selected chart' drives toolbar, order panel, alerts, watchlist, positions filter. Old contract/timeframe/dualChart/second* settings are migrated by migrateLegacyChartSettings. chartId is number | 'backtest'. See docs/shared/chart-layout/."
+      "notes": "Layouts are split trees in LAYOUT_GROUPS (add one line to add a layout). Per-chart state (instrument, timeframe, dom settings, footprint) lives in chartPanes[index]; the 'selected chart' drives toolbar, order panel, alerts, watchlist, positions filter. Old contract/timeframe/dualChart/second* settings are migrated by migrateLegacyChartSettings. chartId is number | 'backtest'. Bars are shared across panes via sharedBarsCache (same contract+TF → instant copy, no fetch). See docs/shared/chart-layout/."
     },
     {
       "name": "UserAccounts",
@@ -144,6 +146,7 @@
         "frontend/src/types/drawing.ts",
         "frontend/src/components/chart/drawings/FRVPRenderer.ts",
         "frontend/src/components/chart/drawings/DrawingsPrimitive.ts",
+        "frontend/src/components/chart/drawings/frvpRangeVolume.ts",
         "frontend/src/components/chart/DrawingEditToolbar.tsx",
         "frontend/src/components/chart/toolbar/FRVPToolbarPanel.tsx",
         "frontend/src/components/chart/toolbar/FRVPSettingsPopover.tsx",
@@ -157,7 +160,7 @@
         "drawingsSlice (drawing defaults, updateDrawing, selectedDrawingIds)",
         "useChartBars (live volume map accumulation from trade ticks)",
         "DrawingsPrimitive (pane view registration, setPreview/clearPreview slots, hover price relay); creation previews live in each <Type>Renderer.ts as a factory (ovalPreview, rectPreview, rulerPreview, frvpAnchorPreview, ...) built on PreviewPaneView in rendererUtils.ts",
-        "frvpRangeVolume (range-mode pMin/pMax bounds and per-tick volume map from bars)"
+        "frvpRangeVolume (range-mode pMin/pMax bounds; buildVolumeAtPrice = fast difference-array per-tick volume map, also used by useHistoricalBars for the anchor-mode map)"
       ],
       "events": [
         { "event": "mousedown", "element": "chart container", "purpose": "start ctrl+drag selection, resize handle drag, drawing drag, or FRVP creation" },

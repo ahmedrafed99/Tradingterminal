@@ -110,7 +110,12 @@ export class WsFeed {
     }
     this.ws = ws;
 
+    // Every handler ignores a socket that is no longer current. Without this, a
+    // socket closed by us (last unsubscribe) whose close event lands after a quick
+    // re-subscribe opened a new one would look like a dropped connection: it would
+    // null out the new socket, schedule a reconnect and make every chart reload.
     ws.onopen = () => {
+      if (this.ws !== ws) return;
       this.backoff = BACKOFF_START_MS;
       for (const key of this.subs.keys()) this.send(this.spec.subscribeMessage(key, this.market));
       const hb = this.spec.heartbeat;
@@ -121,6 +126,7 @@ export class WsFeed {
     };
 
     ws.onmessage = (ev) => {
+      if (this.ws !== ws) return;
       if (typeof ev.data !== 'string') return;
       let parsed: ParsedTrade[];
       try {
@@ -136,6 +142,7 @@ export class WsFeed {
     };
 
     ws.onclose = () => {
+      if (this.ws !== ws) return; // stale socket — close() already reported it
       this.stopHeartbeat();
       this.ws = null;
       if (this.closedByUs || this.subs.size === 0) {
@@ -168,7 +175,9 @@ export class WsFeed {
     this.stopHeartbeat();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
+    const wasOpen = this.ws !== null;
     this.ws?.close();
-    this.ws = null;
+    this.ws = null; // its onclose now sees a stale socket and does nothing
+    if (wasOpen) this.emitState('disconnected');
   }
 }
