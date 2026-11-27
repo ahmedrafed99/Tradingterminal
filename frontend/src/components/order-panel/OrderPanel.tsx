@@ -207,7 +207,7 @@ async function hydratePositionsAndOrders(
   }
 }
 
-export function OrderPanel({ side = 'left', collapsed = false }: { side?: 'left' | 'right'; collapsed?: boolean }) {
+export function OrderPanel({ collapsed = false }: { side?: 'left' | 'right'; collapsed?: boolean }) {
   const {
     orderContract, activeAccountId, setLastPrice, setBestBidAsk, upsertPosition, upsertOrder, removeOrder,
     suspendPreset, restorePreset, editingPresetId,

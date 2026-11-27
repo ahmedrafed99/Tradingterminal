@@ -5,6 +5,7 @@ import { computeRulerMetrics } from '../drawings/rulerMetrics';
 import { maybeSnap } from '../drawings/magnetSnap';
 import type { DrawingContext } from './drawingInteraction';
 import { CROSSHAIR_CURSOR, getMousePos, getDataPos, resetChartInteraction, pixelToAnchoredPoint } from './drawingInteraction';
+import { arrowPathPreview } from '../drawings/ArrowPathRenderer';
 
 export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
   const { state, chart, series, container, primitive, contract, refs } = ctx;
@@ -15,7 +16,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
     const ids = primitive.getDrawingsInRect(
       state.ctrlDragSelect.startX, state.ctrlDragSelect.startY, x, y
     );
-    primitive.clearSelectionRect();
+    primitive.clearPreview('selection');
     state.ctrlDragSelect = null;
     resetChartInteraction(ctx);
     if (ids.length > 0) {
@@ -27,7 +28,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
   // Dismiss ephemeral ruler on any left click after it's shown
   if (state.rulerDisplayActive && e.button === 0) {
     state.rulerDisplayActive = false;
-    primitive.clearRulerDragPreview();
+    primitive.clearPreview('ruler');
     return;
   }
 
@@ -123,7 +124,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
         state.freeDrawCreation.points.push({ barOffset, price: price as number });
       }
     }
-    primitive.clearFreeDrawPreview();
+    primitive.clearPreview('freedraw');
     chart.applyOptions({ handleScroll: true, handleScale: true });
     if (state.freeDrawCreation.points.length >= 2 && contract) {
       const fdDef = useStore.getState().drawingDefaults['freedraw'];
@@ -152,7 +153,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
     const frvpDef = useStore.getState().drawingDefaults['frvp'];
 
     if (state.frvpCreation.mode === 'range') {
-      primitive.clearFRVPRangePreview();
+      primitive.clearPreview('frvpRange');
       const dx = Math.abs(x - state.frvpCreation.startX);
       if (dx > 5 && contract !== null) {
         const endTimeRaw = chart.timeScale().coordinateToTime(x);
@@ -191,7 +192,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
         }
       }
     } else {
-      primitive.clearFRVPPreview();
+      primitive.clearPreview('frvp');
       const dy = Math.abs(y - state.frvpCreation.startY);
       if (dy > 5 && contract !== null) {
         const rawEndPrice = series.coordinateToPrice(y);
@@ -240,7 +241,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
 
     // Moved enough → finalize (drag-release or second click)
     chart.applyOptions({ handleScroll: true, handleScale: true });
-    primitive.clearFibPreview();
+    primitive.clearPreview('fib');
 
     if (contract !== null) {
       const rawEndPrice = series.coordinateToPrice(y);
@@ -324,7 +325,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
           state.arrowPathCreation.points.push({ barOffset, price: nodePrice });
           state.arrowPathCreation.cssPoints.push({ x, y: nodeY });
         }
-        primitive.setArrowPathPreview(state.arrowPathCreation.cssPoints);
+        primitive.setPreview('arrowpath', arrowPathPreview(state.arrowPathCreation.cssPoints));
       }
     }
     return;
@@ -364,7 +365,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
         });
       }
       state.rectCreation = null;
-      primitive.clearRectPreview();
+      primitive.clearPreview('rect');
       chart.applyOptions({ handleScroll: true, handleScale: true });
       useStore.getState().setActiveTool('select');
       if (createdId) useStore.getState().setSelectedDrawingIds([createdId]);
@@ -410,14 +411,14 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
   if (e.button !== 0) {
     // Right-click during drag: cancel without creating
     state.ovalDrag = null;
-    primitive.clearDragPreview();
+    primitive.clearPreview('oval');
     chart.applyOptions({ handleScroll: true, handleScale: true });
     return;
   }
   const { x, y } = getMousePos(e, container);
   const endData = pixelToAnchoredPoint(chart, series, x, y);
 
-  primitive.clearDragPreview();
+  primitive.clearPreview('oval');
   chart.applyOptions({ handleScroll: true, handleScale: true });
 
   let createdId: string | null = null;

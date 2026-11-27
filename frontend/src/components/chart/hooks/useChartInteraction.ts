@@ -8,6 +8,7 @@ export function useChartInteraction(refs: ChartRefs): void {
     const container = refs.container.current;
     const chart = refs.chart.current;
     if (!container || !chart) return;
+    const containerEl: HTMLElement = container; // non-null binding for hoisted handlers below
 
     // Track last crosshair position so the dblclick handler knows if we're over a candle
     let lastCrosshairTime: number | null = null;
@@ -34,7 +35,7 @@ export function useChartInteraction(refs: ChartRefs): void {
 
       // If hovering a market depth bar, let that handler take priority
       const vp = refs.domPrimitive.current;
-      if (vp && vp.isHoveringBar(e.offsetX, container.clientWidth)) return;
+      if (vp && vp.isHoveringBar(e.offsetX, containerEl.clientWidth)) return;
 
       window.dispatchEvent(new CustomEvent('open-chart-settings'));
     }

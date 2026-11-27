@@ -1,11 +1,11 @@
 import type { IChartApiBase, ISeriesApi, SeriesType, Time } from 'lightweight-charts';
 import type { CanvasRenderingTarget2D } from 'fancy-canvas';
 import type { IPrimitivePaneView, IPrimitivePaneRenderer } from 'lightweight-charts';
-import type { RectDrawing } from '../../../types/drawing';
+import type { RectDrawing, LineStyle, RectExtendMode } from '../../../types/drawing';
 import { COLOR_LABEL_TEXT, COLOR_HANDLE_STROKE } from '../../../constants/colors';
 import { FONT_FAMILY } from '../../../constants/layout';
 import { hitTestRectEdges } from './hitTesting';
-import { applyLineDash } from './rendererUtils';
+import { applyLineDash, PreviewPaneView, drawHandleDots } from './rendererUtils';
 
 /** Convert an AnchoredPoint to CSS pixel X (sub-bar precision). */
 function ptX(point: { time: number; anchorTime?: number; barOffset?: number }, chart: IChartApiBase<Time>): number | null {
@@ -264,4 +264,70 @@ export class RectPaneView implements IPrimitivePaneView {
   get drawingId(): string {
     return this._drawing.id;
   }
+}
+
+export interface RectPreviewOpts {
+  color: string;
+  fillColor: string;
+  strokeWidth: number;
+  lineStyle: LineStyle;
+  extendMode: RectExtendMode;
+  middleLine: boolean;
+  middleLineColor: string;
+  middleLineStyle: LineStyle;
+}
+
+/** Live rectangle preview during rect click-click creation (CSS pixel coords). */
+export function rectPreview(x1: number, y1: number, x2: number, y2: number, opts: RectPreviewOpts): PreviewPaneView {
+  return new PreviewPaneView((target) => {
+    target.useBitmapCoordinateSpace(({ context: ctx, verticalPixelRatio: vpr, horizontalPixelRatio: hpr }) => {
+      const { color, fillColor, strokeWidth, lineStyle, extendMode, middleLine, middleLineColor, middleLineStyle } = opts;
+      const dpr = Math.min(hpr, vpr);
+
+      let rawLeft  = Math.min(x1, x2) * hpr;
+      const rawTop = Math.min(y1, y2) * vpr;
+      let rawRight = Math.max(x1, x2) * hpr;
+      const rawH   = Math.abs(y2 - y1) * vpr;
+
+      if (rawRight - rawLeft < 1 && rawH < 1) return;
+
+      if (extendMode === 'right' || extendMode === 'both') rawRight = ctx.canvas.width;
+      if (extendMode === 'left'  || extendMode === 'both') rawLeft  = 0;
+
+      ctx.fillStyle = fillColor;
+      ctx.fillRect(rawLeft, rawTop, rawRight - rawLeft, rawH);
+
+      const left   = Math.round(rawLeft)  + 0.5;
+      const top    = Math.round(rawTop)   + 0.5;
+      const right  = Math.round(rawRight) + 0.5;
+      const bottom = Math.round(rawTop + rawH) + 0.5;
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = strokeWidth;
+      applyLineDash(ctx, lineStyle, strokeWidth, dpr);
+      ctx.beginPath();
+      ctx.moveTo(left, top); ctx.lineTo(right, top);
+      ctx.moveTo(left, bottom); ctx.lineTo(right, bottom);
+      if (extendMode !== 'left'  && extendMode !== 'both') { ctx.moveTo(left,  top); ctx.lineTo(left,  bottom); }
+      if (extendMode !== 'right' && extendMode !== 'both') { ctx.moveTo(right, top); ctx.lineTo(right, bottom); }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (middleLine) {
+        const midY = Math.round(rawTop + rawH / 2) + 0.5;
+        ctx.strokeStyle = middleLineColor;
+        ctx.lineWidth = 1;
+        applyLineDash(ctx, middleLineStyle, 1, dpr);
+        ctx.beginPath();
+        ctx.moveTo(left, midY); ctx.lineTo(right, midY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Corner handles (original corners only, ignoring extension)
+      const ox1 = Math.round(Math.min(x1, x2) * hpr) + 0.5;
+      const ox2 = Math.round(Math.max(x1, x2) * hpr) + 0.5;
+      drawHandleDots(ctx, [[ox1, top], [ox2, top], [ox1, bottom], [ox2, bottom]], Math.round(5 * vpr), Math.round(1.5 * vpr));
+    });
+  });
 }

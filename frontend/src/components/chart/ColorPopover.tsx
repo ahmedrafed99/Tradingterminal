@@ -284,7 +284,7 @@ export function ColorSwatchButton({
 export function ColorPopover({
   current,
   onChange,
-  onClose,
+  onClose: _onClose, // part of the popover contract; outside-click is handled by the caller
 }: {
   current: string;
   onChange: (color: string) => void;

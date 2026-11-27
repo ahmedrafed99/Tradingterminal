@@ -1,6 +1,6 @@
 import { useEffect, useRef, memo } from 'react';
 import { createChart, createSeriesMarkers, BaselineSeries, ColorType, CrosshairMode, LineStyle } from 'lightweight-charts';
-import type { IChartApi, ISeriesApi, SingleValueData, UTCTimestamp, ISeriesMarkersPluginApi, SeriesMarker, Time } from 'lightweight-charts';
+import type { IChartApi, ISeriesApi, SingleValueData, UTCTimestamp, ISeriesMarkersPluginApi, SeriesMarker, Time, AutoscaleInfo } from 'lightweight-charts';
 import type { EquityPoint } from '../../services/backtestService';
 import { CHART_OPTIONS, nyTimeFormatterRaw } from '../chart/chartTheme';
 import { FONT_FAMILY } from '../../constants/layout';
@@ -182,9 +182,9 @@ export const EquityCurveChart = memo(function EquityCurveChart({
       lastValueVisible: false,
       crosshairMarkerVisible: false,
       priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
-      autoscaleInfoProvider: (original) => {
+      autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
         const res = original();
-        if (!res) return null;
+        if (!res?.priceRange) return res;
         return {
           ...res,
           priceRange: {

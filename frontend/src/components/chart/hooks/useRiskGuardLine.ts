@@ -31,7 +31,6 @@ export function useRiskGuardLine(
       return;
     }
 
-    const decimals = Math.max(2, Math.ceil(-Math.log10(contract.tickSize)));
 
     const computeGuardPrice = (): { price: number; offset: number; maxLoss: number } | null => {
       const state = useStore.getState();

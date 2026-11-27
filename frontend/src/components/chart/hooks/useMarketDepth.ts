@@ -85,6 +85,7 @@ export function useMarketDepth(
 
     // Save depth map to localStorage so it survives page refresh and backend restarts.
     function saveDepth() {
+      if (!vp) return;
       const map = vp.getVolumeMap();
       if (map.size > 0) {
         localStorage.setItem(`dom-depth-${contractId}`, JSON.stringify([...map.entries()]));

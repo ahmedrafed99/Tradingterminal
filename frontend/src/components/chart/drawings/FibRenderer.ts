@@ -277,8 +277,6 @@ export class FibPaneView implements IPrimitivePaneView {
       ? allLevels
       : allLevels.filter((l) => l.ratio >= 0);
     const visibleLevels = activeLevels.filter((l) => l.visible !== false);
-    const priceSpan = this._drawing.p2.price - this._drawing.p1.price;
-
     const basePrice2 = Math.min(this._drawing.p1.price, this._drawing.p2.price);
     const priceSpan2 = Math.abs(this._drawing.p2.price - this._drawing.p1.price);
     let minY = Infinity;
@@ -422,3 +420,6 @@ export class FibPreviewPaneView implements IPrimitivePaneView {
     return new FibPreviewRenderer(this._opts);
   }
 }
+
+/** Live fib-level preview during Fibonacci click-move-click creation. */
+export const fibPreview = (opts: FibPreviewOptions): IPrimitivePaneView => new FibPreviewPaneView(opts);

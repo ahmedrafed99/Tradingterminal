@@ -14,7 +14,6 @@ import { useClickOutside } from '../hooks/useClickOutside';
 import type { Trade } from '../services/tradeService';
 import { useStore } from '../store/useStore';
 import api from '../services/api';
-import { Z } from '../constants/layout';
 import { metricCollector } from '../services/monitor/metricCollector';
 import { MonitorPanel } from './monitor/MonitorPanel';
 import type { NodeState } from '../services/monitor/types';

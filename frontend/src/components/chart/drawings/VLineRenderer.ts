@@ -116,18 +116,16 @@ class VLineRendererImpl implements IPrimitivePaneRenderer {
 export class VLinePaneView implements IPrimitivePaneView {
   private _drawing: VLineDrawing;
   private _selected: boolean;
-  private _series: ISeriesApi<SeriesType>;
   private _chart: IChartApiBase<Time>;
 
   constructor(
     drawing: VLineDrawing,
     selected: boolean,
-    series: ISeriesApi<SeriesType>,
+    _series: ISeriesApi<SeriesType>, // unused: kept for a uniform PaneView constructor signature
     chart: IChartApiBase<Time>,
   ) {
     this._drawing = drawing;
     this._selected = selected;
-    this._series = series;
     this._chart = chart;
   }
 

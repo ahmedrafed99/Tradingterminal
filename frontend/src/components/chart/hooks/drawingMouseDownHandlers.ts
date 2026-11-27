@@ -1,9 +1,12 @@
 import { useStore } from '../../../store/useStore';
 import type { FRVPDrawing } from '../../../types/drawing';
-import { DEFAULT_FREEDRAW_COLOR, DEFAULT_FRVP_COLOR, DEFAULT_FIB_COLOR, DEFAULT_FIB_NEG_COLOR, DEFAULT_FIB_LEVELS } from '../../../types/drawing';
+import { DEFAULT_FREEDRAW_COLOR, DEFAULT_FIB_COLOR, DEFAULT_FIB_NEG_COLOR, DEFAULT_FIB_LEVELS } from '../../../types/drawing';
 import { maybeSnap } from '../drawings/magnetSnap';
 import type { DrawingContext } from './drawingInteraction';
 import { getMousePos, getDataPos, pixelToAnchoredPoint, pointToPixelX } from './drawingInteraction';
+import { frvpAnchorPreview, frvpRangePreview } from '../drawings/FRVPRenderer';
+import { fibPreview } from '../drawings/FibRenderer';
+import { freeDrawPreview } from '../drawings/FreeDrawRenderer';
 
 /** Mousedown: Ctrl+drag area selection for multi-select. */
 export function onCtrlDragSelectDown(e: MouseEvent, ctx: DrawingContext): void {
@@ -380,7 +383,7 @@ export function onFreeDrawMouseDown(e: MouseEvent, ctx: DrawingContext): void {
   chart.applyOptions({ handleScroll: false, handleScale: false });
 
   const fdDef = useStore.getState().drawingDefaults['freedraw'];
-  ctx.primitive.setFreeDrawPreview([{ x, y }], fdDef?.color ?? DEFAULT_FREEDRAW_COLOR, fdDef?.strokeWidth ?? 2);
+  ctx.primitive.setPreview('freedraw', freeDrawPreview([{ x, y }], fdDef?.color ?? DEFAULT_FREEDRAW_COLOR, fdDef?.strokeWidth ?? 2));
 
   e.stopPropagation();
   e.preventDefault();
@@ -417,7 +420,7 @@ export function onFibMouseDown(e: MouseEvent, ctx: DrawingContext): void {
 
   const fibDef = useStore.getState().drawingDefaults['fib'];
   const dec = contract ? (contract.tickSize.toString().split('.')[1]?.length ?? 0) : 2;
-  ctx.primitive.setFibPreview({
+  ctx.primitive.setPreview('fib', fibPreview({
     x1: x, y1: startY, x2: x, y2: startY,
     startPrice, endPrice: startPrice,
     levels: fibDef?.levels ?? DEFAULT_FIB_LEVELS.map((l) => ({ ...l })),
@@ -427,7 +430,7 @@ export function onFibMouseDown(e: MouseEvent, ctx: DrawingContext): void {
     showNegative: fibDef?.showNegative ?? false,
     extendRight: fibDef?.extendRight ?? false,
     decimals: dec,
-  });
+  }));
 
   chart.applyOptions({ handleScroll: false, handleScale: false });
   e.stopPropagation();
@@ -454,7 +457,7 @@ export function onFRVPMouseDown(e: MouseEvent, ctx: DrawingContext): void {
       startTime: anchorTimeRaw as number, startPrice: 0,
       mode: 'range',
     };
-    ctx.primitive.setFRVPRangePreview(x, y, x, y, 'rgba(180,180,180,0.7)');
+    ctx.primitive.setPreview('frvpRange', frvpRangePreview(x, y, x, y, 'rgba(180,180,180,0.7)'));
   } else {
     // Anchor mode: vertical drag sets the price range on a single time anchor
     const rawPrice = series.coordinateToPrice(y);
@@ -466,7 +469,7 @@ export function onFRVPMouseDown(e: MouseEvent, ctx: DrawingContext): void {
       startTime: anchorTimeRaw as number, startPrice,
       mode: 'anchor',
     };
-    ctx.primitive.setFRVPPreview(x, startY, startY, 'rgba(180,180,180,0.7)');
+    ctx.primitive.setPreview('frvp', frvpAnchorPreview(x, startY, startY, 'rgba(180,180,180,0.7)'));
   }
   chart.applyOptions({ handleScroll: false, handleScale: false });
   e.stopPropagation();

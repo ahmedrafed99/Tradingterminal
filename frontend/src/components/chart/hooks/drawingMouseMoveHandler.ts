@@ -1,11 +1,19 @@
 import type { Time } from 'lightweight-charts';
 import { useStore } from '../../../store/useStore';
 import type { FRVPDrawing } from '../../../types/drawing';
-import { DEFAULT_OVAL_FILL, DEFAULT_FREEDRAW_COLOR, DEFAULT_FRVP_COLOR, DEFAULT_RECT_COLOR, DEFAULT_RECT_FILL, DEFAULT_FIB_COLOR, DEFAULT_FIB_NEG_COLOR, DEFAULT_FIB_LEVELS } from '../../../types/drawing';
+import { DEFAULT_OVAL_FILL, DEFAULT_FREEDRAW_COLOR, DEFAULT_RECT_COLOR, DEFAULT_RECT_FILL, DEFAULT_FIB_COLOR, DEFAULT_FIB_NEG_COLOR, DEFAULT_FIB_LEVELS } from '../../../types/drawing';
 import { computeRulerMetrics } from '../drawings/rulerMetrics';
 import { maybeSnap } from '../drawings/magnetSnap';
 import type { DrawingContext } from './drawingInteraction';
 import { getMousePos, getDataPos, pixelToAnchoredPoint } from './drawingInteraction';
+import { arrowPathPreview } from '../drawings/ArrowPathRenderer';
+import { frvpAnchorPreview, frvpRangePreview } from '../drawings/FRVPRenderer';
+import { fibPreview } from '../drawings/FibRenderer';
+import { freeDrawPreview } from '../drawings/FreeDrawRenderer';
+import { ovalPreview } from '../drawings/OvalRenderer';
+import { rectPreview } from '../drawings/RectRenderer';
+import { rulerPreview } from '../drawings/RulerRenderer';
+import { selectionRectPreview } from '../drawings/selectionRect';
 
 export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
   const { state, chart, series, container, primitive, contract, refs } = ctx;
@@ -13,7 +21,7 @@ export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
   // Ctrl+drag area selection
   if (state.ctrlDragSelect) {
     const { x, y } = getMousePos(e, container);
-    primitive.setSelectionRect(state.ctrlDragSelect.startX, state.ctrlDragSelect.startY, x, y);
+    primitive.setPreview('selection', selectionRectPreview(state.ctrlDragSelect.startX, state.ctrlDragSelect.startY, x, y));
     return;
   }
 
@@ -208,7 +216,7 @@ export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
       if (snapped !== (rp as number)) { const sy = series.priceToCoordinate(snapped); if (sy !== null) previewY = sy; }
     }
     const rectDef = useStore.getState().drawingDefaults['rect'];
-    primitive.setRectPreview(
+    primitive.setPreview('rect', rectPreview(
       state.rectCreation.startX, state.rectCreation.startY, x, previewY,
       {
         color:           rectDef?.color           ?? DEFAULT_RECT_COLOR,
@@ -220,7 +228,7 @@ export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
         middleLineColor: rectDef?.middleLineColor  ?? rectDef?.color ?? DEFAULT_RECT_COLOR,
         middleLineStyle: rectDef?.middleLineStyle  ?? 'dashed',
       },
-    );
+    ));
     return;
   }
 
@@ -231,7 +239,7 @@ export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
     const snapY = e.ctrlKey
       ? state.arrowPathCreation.cssPoints[state.arrowPathCreation.cssPoints.length - 1].y
       : y;
-    primitive.setArrowPathPreview([...state.arrowPathCreation.cssPoints, { x, y: snapY }]);
+    primitive.setPreview('arrowpath', arrowPathPreview([...state.arrowPathCreation.cssPoints, { x, y: snapY }]));
     return;
   }
 
@@ -251,7 +259,7 @@ export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
       metrics = computeRulerMetrics(refs.bars.current, p1, { time: data.time, price: p2Price }, contract?.tickSize ?? 0);
     }
     const dec = contract ? (contract.tickSize.toString().split('.')[1]?.length ?? 0) : 2;
-    primitive.setRulerDragPreview(state.rulerCreation.startX, state.rulerCreation.startY, x, previewY, metrics, dec);
+    primitive.setPreview('ruler', rulerPreview(state.rulerCreation.startX, state.rulerCreation.startY, x, previewY, metrics, dec));
     return;
   }
 
@@ -271,11 +279,11 @@ export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
       state.freeDrawCreation.points.push({ barOffset, price: price as number });
       state.freeDrawCreation.cssPoints.push({ x, y });
       const fdDef = useStore.getState().drawingDefaults['freedraw'];
-      primitive.setFreeDrawPreview(
+      primitive.setPreview('freedraw', freeDrawPreview(
         state.freeDrawCreation.cssPoints,
         fdDef?.color ?? DEFAULT_FREEDRAW_COLOR,
         fdDef?.strokeWidth ?? 2,
-      );
+      ));
     }
     return;
   }
@@ -298,7 +306,7 @@ export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
     }
     const fibDef = useStore.getState().drawingDefaults['fib'];
     const dec = contract ? (contract.tickSize.toString().split('.')[1]?.length ?? 0) : 2;
-    primitive.setFibPreview({
+    primitive.setPreview('fib', fibPreview({
       x1: state.fibCreation.startX, y1: state.fibCreation.startY,
       x2: x, y2: previewY,
       startPrice: state.fibCreation.startPrice, endPrice,
@@ -309,7 +317,7 @@ export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
       showNegative: fibDef?.showNegative ?? false,
       extendRight: fibDef?.extendRight ?? false,
       decimals: dec,
-    });
+    }));
     return;
   }
 
@@ -318,7 +326,7 @@ export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
     const PREVIEW_COLOR = 'rgba(180,180,180,0.7)';
     if (state.frvpCreation.mode === 'range') {
       const { x, y } = getMousePos(e, container);
-      primitive.setFRVPRangePreview(state.frvpCreation.startX, state.frvpCreation.startY, x, y, PREVIEW_COLOR);
+      primitive.setPreview('frvpRange', frvpRangePreview(state.frvpCreation.startX, state.frvpCreation.startY, x, y, PREVIEW_COLOR));
     } else {
       // Anchor mode: Y moves, show vertical bar with endpoints
       const { y } = getMousePos(e, container);
@@ -328,7 +336,7 @@ export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
         const snapped = maybeSnap(e, rp as number, state.frvpCreation.startX, chart, refs.bars.current);
         if (snapped !== (rp as number)) { const sy = series.priceToCoordinate(snapped); if (sy !== null) previewY = sy; }
       }
-      primitive.setFRVPPreview(state.frvpCreation.startX, state.frvpCreation.startY, previewY, PREVIEW_COLOR);
+      primitive.setPreview('frvp', frvpAnchorPreview(state.frvpCreation.startX, state.frvpCreation.startY, previewY, PREVIEW_COLOR));
     }
     return;
   }
@@ -346,5 +354,5 @@ export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
     }
   }
   const ovalDef = useStore.getState().drawingDefaults['oval'];
-  primitive.setDragPreview(state.ovalDrag.startX, state.ovalDrag.startY, x, ovalPreviewY, ovalDef?.fillColor ?? DEFAULT_OVAL_FILL);
+  primitive.setPreview('oval', ovalPreview(state.ovalDrag.startX, state.ovalDrag.startY, x, ovalPreviewY, ovalDef?.fillColor ?? DEFAULT_OVAL_FILL));
 }

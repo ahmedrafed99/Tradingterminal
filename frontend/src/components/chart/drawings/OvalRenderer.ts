@@ -5,7 +5,7 @@ import type { OvalDrawing } from '../../../types/drawing';
 import { COLOR_LABEL_TEXT, COLOR_HANDLE_STROKE } from '../../../constants/colors';
 import { FONT_FAMILY } from '../../../constants/layout';
 import { hitTestOval } from './hitTesting';
-import { applyLineDash } from './rendererUtils';
+import { applyLineDash, PreviewPaneView, drawHandleDots } from './rendererUtils';
 
 /** Convert an AnchoredPoint to CSS pixel X (sub-bar precision). */
 function ptX(point: { time: number; anchorTime?: number; barOffset?: number }, chart: IChartApiBase<Time>): number | null {
@@ -223,4 +223,29 @@ export class OvalPaneView implements IPrimitivePaneView {
   get drawingId(): string {
     return this._drawing.id;
   }
+}
+
+/** Live ellipse preview during oval drag creation (CSS pixel coords). */
+export function ovalPreview(x1: number, y1: number, x2: number, y2: number, fillColor = ''): PreviewPaneView {
+  return new PreviewPaneView((target) => {
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
+      const cx = (x1 + x2) / 2;
+      const cy = (y1 + y2) / 2;
+      const rx = Math.abs(x2 - x1) / 2;
+      const ry = Math.abs(y2 - y1) / 2;
+      if (rx < 1 || ry < 1) return;
+
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, 2 * Math.PI);
+      if (fillColor) {
+        ctx.fillStyle = fillColor;
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#ff9800';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      drawHandleDots(ctx, [[cx, cy - ry], [cx, cy + ry], [cx - rx, cy], [cx + rx, cy]]);
+    });
+  });
 }

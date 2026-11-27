@@ -5,7 +5,7 @@ import type { ArrowPathDrawing } from '../../../types/drawing';
 import { COLOR_LABEL_TEXT, COLOR_HANDLE_STROKE } from '../../../constants/colors';
 import { FONT_FAMILY } from '../../../constants/layout';
 import { hitTestArrowPath } from './hitTesting';
-import { applyLineDash } from './rendererUtils';
+import { applyLineDash, PreviewPaneView, drawHandleDots } from './rendererUtils';
 
 /** Convert arrowpath data points → CSS pixel points using anchor + barSpacing. */
 function toPixelPoints(
@@ -213,4 +213,44 @@ export class ArrowPathPaneView implements IPrimitivePaneView {
   get drawingId(): string {
     return this._drawing.id;
   }
+}
+
+const ARROW_PREVIEW_COLOR = '#f7c948';
+
+/** Live polyline + arrowhead preview during arrow path creation (CSS pixel coords; last point is the cursor). */
+export function arrowPathPreview(points: { x: number; y: number }[]): PreviewPaneView {
+  return new PreviewPaneView((target) => {
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
+      if (points.length < 2) return;
+
+      ctx.beginPath();
+      ctx.strokeStyle = ARROW_PREVIEW_COLOR;
+      ctx.lineWidth = 1;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+      ctx.stroke();
+
+      // Arrowhead on last segment
+      const last = points[points.length - 1];
+      const prev = points[points.length - 2];
+      const dx = last.x - prev.x;
+      const dy = last.y - prev.y;
+      const segLen = Math.sqrt(dx * dx + dy * dy);
+      if (segLen > 1) {
+        const arrowSize = Math.min(segLen * 0.4, 10);
+        const angle = Math.atan2(dy, dx);
+        const halfAngle = 0.70;
+        ctx.beginPath();
+        ctx.moveTo(last.x - arrowSize * Math.cos(angle - halfAngle), last.y - arrowSize * Math.sin(angle - halfAngle));
+        ctx.lineTo(last.x, last.y);
+        ctx.lineTo(last.x - arrowSize * Math.cos(angle + halfAngle), last.y - arrowSize * Math.sin(angle + halfAngle));
+        ctx.stroke();
+      }
+
+      // Node handles at placed points (excluding the cursor point)
+      drawHandleDots(ctx, points.slice(0, -1).map((p) => [p.x, p.y] as const));
+    });
+  });
 }

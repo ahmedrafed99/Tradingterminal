@@ -24,7 +24,7 @@ const COLOR_DASHED_BG   = '#b37200';                   // opaque darker amber fo
 const COLOR_DASHED_B    = 'rgba(239, 68, 68, 0.50)';  // faint red when breached
 const COLOR_DASHED_B_BG = '#ef4444';                   // opaque red for outer label bg when breached
 
-function makeLimitLabel(text: string, lineColor: string, bgColor: string) {
+function makeLimitLabel(text: string, bgColor: string) {
   return {
     cellOrder: ['lbl'],
     cells: {
@@ -113,7 +113,7 @@ export function usePriceLimitLines(
           lineStyle: 'dashed',
           priceLabel: { visible: false },
           labelPosition: 'right',
-          ...makeLimitLabel(label, COLOR_DASHED, COLOR_DASHED_BG),
+          ...makeLimitLabel(label, COLOR_DASHED_BG),
         });
       }
 
@@ -125,7 +125,7 @@ export function usePriceLimitLines(
           lineStyle: 'solid',
           priceLabel: { visible: false },
           labelPosition: 'right',
-          ...makeLimitLabel(label, COLOR_NORMAL, COLOR_NORMAL_BG),
+          ...makeLimitLabel(label, COLOR_NORMAL_BG),
         });
       }
 

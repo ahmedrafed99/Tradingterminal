@@ -76,7 +76,7 @@ export function onContextMenu(e: MouseEvent, ctx: DrawingContext): void {
       });
     }
     state.arrowPathCreation = null;
-    primitive.clearArrowPathPreview();
+    primitive.clearPreview('arrowpath');
     resetChartInteraction(ctx);
     setActiveTool('select');
     if (createdId) setSelectedDrawingIds([createdId]);
@@ -87,7 +87,7 @@ export function onContextMenu(e: MouseEvent, ctx: DrawingContext): void {
   if (state.rulerDisplayActive) {
     e.stopImmediatePropagation();
     state.rulerDisplayActive = false;
-    primitive.clearRulerDragPreview();
+    primitive.clearPreview('ruler');
     return;
   }
 
@@ -95,7 +95,7 @@ export function onContextMenu(e: MouseEvent, ctx: DrawingContext): void {
   if (state.ovalDrag) {
     e.stopImmediatePropagation();
     state.ovalDrag = null;
-    primitive.clearDragPreview();
+    primitive.clearPreview('oval');
     resetChartInteraction(ctx);
     setActiveTool('select');
     return;
@@ -105,7 +105,7 @@ export function onContextMenu(e: MouseEvent, ctx: DrawingContext): void {
   if (state.rectCreation) {
     e.stopImmediatePropagation();
     state.rectCreation = null;
-    primitive.clearRectPreview();
+    primitive.clearPreview('rect');
     resetChartInteraction(ctx);
     setActiveTool('select');
     return;
@@ -115,7 +115,7 @@ export function onContextMenu(e: MouseEvent, ctx: DrawingContext): void {
   if (state.fibCreation) {
     e.stopImmediatePropagation();
     state.fibCreation = null;
-    primitive.clearFibPreview();
+    primitive.clearPreview('fib');
     resetChartInteraction(ctx);
     setActiveTool('select');
     return;
@@ -125,7 +125,7 @@ export function onContextMenu(e: MouseEvent, ctx: DrawingContext): void {
   if (state.freeDrawCreation) {
     e.stopImmediatePropagation();
     state.freeDrawCreation = null;
-    primitive.clearFreeDrawPreview();
+    primitive.clearPreview('freedraw');
     resetChartInteraction(ctx);
     setActiveTool('select');
     return;
@@ -135,7 +135,7 @@ export function onContextMenu(e: MouseEvent, ctx: DrawingContext): void {
   if (state.rulerCreation) {
     e.stopImmediatePropagation();
     state.rulerCreation = null;
-    primitive.clearRulerDragPreview();
+    primitive.clearPreview('ruler');
     resetChartInteraction(ctx);
     setActiveTool('select');
     return;
@@ -147,9 +147,9 @@ export function onContextMenu(e: MouseEvent, ctx: DrawingContext): void {
     const frvpMode = state.frvpCreation.mode;
     state.frvpCreation = null;
     if (frvpMode === 'range') {
-      primitive.clearFRVPRangePreview();
+      primitive.clearPreview('frvpRange');
     } else {
-      primitive.clearFRVPPreview();
+      primitive.clearPreview('frvp');
     }
     resetChartInteraction(ctx);
     setActiveTool('select');
@@ -225,7 +225,7 @@ export function onDblClick(e: MouseEvent, ctx: DrawingContext): void {
     });
   }
   state.arrowPathCreation = null;
-  primitive.clearArrowPathPreview();
+  primitive.clearPreview('arrowpath');
   chart.applyOptions({ handleScroll: true, handleScale: true });
   setActiveTool('select');
   if (createdId) setSelectedDrawingIds([createdId]);
@@ -242,46 +242,46 @@ export function onKeyDown(e: KeyboardEvent, ctx: DrawingContext): void {
   if (matchesShortcut(e, shortcuts['drawing.cancel'])) {
     if (state.ctrlDragSelect) {
       state.ctrlDragSelect = null;
-      primitive.clearSelectionRect();
+      primitive.clearPreview('selection');
       resetChartInteraction(ctx);
       return;
     }
     if (state.rectCreation) {
       state.rectCreation = null;
-      primitive.clearRectPreview();
+      primitive.clearPreview('rect');
       resetChartInteraction(ctx);
       useStore.getState().setActiveTool('select');
       return;
     }
     if (state.fibCreation) {
       state.fibCreation = null;
-      primitive.clearFibPreview();
+      primitive.clearPreview('fib');
       resetChartInteraction(ctx);
       useStore.getState().setActiveTool('select');
       return;
     }
     if (state.rulerCreation) {
       state.rulerCreation = null;
-      primitive.clearRulerDragPreview();
+      primitive.clearPreview('ruler');
       resetChartInteraction(ctx);
       useStore.getState().setActiveTool('select');
       return;
     }
     if (state.rulerDisplayActive) {
       state.rulerDisplayActive = false;
-      primitive.clearRulerDragPreview();
+      primitive.clearPreview('ruler');
       return;
     }
     if (state.freeDrawCreation) {
       state.freeDrawCreation = null;
-      primitive.clearFreeDrawPreview();
+      primitive.clearPreview('freedraw');
       resetChartInteraction(ctx);
       useStore.getState().setActiveTool('select');
       return;
     }
     if (state.arrowPathCreation) {
       state.arrowPathCreation = null;
-      primitive.clearArrowPathPreview();
+      primitive.clearPreview('arrowpath');
       resetChartInteraction(ctx);
       useStore.getState().setActiveTool('select');
       return;
@@ -290,9 +290,9 @@ export function onKeyDown(e: KeyboardEvent, ctx: DrawingContext): void {
       const frvpMode = state.frvpCreation.mode;
       state.frvpCreation = null;
       if (frvpMode === 'range') {
-        primitive.clearFRVPRangePreview();
+        primitive.clearPreview('frvpRange');
       } else {
-        primitive.clearFRVPPreview();
+        primitive.clearPreview('frvp');
       }
       resetChartInteraction(ctx);
       useStore.getState().setActiveTool('select');
@@ -356,7 +356,7 @@ export function onKeyDown(e: KeyboardEvent, ctx: DrawingContext): void {
     if (store.activeTool !== 'select') {
       store.setActiveTool('select');
       if (state.ovalDrag) {
-        primitive.clearDragPreview();
+        primitive.clearPreview('oval');
         state.ovalDrag = null;
         chart.applyOptions({ handleScroll: true, handleScale: true });
       }

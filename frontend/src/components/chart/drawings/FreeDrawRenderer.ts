@@ -4,7 +4,7 @@ import type { IPrimitivePaneView, IPrimitivePaneRenderer } from 'lightweight-cha
 import type { FreeDrawDrawing } from '../../../types/drawing';
 import { COLOR_LABEL_TEXT, COLOR_HANDLE_STROKE } from '../../../constants/colors';
 import { hitTestArrowPath } from './hitTesting';
-import { applyLineDash } from './rendererUtils';
+import { applyLineDash, PreviewPaneView } from './rendererUtils';
 
 /** Convert freedraw data points → CSS pixel points using anchor + barSpacing. */
 function toPixelPoints(
@@ -129,4 +129,21 @@ export class FreeDrawPaneView implements IPrimitivePaneView {
   get drawingId(): string {
     return this._drawing.id;
   }
+}
+
+/** Live brush stroke preview during free draw creation (CSS pixel coords). */
+export function freeDrawPreview(points: { x: number; y: number }[], color: string, strokeWidth: number): PreviewPaneView {
+  return new PreviewPaneView((target) => {
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
+      if (points.length < 2) return;
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = strokeWidth;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+      ctx.stroke();
+    });
+  });
 }

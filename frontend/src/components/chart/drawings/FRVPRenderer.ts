@@ -4,7 +4,7 @@ import type { IPrimitivePaneView, IPrimitivePaneRenderer } from 'lightweight-cha
 import type { FRVPDrawing } from '../../../types/drawing';
 import { COLOR_ACCENT, COLOR_LABEL_TEXT, COLOR_HANDLE_STROKE, COLOR_TEXT } from '../../../constants/colors';
 import { FONT_FAMILY } from '../../../constants/layout';
-import { applyLineDash } from './rendererUtils';
+import { applyLineDash, PreviewPaneView, drawHandleDots } from './rendererUtils';
 import { hitTestRectEdges } from './hitTesting';
 
 /** Vertical expansion (CSS px) added to hovered bar on each side */
@@ -677,4 +677,49 @@ export class FRVPPaneView implements IPrimitivePaneView {
   get drawingId(): string {
     return this._drawing.id;
   }
+}
+
+/** Anchor-mode creation preview: dashed vertical line with endpoint handles (CSS pixel coords). */
+export function frvpAnchorPreview(x: number, y1: number, y2: number, color: string): PreviewPaneView {
+  return new PreviewPaneView((target) => {
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
+      const top = Math.min(y1, y2);
+      const bottom = Math.max(y1, y2);
+      if (bottom - top < 1) return;
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      drawHandleDots(ctx, [[x, top], [x, bottom]]);
+    });
+  });
+}
+
+/** Range-mode creation preview: dashed diagonal line with endpoint dots (CSS pixel coords). */
+export function frvpRangePreview(x1: number, y1: number, x2: number, y2: number, color: string): PreviewPaneView {
+  return new PreviewPaneView((target) => {
+    target.useMediaCoordinateSpace(({ context: ctx }) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = color;
+      for (const [x, y] of [[x1, y1], [x2, y2]]) {
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    });
+  });
 }

@@ -78,7 +78,6 @@ class MarketDepthBarsRenderer implements IPrimitivePaneRenderer {
   private _hoverIdx: number;
   private _barColor: string;
   private _hoverColor: string;
-  private _refLineColor: string;
   private _expandMap: Map<number, number>;
   private _hoverExpand: boolean;
   private _requestUpdate: (() => void) | null;
@@ -89,7 +88,7 @@ class MarketDepthBarsRenderer implements IPrimitivePaneRenderer {
 
   constructor(
     bars: BarData[], hoverIdx: number,
-    barColor: string, hoverColor: string, refLineColor: string,
+    barColor: string, hoverColor: string, _refLineColor: string, // ref line not drawn by this renderer
     expandMap: Map<number, number>, hoverExpand: boolean,
     requestUpdate: (() => void) | null,
     barPlacement: 'left' | 'right' | 'middle',
@@ -101,7 +100,6 @@ class MarketDepthBarsRenderer implements IPrimitivePaneRenderer {
     this._hoverIdx = hoverIdx;
     this._barColor = barColor;
     this._hoverColor = hoverColor;
-    this._refLineColor = refLineColor;
     this._expandMap = expandMap;
     this._hoverExpand = hoverExpand;
     this._requestUpdate = requestUpdate;

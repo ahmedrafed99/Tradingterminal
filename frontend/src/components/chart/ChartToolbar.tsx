@@ -214,7 +214,7 @@ export function ChartToolbar() {
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
 
   const marketType = useStore((s) => selectActiveContract(s)?.marketType ?? 'futures') as MarketType;
-  const { time: nyClock, marketOpen, is24h } = useNYClock(marketType);
+  const { time: nyClock } = useNYClock(marketType);
 
   // Screenshot state
   const [cameraOpen, setCameraOpen] = useState(false);
