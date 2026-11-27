@@ -60,7 +60,14 @@ export function ChartArea() {
     if (s.selectedChart >= count) s.setSelectedChart(0);
   }, [count]);
 
-  useLayoutChartSync(handlesRef, panelsRef, count, { crosshair: syncCrosshair, time: syncTime }, `${layoutId}#${mountedKey}`);
+  // Bumped whenever any pane creates or removes its chart instance. The sync
+  // holds on to chart instances, so it must re-subscribe then — the mounted
+  // instruments alone don't change when a pane's chart is recreated (e.g. React
+  // dev mode mounting new panes twice after the sync already subscribed).
+  const [chartEpoch, setChartEpoch] = useState(0);
+  const bumpChartEpoch = useCallback(() => setChartEpoch((n) => n + 1), []);
+
+  useLayoutChartSync(handlesRef, panelsRef, count, { crosshair: syncCrosshair, time: syncTime }, `${layoutId}#${mountedKey}#${chartEpoch}`);
 
   return (
     <div className="flex-1 flex flex-row min-h-0 overflow-hidden relative">
@@ -75,6 +82,7 @@ export function ChartArea() {
             blockPointer={dragging}
             handleRef={refCallbacks[i].handle}
             panelRef={refCallbacks[i].panel}
+            onChartInstanceChange={bumpChartEpoch}
           />
         ))}
         {dividers.map((d) => (
@@ -96,7 +104,7 @@ export function ChartArea() {
 // One chart cell
 // ---------------------------------------------------------------------------
 const ChartPaneView = memo(function ChartPaneView({
-  index, rect, multi, blockPointer, handleRef, panelRef,
+  index, rect, multi, blockPointer, handleRef, panelRef, onChartInstanceChange,
 }: {
   index: number;
   rect: FracRect;
@@ -104,6 +112,7 @@ const ChartPaneView = memo(function ChartPaneView({
   blockPointer: boolean;
   handleRef: (h: CandlestickChartHandle | null) => void;
   panelRef: (el: HTMLDivElement | null) => void;
+  onChartInstanceChange: () => void;
 }) {
   const contract = useStore((s) => selectPane(s, index).contract);
   const timeframe = useStore((s) => selectPane(s, index).timeframe);
@@ -127,7 +136,13 @@ const ChartPaneView = memo(function ChartPaneView({
         />
       )}
       {contract ? (
-        <CandlestickChart ref={handleRef} chartId={index} contract={contract} timeframe={timeframe} />
+        <CandlestickChart
+          ref={handleRef}
+          chartId={index}
+          contract={contract}
+          timeframe={timeframe}
+          onChartInstanceChange={onChartInstanceChange}
+        />
       ) : (
         <div
           className="flex-1 flex items-center justify-center"

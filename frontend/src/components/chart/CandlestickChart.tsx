@@ -61,6 +61,11 @@ export interface CandlestickChartProps {
   timeframe: Timeframe;
   /** When provided the chart loads historical tick-aggregated bars instead of live data. */
   backtestConfig?: BacktestConfig;
+  /**
+   * Called whenever this component creates or removes its chart instance, so a
+   * parent holding on to the chart (layout sync) can re-subscribe to the new one.
+   */
+  onChartInstanceChange?: () => void;
 }
 
 export interface CandlestickChartHandle {
@@ -79,7 +84,7 @@ export interface CandlestickChartHandle {
 }
 
 export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, CandlestickChartProps>(
-  function CandlestickChart({ chartId, contract, timeframe, backtestConfig }, ref) {
+  function CandlestickChart({ chartId, contract, timeframe, backtestConfig, onChartInstanceChange }, ref) {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -198,6 +203,10 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
 
   // loading/error come from useChartBars below
 
+  // Latest callback, read from the init effect without making it a dependency.
+  const onChartInstanceChangeRef = useRef(onChartInstanceChange);
+  onChartInstanceChangeRef.current = onChartInstanceChange;
+
   // -- Chart initialization (runs once) --
   useEffect(() => {
     if (!containerRef.current) return;
@@ -288,10 +297,17 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       previewLinesRef,
     });
 
+    onChartInstanceChangeRef.current?.();
+
     return () => {
       unregisterChart(String(chartId));
+      // chart.remove() does not detach series primitives, so the countdown's
+      // 1-second timer would keep asking the removed chart to redraw forever
+      // ("Object is disposed" every second, per removed chart). Detach it first.
+      series.detachPrimitive(countdown);
       chart.remove();
       chartRef.current = null;
+      onChartInstanceChangeRef.current?.();
       seriesRef.current = null;
       whitespaceSeriesRef.current = null;
       drawingsPrimitiveRef.current = null;

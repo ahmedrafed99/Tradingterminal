@@ -30,6 +30,8 @@ type StateListener = (state: 'connected' | 'reconnecting' | 'disconnected') => v
 
 const BACKOFF_START_MS = 1_000;
 const BACKOFF_MAX_MS = 15_000;
+/** How long a socket with no subscriptions stays open before it is closed. */
+const IDLE_CLOSE_MS = 3_000;
 
 /**
  * One reconnecting websocket per (exchange, market), shared by every chart that
@@ -42,6 +44,7 @@ export class WsFeed {
   private stateListeners = new Set<StateListener>();
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private backoff = BACKOFF_START_MS;
   private closedByUs = false;
   private readonly spec: FeedSpec;
@@ -54,6 +57,7 @@ export class WsFeed {
 
   subscribe(nativeSymbol: string, handler: TradeHandler): () => void {
     const key = this.spec.subscribeKey?.(nativeSymbol) ?? nativeSymbol;
+    this.cancelIdleClose();
     let handlers = this.subs.get(key);
     if (!handlers) {
       handlers = new Set();
@@ -70,9 +74,28 @@ export class WsFeed {
       if (set.size === 0) {
         this.subs.delete(key);
         if (this.spec.unsubscribeMessage) this.send(this.spec.unsubscribeMessage(key, this.market));
-        if (this.subs.size === 0) this.close();
+        if (this.subs.size === 0) this.scheduleIdleClose();
       }
     };
+  }
+
+  /**
+   * Close the socket only after it has had no subscriptions for IDLE_CLOSE_MS.
+   * Switching a chart's symbol or layout unsubscribes and resubscribes within
+   * the same moment; closing right away would tear down a socket that is often
+   * still connecting ("closed before the connection is established") and open a new one.
+   */
+  private scheduleIdleClose(): void {
+    this.cancelIdleClose();
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      if (this.subs.size === 0) this.close();
+    }, IDLE_CLOSE_MS);
+  }
+
+  private cancelIdleClose(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
   }
 
   onState(listener: StateListener): () => void {
@@ -172,6 +195,7 @@ export class WsFeed {
 
   private close(): void {
     this.closedByUs = true;
+    this.cancelIdleClose();
     this.stopHeartbeat();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;

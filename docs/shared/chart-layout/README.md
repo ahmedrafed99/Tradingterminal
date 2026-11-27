@@ -70,7 +70,8 @@ Selectors in `frontend/src/store/chartSelectors.ts`: `selectActivePane`, `select
 - A crosshair leaving the plot clears the other charts after 16ms, unless the quick-order (+) button is hovered. Echoes of our own clears are swallowed with a per-chart `clearing` set.
 - Quick-order drag mirrors the crosshair directly through each chart's `setPeerSync` callback.
 - Time sync uses `subscribeVisibleTimeRangeChange` → `setVisibleRange` on the others.
-- It re-subscribes when the layout or the set of mounted charts changes. It waits up to 30 frames for all charts, then syncs whichever exist.
+- It re-subscribes when the layout or the set of mounted charts changes. It also re-subscribes whenever a pane creates or removes its chart instance (`CandlestickChart` `onChartInstanceChange` → `chartEpoch` in `ChartArea`). Without that, a pane recreating its chart after the sync subscribed would leave the sync driving a dead chart. React dev mode does exactly this to newly added panes. It waits up to 30 frames for all charts, then syncs whichever exist.
+- Peers whose chart was removed (layout shrank) are skipped. A peer that has no bars yet, or none in view, is cleared instead of moved, because the chart library throws in that case.
 
 ### Order panel
 The order panel follows the selected chart's tradable instrument. `orderLinkedToChart` is now a chart index (or null).

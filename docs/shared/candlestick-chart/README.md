@@ -185,6 +185,10 @@ Contract ID format: `CON.F.US.<PRODUCT>.<MONTH><YY>` (e.g. `CON.F.US.ENQ.M26`).
   network. "Go to date" and layout time sync widen the window first
   (`ensureWindowCovers` / handle `ensureTimeRendered`). The gap backfill in
   `useRealtimeQuotes` also renders only the window.
+- **Chart teardown**: `chart.remove()` doesn't detach series primitives. The
+  init effect's cleanup detaches the countdown primitive first so its 1-second
+  timer stops. Otherwise every removed chart keeps redrawing and throws
+  "Object is disposed" once a second, forever.
 - **Staggered setup**: each chart load waits for its own animation frame
   (`nextChartFrame`), so a new layout paints first and its charts set up one
   per frame instead of in one long freeze. The crosshair-sync price map and

@@ -1,7 +1,6 @@
 import { useEffect, type MutableRefObject } from 'react';
 import type { IChartApi, ISeriesApi, MouseEventParams, Time, IRange } from 'lightweight-charts';
 import type { CandlestickChartHandle } from '../CandlestickChart';
-
 interface SyncOptions {
   crosshair: boolean;
   time: boolean;
@@ -71,21 +70,43 @@ export function useLayoutChartSync(
     function subscribe(peers: Peer[]) {
       const others = (i: number) => peers.filter((p) => p.index !== i);
 
+      /**
+       * A peer's chart can be removed (layout shrank) before this effect re-runs.
+       * Calling into a removed chart throws "Object is disposed" — skip it.
+       */
+      const isLive = (p: Peer) => handle(p.index)?.getChartApi() === p.chart;
+
       const clearPeer = (p: Peer) => {
+        if (!isLive(p)) return;
         clearing.add(p.index);
         p.chart.clearCrosshairPosition();
         handle(p.index)?.setCrosshairPrice(null);
         handle(p.index)?.setPeerHovered(false);
       };
 
-      const movePeer = (p: Peer, price: number, t: Time) => {
-        const range = p.chart.timeScale().getVisibleRange();
-        const bar = t as number;
-        if (range && (bar < (range.from as number) || bar > (range.to as number))) {
-          clearPeer(p);
-        } else {
+      /**
+       * LWC throws ("Value is null") when the peer has no bars in view, e.g. an
+       * empty pane whose instrument has no data. It has no public check for that,
+       * so treat the throw as "nothing to show" and clear the peer instead.
+       */
+      const setPeerCrosshair = (p: Peer, price: number, t: Time) => {
+        if (!isLive(p)) return;
+        try {
           p.chart.setCrosshairPosition(price, t, p.series);
           handle(p.index)?.setCrosshairPrice(price);
+        } catch {
+          clearPeer(p);
+        }
+      };
+
+      const movePeer = (p: Peer, price: number, t: Time) => {
+        if (!isLive(p)) return;
+        const range = p.chart.timeScale().getVisibleRange();
+        const bar = t as number;
+        if (!range || bar < (range.from as number) || bar > (range.to as number)) {
+          clearPeer(p);
+        } else {
+          setPeerCrosshair(p, price, t);
         }
       };
 
@@ -116,10 +137,7 @@ export function useLayoutChartSync(
 
           // Quick-order drag moves the crosshair directly — mirror it without the async callback lag
           handle(src.index)?.setPeerSync((price, t) => {
-            for (const p of others(src.index)) {
-              p.chart.setCrosshairPosition(price, t as Time, p.series);
-              handle(p.index)?.setCrosshairPrice(price);
-            }
+            for (const p of others(src.index)) setPeerCrosshair(p, price, t as Time);
           });
 
           cleanups.push(() => {
@@ -134,9 +152,14 @@ export function useLayoutChartSync(
           const onRange = (range: IRange<Time> | null) => {
             if (!range || focus !== src.index) return;
             for (const p of others(src.index)) {
-              // Peers render only a recent window of bars — widen it so they can follow.
-              handle(p.index)?.ensureTimeRendered(range.from as number);
-              p.chart.timeScale().setVisibleRange(range);
+              if (!isLive(p)) continue;
+              try {
+                // Peers render only a recent window of bars — widen it so they can follow.
+                handle(p.index)?.ensureTimeRendered(range.from as number);
+                p.chart.timeScale().setVisibleRange(range);
+              } catch {
+                // Peer has no bars yet (still loading) — it can't follow; skip it.
+              }
             }
           };
           src.chart.timeScale().subscribeVisibleTimeRangeChange(onRange);

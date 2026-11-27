@@ -24,6 +24,9 @@ import { barsCacheKey, getLiveBars, getSnapshot, hasCachedBars, registerLiveBars
 import type { BacktestConfig } from '../CandlestickChart';
 import { getSchedule, isTimestampInCMETradingSession, getCurrentSessionStartSec } from '../../../utils/marketHours';
 
+/** Extra bars rendered beyond a restored scroll offset — roughly a wide screen of candles. */
+const SCROLL_RESTORE_MARGIN_BARS = 500;
+
 export function useHistoricalBars(
   refs: ChartRefs,
   chartId: ChartId,
@@ -471,9 +474,17 @@ export function useHistoricalBars(
           useStore.getState().drawings.filter((d) => d.contractId === contract!.id),
         );
         const drillAnchor = pendingDrill && pendingDrill.chartId === chartId ? pendingDrill.time : null;
-        const anchorSec = drawingsAnchor != null && drillAnchor != null
-          ? Math.min(drawingsAnchor, drillAnchor)
-          : drawingsAnchor ?? drillAnchor;
+        // A timeframe switch restores the previous scroll offset, counted in bars
+        // from the right edge (see below) — the window must hold that many bars
+        // plus a screenful, or the view would land before the first rendered bar.
+        const scrollBackBars = savedScrollPos !== null && savedScrollPos < 0
+          ? Math.ceil(-savedScrollPos) + SCROLL_RESTORE_MARGIN_BARS
+          : 0;
+        const scrollAnchor = scrollBackBars > 0 && sorted.length > 0
+          ? Math.floor(new Date(sorted[Math.max(0, sorted.length - scrollBackBars)].t).getTime() / 1000)
+          : null;
+        const anchors = [drawingsAnchor, drillAnchor, scrollAnchor].filter((t): t is number => t != null);
+        const anchorSec = anchors.length > 0 ? Math.min(...anchors) : null;
         refs.windowStartSec.current = initialWindowStart(sorted, anchorSec);
         const candles = windowCandles(sorted, refs.windowStartSec.current);
 
