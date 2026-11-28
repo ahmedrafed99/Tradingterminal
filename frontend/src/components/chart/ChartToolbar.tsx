@@ -9,7 +9,7 @@ import { SettingsIcon } from '../icons/SettingsIcon';
 import { AccountMenu } from '../auth/AccountMenu';
 import { getChartEntry, type ChartEntry, type ScreenshotOptions } from './screenshot/chartRegistry';
 import { addTimeBanner } from './screenshot/addTimeBanner';
-import { getSchedule, type MarketType } from '../../utils/marketHours';
+import { ClockMenu } from './toolbar/ClockMenu';
 import { COLOR_BG, COLOR_BORDER } from '../../constants/colors';
 import { paintOverlays } from './screenshot/paintOverlays';
 import { useRecording } from './recording/useRecording';
@@ -19,33 +19,11 @@ import { MarketDepthSettingsPopover } from './toolbar/MarketDepthSettingsPopover
 import { LayoutPicker } from './toolbar/LayoutPicker';
 import { LayoutTemplatesMenu } from '../layoutTemplates/LayoutTemplatesMenu';
 import { useLayoutTemplatesAvailable } from '../../hooks/useLayoutTemplatesAvailable';
-import { selectActiveContract, selectActivePane, selectActiveTimeframe, selectVisibleChartCount } from '../../store/chartSelectors';
+import { selectActivePane,selectActiveTimeframe, selectVisibleChartCount } from '../../store/chartSelectors';
 import type { Timeframe } from '../../store/useStore';
 
 const SnapshotPreview = lazy(() => import('./screenshot/SnapshotPreview').then(m => ({ default: m.SnapshotPreview })));
 
-
-function useNYClock(marketType: MarketType = 'futures') {
-  const schedule = getSchedule(marketType);
-  const [time, setTime] = useState('');
-  const [marketOpen, setMarketOpen] = useState(() => schedule.isOpen());
-  useEffect(() => {
-    function tick() {
-      const now = new Date();
-      const fmt = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'America/New_York',
-        hour: '2-digit', minute: '2-digit', second: '2-digit',
-        hour12: false,
-      });
-      setTime(`${fmt.format(now)} New York`);
-      setMarketOpen(schedule.isOpen());
-    }
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [schedule]);
-  return { time, marketOpen, is24h: marketType === 'crypto' };
-}
 
 function IndicatorsPopover() {
   // Indicators apply to the selected chart
@@ -216,8 +194,6 @@ export function ChartToolbar() {
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
   const layoutTemplatesAvailable = useLayoutTemplatesAvailable();
 
-  const marketType = useStore((s) => selectActiveContract(s)?.marketType ?? 'futures') as MarketType;
-  const { time: nyClock } = useNYClock(marketType);
 
   // Screenshot state
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -446,11 +422,9 @@ export function ChartToolbar() {
 
       </div>{/* end right icon group */}
 
-      {/* NY clock */}
-      <div className="flex items-center" style={{ marginRight: '8px' }}>
-        <span data-ny-clock className="text-xs text-(--color-text)" style={{ fontVariantNumeric: 'tabular-nums' }}>
-          {nyClock}
-        </span>
+      {/* Clock — click to change timezone */}
+      <div className="flex items-stretch self-stretch" style={{ marginRight: '4px' }}>
+        <ClockMenu />
       </div>
 
       {/* Account area — only here while the top bar is hidden (not connected) */}

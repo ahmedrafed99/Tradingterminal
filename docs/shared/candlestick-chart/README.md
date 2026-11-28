@@ -32,11 +32,10 @@ Wrapper that:
   - Text-only style (no background boxes), `text-xs font-medium`
   - Dropdown lists all timeframes grouped by section (Seconds: 5s, 15s — Minutes: 1m, 3m, 15m — Hours: 1h, 4h — Days: D) with a star toggle to pin/unpin; custom timeframes fall into their matching section; duplicate detection blocks adding an existing timeframe
   - Pinned list is auto-sorted by duration (unit × 100 000 + unitNumber) on every pin action
-- **Right section** (after flex spacer): layout toggle | divider | camera (screenshot) | divider | market status dot + NY clock
+- **Right section** (after flex spacer): layouts | camera (screenshot) | record | clock
   - Dual chart toggle: stroke-only SVG icon in `#787b86` — single rectangle (single mode), rectangle with vertical divider line (dual mode)
   - Camera icon: opens dropdown with "Copy chart image" and "Custom snapshot" options
-  - Market status dot: 6×6px circle rendered immediately left of the NY clock. Green `#26a69a` = open, red `#ef5350` = closed. Tooltip shows "Futures market open/closed". Re-evaluates every second via `useNYClock()`.
-  - NY clock: right-aligned with `tabular-nums`
+  - Clock (`toolbar/ClockMenu.tsx`): shows `HH:MM:SS <Zone> (UTC±N)` (or just `UTC`), ticking every second, `tabular-nums`. Click it to open a dropdown of timezones (cities west → east, plus UTC, plus the browser's own zone as "Local" when it isn't listed), each with its current UTC offset (DST-aware). The choice is saved in `chartSettings.clockTimezone` (default New York). Zone list and offset formatting live in `utils/timezones.ts`. The copied-screenshot time banner uses the same timezone.
 
 ---
 

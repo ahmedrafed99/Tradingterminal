@@ -1,6 +1,19 @@
 {
   "components": [
     {
+      "name": "ToolbarClock",
+      "keywords": ["clock", "time", "timezone", "time zone", "utc", "gmt", "offset", "new york time", "toolbar clock", "screenshot time banner"],
+      "files": [
+        "frontend/src/components/chart/toolbar/ClockMenu.tsx",
+        "frontend/src/utils/timezones.ts",
+        "frontend/src/store/slices/chartSettingsSlice.ts",
+        "frontend/src/components/chart/screenshot/addTimeBanner.ts",
+        "frontend/src/components/chart/ChartToolbar.tsx"
+      ],
+      "dependencies": ["shared/Dropdown, Button", "useClickOutside"],
+      "notes": "Clock at the right of the chart toolbar; click opens timezone list with UTC offsets. Saved in chartSettings.clockTimezone (default America/New_York). Screenshot banner reads the same setting. data-ny-clock attribute kept so the banner copies the clock's font."
+    },
+    {
       "name": "ChartLayouts",
       "keywords": ["layout", "multi chart", "dual chart", "split", "grid", "2 charts", "4 charts", "16 charts", "divider", "separator", "resize", "selected chart", "sync in layout", "symbol sync", "interval sync", "crosshair sync", "time sync", "layout picker", "chart panes"],
       "files": [

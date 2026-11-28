@@ -1,5 +1,7 @@
 import { COLOR_TEXT, COLOR_BORDER, COLOR_LABEL_TEXT } from '../../../constants/colors';
 import { FONT_FAMILY } from '../../../constants/layout';
+import { useStore } from '../../../store/useStore';
+import { getClockTimezone, formatClockTime, formatClockZone } from '../../../utils/timezones';
 
 /**
  * Composites a time-banner strip above the chart canvas.
@@ -15,20 +17,15 @@ export function addTimeBanner(chartCanvas: HTMLCanvasElement): HTMLCanvasElement
   const dpr = window.devicePixelRatio || 1;
 
   const now = new Date();
+  // Same timezone the toolbar clock shows
+  const tz = getClockTimezone(useStore.getState().chartSettings.clockTimezone);
   const dateFmt = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York',
+    timeZone: tz.id,
     year: 'numeric',
     month: 'short',
     day: 'numeric',
   });
-  const timeFmt = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
-  const timeText = `${dateFmt.format(now)}  ${timeFmt.format(now)} New York`;
+  const timeText = `${dateFmt.format(now)}  ${formatClockTime(tz.id, now)} ${formatClockZone(tz, now)}`;
 
   // Read font + color from the live clock element — getComputedStyle returns CSS px
   const clockEl = document.querySelector('[data-ny-clock]') as HTMLElement | null;

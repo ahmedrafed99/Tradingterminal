@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
 // Chart Settings — bar colours, background
 // ---------------------------------------------------------------------------
+import { DEFAULT_CLOCK_TIMEZONE } from '../../utils/timezones';
 
 export interface ChartSettingsState {
   chartSettings: {
@@ -37,6 +38,9 @@ export interface ChartSettingsState {
     // Performance
     showFpsCounter: boolean;
     fpsCounterColor: string;
+
+    // Toolbar clock — IANA zone id ('UTC' for plain UTC)
+    clockTimezone: string;
   };
   setChartSettings: (patch: Partial<ChartSettingsState['chartSettings']>) => void;
 
@@ -80,6 +84,8 @@ export const CHART_SETTINGS_DEFAULTS: ChartSettingsState['chartSettings'] = {
 
   showFpsCounter: false,
   fpsCounterColor: '#808080',
+
+  clockTimezone: DEFAULT_CLOCK_TIMEZONE,
 };
 
 export const createChartSettingsSlice = (set: Set): ChartSettingsSlice => ({
