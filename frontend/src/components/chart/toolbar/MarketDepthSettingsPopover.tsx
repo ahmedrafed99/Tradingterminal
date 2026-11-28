@@ -135,7 +135,7 @@ export function MarketDepthSettingsPopover({ onClose }: MarketDepthSettingsPopov
                             if (!active) setDomRowLayout(m as 'count' | 'price');
                             setShowRowDD(false);
                           }}
-                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-row)'}`}
+                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
                           style={ddItemStyle(active)}
                         >
                           {label}
@@ -201,7 +201,7 @@ export function MarketDepthSettingsPopover({ onClose }: MarketDepthSettingsPopov
                         <button
                           key={p}
                           onClick={() => { if (!active) setDomBarPlacement(p); setShowPlacementDD(false); }}
-                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-row)'}`}
+                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
                           style={{ ...ddItemStyle(active), textTransform: 'capitalize' }}
                         >
                           {p}

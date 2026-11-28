@@ -148,7 +148,7 @@ export function ReportView({ onClose }: Props) {
                     cursor: 'pointer',
                     transition: 'background var(--transition-fast)',
                   }}
-                  className="hover:bg-(--color-hover-row) active:opacity-75"
+                  className="hover:bg-(--color-hover-soft) active:opacity-75"
                 >
                   <div style={{ fontSize: FONT_SIZE.SM, fontWeight: 600, color: 'var(--color-text)' }}>{e.date}</div>
                   <div style={{ fontSize: FONT_SIZE.XS, color: 'var(--color-text-muted)', marginTop: 2 }}>{e.summary}</div>

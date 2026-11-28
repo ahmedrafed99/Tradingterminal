@@ -112,7 +112,7 @@ function TimeOfDay({ allData, filteredData, filterDay }: { allData: HourPnl[]; f
           return (
             <Tooltip key={h.hour} text={tooltipText}>
               <div
-                className="flex items-center transition-colors hover:bg-(--color-hover-row)"
+                className="flex items-center transition-colors hover:bg-(--color-hover-soft)"
                 style={{ gap: 10, cursor: 'default', padding: '3px 6px', borderRadius: 6, opacity: dimmed ? 0.25 : 1, transition: 'opacity 0.2s ease' }}
               >
                 <div style={{ width: 32, fontSize: 12, color: 'var(--color-text-muted)', textAlign: 'right', fontFeatureSettings: '"tnum"' }}>

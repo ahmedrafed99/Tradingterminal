@@ -99,7 +99,7 @@ export function TemplatePopover({
       {templates.map((t) => (
         <div
           key={t.id}
-          className="flex items-center gap-2 hover:bg-(--color-hover-row) group transition-colors"
+          className="flex items-center gap-2 hover:bg-(--color-hover-soft) group transition-colors"
           style={{ padding: '6px 10px', cursor: 'pointer', borderRadius: RADIUS.LG }}
           onClick={() => { onApply(t); onClose(); }}
         >
@@ -169,7 +169,7 @@ export function TemplatePopover({
                 <button
                   key={t.id}
                   onClick={() => { setName(t.name); setShowSuggestions(false); nameRef.current?.focus(); }}
-                  className="flex items-center gap-2 w-full text-left text-(--color-text) bg-transparent hover:bg-(--color-hover-row) transition-colors"
+                  className="flex items-center gap-2 w-full text-left text-(--color-text) bg-transparent hover:bg-(--color-hover-soft) transition-colors"
                   style={{ padding: '5px 8px', border: 'none', cursor: 'pointer', borderRadius: RADIUS.LG }}
                 >
                   <div style={{
@@ -186,7 +186,7 @@ export function TemplatePopover({
       ) : (
         <button
           onClick={() => setSaving(true)}
-          className="flex items-center gap-2 w-full text-left text-(--color-text) bg-transparent hover:bg-(--color-hover-row) transition-colors"
+          className="flex items-center gap-2 w-full text-left text-(--color-text) bg-transparent hover:bg-(--color-hover-soft) transition-colors"
           style={{ padding: '6px 10px', border: 'none', cursor: 'pointer', borderRadius: RADIUS.LG }}
         >
           Save as...
@@ -196,7 +196,7 @@ export function TemplatePopover({
       {/* Apply defaults */}
       <button
         onClick={handleApplyDefaults}
-        className="flex items-center gap-2 w-full text-left text-(--color-text) bg-transparent hover:bg-(--color-hover-row) transition-colors"
+        className="flex items-center gap-2 w-full text-left text-(--color-text) bg-transparent hover:bg-(--color-hover-soft) transition-colors"
         style={{ padding: '6px 10px', border: 'none', cursor: 'pointer', borderRadius: RADIUS.LG }}
       >
         Apply defaults
@@ -209,7 +209,7 @@ export function TemplatePopover({
         <button
           onClick={handleExport}
           disabled={templates.length === 0}
-          className="flex items-center justify-center gap-1.5 text-(--color-text) bg-transparent hover:bg-(--color-hover-row) rounded transition-colors"
+          className="flex items-center justify-center gap-1.5 text-(--color-text) bg-transparent hover:bg-(--color-hover-soft) rounded transition-colors"
           style={{
             flex: 1, padding: '4px 0', border: 'none', cursor: 'pointer',
             opacity: templates.length === 0 ? 0.4 : 1,
@@ -224,7 +224,7 @@ export function TemplatePopover({
         </button>
         <button
           onClick={() => fileRef.current?.click()}
-          className="flex items-center justify-center gap-1.5 text-(--color-text) bg-transparent hover:bg-(--color-hover-row) rounded transition-colors"
+          className="flex items-center justify-center gap-1.5 text-(--color-text) bg-transparent hover:bg-(--color-hover-soft) rounded transition-colors"
           style={{ flex: 1, padding: '4px 0', border: 'none', cursor: 'pointer' }}
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

@@ -65,7 +65,7 @@ export function ShareLinkRow({ url, copyRequest, margin = '2px 16px 8px' }: Shar
             variant="ghost"
             onClick={copy}
             tabIndex={url ? 0 : -1}
-            className={`hover:bg-(--color-hover-row)! ${copied ? 'text-(--color-buy)!' : 'text-(--color-text)!'}`}
+            className={`hover:bg-(--color-hover-soft)! ${copied ? 'text-(--color-buy)!' : 'text-(--color-text)!'}`}
             style={{ border: 'none', borderLeft: '1px solid var(--color-border)', borderRadius: 0, height: '100%', minWidth: 76, padding: '0 10px', fontSize: 12, justifyContent: 'center' }}
           >
             {copied ? 'Copied ✓' : 'Copy'}

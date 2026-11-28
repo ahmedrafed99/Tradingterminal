@@ -91,7 +91,7 @@ export function IncidentLog({ incidents }: Props) {
                   textAlign: 'left',
                   transition: 'background var(--transition-fast)',
                 }}
-                className="hover:bg-(--color-hover-row) active:opacity-75"
+                className="hover:bg-(--color-hover-soft) active:opacity-75"
               >
                 <span style={{ color: 'var(--color-text)', fontSize: FONT_SIZE.SM }}>
                   {isOpen ? '▼' : '▶'}

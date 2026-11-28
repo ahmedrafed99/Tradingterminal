@@ -73,7 +73,7 @@ export function SymbolPickerModal({ items, selectedKey, onSelect, onClose, empty
           return (
             <div
               key={item.key}
-              className={`flex items-center hover:bg-(--color-hover-row) transition-colors cursor-pointer ${active ? 'bg-(--color-hover-row)' : ''}`}
+              className={`flex items-center hover:bg-(--color-hover-soft) transition-colors cursor-pointer ${active ? 'bg-(--color-hover-row)' : ''}`}
               style={{ padding: '10px 12px', borderRadius: RADIUS.LG }}
               onClick={() => { onSelect(item); onClose(); }}
             >

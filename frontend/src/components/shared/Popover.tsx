@@ -64,7 +64,7 @@ export function Popover({ title, onClose, onCancel, width = 440, minHeight, pers
         <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', flex: 1 }}>{title}</span>
         <button
           onClick={onClose}
-          className="focus:outline-none focus:ring-0 hover:bg-(--color-hover-row) hover:text-(--color-text) transition-colors"
+          className="focus:outline-none focus:ring-0 hover:bg-(--color-hover-soft) hover:text-(--color-text) transition-colors"
           style={{
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             width: 22, height: 22, borderRadius: RADIUS.MD,

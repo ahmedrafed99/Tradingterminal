@@ -172,7 +172,7 @@
         "frontend/src/components/InstrumentSelectorPopover.tsx",
         "frontend/src/hooks/useInstrumentSearch.ts",
         "frontend/src/components/watchlist/WatchlistPanel.tsx",
-        "frontend/src/components/watchlist/WatchlistAddSearch.tsx",
+        "frontend/src/components/InstrumentSearchModal.tsx",
         "frontend/src/components/watchlist/WatchlistSettingsMenu.tsx",
         "frontend/src/components/watchlist/WatchlistImportModal.tsx",
         "frontend/src/components/watchlist/WatchlistListMenu.tsx",

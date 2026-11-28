@@ -66,7 +66,7 @@ export function ChartHeaderMenu({ x, y, onClose }: Props) {
           checked={chartSettings[key] !== false}
           onChange={(v) => setChartSettings({ [key]: v })}
           label={label}
-          className="rounded-md hover:bg-(--color-hover-row) mx-1 px-3 py-2"
+          className="rounded-md hover:bg-(--color-hover-soft) mx-1 px-3 py-2"
         />
       ))}
       <div style={{ height: 1, background: 'var(--color-border)', margin: '4px 0' }} />

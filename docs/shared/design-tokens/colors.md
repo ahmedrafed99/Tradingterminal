@@ -76,7 +76,8 @@ ctx.strokeStyle = COLOR_TEXT_MUTED;
 | `--color-panel` | `#000000` | Panel backgrounds — order panel, top bar, bottom panel, toolbars, dropdowns |
 | `--color-surface` | `#111111` | Modal panels, hover rows, card backgrounds |
 | `--color-input` | `#111111` | Text inputs, search fields, spinners |
-| `--color-hover-row` | `#1e222d` | Dropdown item / list row hover |
+| `--color-hover-row` | `#1e222d` | Selected / active row background |
+| `--color-hover-soft` | `#17191e` | Hover background (lighter than selected) |
 | `--color-hover-toolbar` | `#363a45` | Toolbar icon button hover |
 | `--color-table-stripe` | `#0d1117` | Alternating table row (use with `/40` opacity) |
 | `--color-popover` | `#0a0a0f` | Popover / overlay panel background |

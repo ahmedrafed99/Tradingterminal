@@ -50,7 +50,7 @@ export function RecordingTab() {
             <button
               onClick={handleChooseFolder}
               disabled={picking}
-              className="text-sm font-medium rounded-lg bg-(--color-surface) border border-(--color-border) text-(--color-text) hover:bg-(--color-hover-row) transition-all disabled:opacity-50 whitespace-nowrap"
+              className="text-sm font-medium rounded-lg bg-(--color-surface) border border-(--color-border) text-(--color-text) hover:bg-(--color-hover-soft) transition-all disabled:opacity-50 whitespace-nowrap"
               style={{ padding: '10px 14px' }}
             >
               {picking ? 'Opening...' : folderName ? 'Change Folder' : 'Choose Folder'}

@@ -158,7 +158,7 @@ function SoundCategory({
       <button
         type="button"
         onClick={onToggle}
-        className="w-full flex items-center justify-between transition-colors hover:bg-(--color-hover-row)/30 cursor-pointer"
+        className="w-full flex items-center justify-between transition-colors hover:bg-(--color-hover-soft)/30 cursor-pointer"
         style={{ padding: '10px 12px' }}
       >
         <div className="text-left">
@@ -246,7 +246,7 @@ function SoundCategory({
                     audioService.reorderClip(name, from, idx);
                   }
                 }}
-                className="group flex items-center justify-between rounded transition-colors hover:bg-(--color-hover-row)/40"
+                className="group flex items-center justify-between rounded transition-colors hover:bg-(--color-hover-soft)/40"
                 style={{
                   padding: '6px 8px',
                   borderLeft: idx === 0 ? '3px solid var(--color-warning)' : '3px solid transparent',

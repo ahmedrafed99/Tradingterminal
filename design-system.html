@@ -12,6 +12,7 @@
     --color-surface: #0f0f0f;
     --color-input: #111111;
     --color-hover-row: #1e222d;
+    --color-hover-soft: #17191e;
     --color-hover-toolbar: #363a45;
     --color-table-stripe: #0d1117;
     --color-popover: #0a0a0f;
@@ -148,7 +149,7 @@
     transition: background var(--transition-fast), color var(--transition-fast);
     cursor: pointer;
   }
-  .nav-item:hover { background: var(--color-hover-row); color: var(--color-text); }
+  .nav-item:hover { background: var(--color-hover-soft); color: var(--color-text); }
   .nav-item.active { background: rgba(41,98,255,0.12); color: var(--color-accent-text); }
 
   /* ── Main content ── */
@@ -284,7 +285,7 @@
     vertical-align: middle;
   }
   .token-table tr:last-child td { border-bottom: none; }
-  .token-table tr:hover td { background: var(--color-hover-row); }
+  .token-table tr:hover td { background: var(--color-hover-soft); }
   code {
     font-family: var(--font-family-mono);
     font-size: var(--font-size-xs);
@@ -340,7 +341,7 @@
     background: var(--color-surface);
     transition: background var(--transition-fast);
   }
-  .zstack-item:hover { background: var(--color-hover-row); }
+  .zstack-item:hover { background: var(--color-hover-soft); }
   .zstack-bar {
     height: 4px;
     background: var(--color-accent);
@@ -379,7 +380,7 @@
   .btn-toolbar { background: var(--color-input); color: var(--color-text); border: 1px solid var(--color-border); }
   .btn-toolbar:hover { background: var(--color-border); }
   .btn-ghost { background: transparent; color: var(--color-text); }
-  .btn-ghost:hover { background: var(--color-hover-row); color: var(--color-text); }
+  .btn-ghost:hover { background: var(--color-hover-soft); color: var(--color-text); }
   .btn-buy { background: var(--color-btn-buy); color: var(--color-text-bright); font-weight: 600; letter-spacing: 0.03em; }
   .btn-buy:hover { background: var(--color-btn-buy-hover); }
   .btn-sell { background: var(--color-btn-sell); color: var(--color-text-bright); font-weight: 600; letter-spacing: 0.03em; }
@@ -466,7 +467,7 @@
     color: var(--color-text-muted);
     transition: background var(--transition-fast), color var(--transition-fast);
   }
-  .modal-close:hover { background: var(--color-hover-row); color: var(--color-text); }
+  .modal-close:hover { background: var(--color-hover-soft); color: var(--color-text); }
   .modal-divider { border: none; border-top: 1px solid var(--color-border); margin: 0 5%; }
   .modal-body { padding: 16px; font-size: var(--font-size-md); color: var(--color-text-medium); line-height: 1.5; }
   .modal-footer {
@@ -664,7 +665,8 @@
         <div class="color-card"><div class="color-swatch" style="background:#0f0f0f"></div><div class="color-meta"><div class="color-name">--color-panel</div><div class="color-value">#0f0f0f</div><div class="color-usage">Panel bg, top bar, toolbars, dropdowns</div></div></div>
         <div class="color-card"><div class="color-swatch" style="background:#0f0f0f"></div><div class="color-meta"><div class="color-name">--color-surface</div><div class="color-value">#0f0f0f</div><div class="color-usage">Modal panels, card backgrounds</div></div></div>
         <div class="color-card"><div class="color-swatch" style="background:#111111"></div><div class="color-meta"><div class="color-name">--color-input</div><div class="color-value">#111111</div><div class="color-usage">Text inputs, search fields</div></div></div>
-        <div class="color-card"><div class="color-swatch" style="background:#1e222d"></div><div class="color-meta"><div class="color-name">--color-hover-row</div><div class="color-value">#1e222d</div><div class="color-usage">Dropdown item / list row hover</div></div></div>
+        <div class="color-card"><div class="color-swatch" style="background:#1e222d"></div><div class="color-meta"><div class="color-name">--color-hover-row</div><div class="color-value">#1e222d</div><div class="color-usage">Selected / active row</div></div></div>
+        <div class="color-card"><div class="color-swatch" style="background:#17191e"></div><div class="color-meta"><div class="color-name">--color-hover-soft</div><div class="color-value">#17191e</div><div class="color-usage">Hover (lighter than selected)</div></div></div>
         <div class="color-card"><div class="color-swatch" style="background:#363a45"></div><div class="color-meta"><div class="color-name">--color-hover-toolbar</div><div class="color-value">#363a45</div><div class="color-usage">Toolbar icon button hover</div></div></div>
         <div class="color-card"><div class="color-swatch" style="background:#0d1117"></div><div class="color-meta"><div class="color-name">--color-table-stripe</div><div class="color-value">#0d1117</div><div class="color-usage">Alt table row (use /40 opacity)</div></div></div>
         <div class="color-card"><div class="color-swatch" style="background:#0a0a0f"></div><div class="color-meta"><div class="color-name">--color-popover</div><div class="color-value">#0a0a0f</div><div class="color-usage">Popover / overlay panel</div></div></div>

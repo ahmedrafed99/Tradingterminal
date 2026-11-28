@@ -54,7 +54,7 @@ function AlertRow({ alert, exchangeLabel, busy, onToggle, onCancel }: {
 
   return (
     <div
-      className={`group relative hover:bg-(--color-hover-row) transition-colors ${live ? '' : 'opacity-60'}`}
+      className={`group relative hover:bg-(--color-hover-soft) transition-colors ${live ? '' : 'opacity-60'}`}
       style={{ padding: '8px 12px' }}
     >
       {/* Line 1: symbol · exchange ……… status */}

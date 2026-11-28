@@ -161,7 +161,7 @@ export function ChartSettingsPopover({ onClose, initialCategory = 'bars' }: { on
               key={cat.id}
               variant="ghost"
               fullWidth
-              className="justify-start rounded-none gap-2.5 hover:bg-(--color-hover-row)"
+              className="justify-start rounded-none gap-2.5 hover:bg-(--color-hover-soft)"
               style={{
                 border: 'none',
                 padding: '10px 18px',
@@ -411,7 +411,7 @@ function EventsPanel() {
               {IMPACT_LEVELS.map(({ key, label }) => (
                 <div
                   key={key}
-                  className="hover:bg-(--color-hover-row)"
+                  className="hover:bg-(--color-hover-soft)"
                   style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', cursor: 'pointer', borderRadius: RADIUS.MD }}
                   onClick={() => toggle(key)}
                 >

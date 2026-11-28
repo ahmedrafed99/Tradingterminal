@@ -95,7 +95,7 @@ and the preview toggle that overlays ghost lines on the chart.
 
 ### `BracketSummary`
 - Preset dropdown (no chevron arrow) + read-only config summary (SL, TPs, conditions)
-- Dropdown styled like timeframe selector: `bg-black border-(--color-border) rounded-lg`, items `rounded-md`, selected item `text-(--color-warning) bg-(--color-hover-row)`, hover `bg-(--color-hover-row)`
+- Dropdown styled like timeframe selector: `bg-black border-(--color-border) rounded-lg`, items `rounded-md`, selected item `text-(--color-warning) bg-(--color-hover-row)`, hover `bg-(--color-hover-soft)`
 - SL values: `text-(--color-btn-sell-hover)` (draft: `text-(--color-sell)`), TP values: `text-(--color-btn-buy-hover)` (draft: `text-(--color-buy)`), conditions: `text-(--color-accent-text)`
 - Plus icon opens new preset; hover reveals edit (pencil) and delete (trash) icons per preset
 - Delete button: `hover:text-(--color-error)`, auto-deselects if deleting the active preset

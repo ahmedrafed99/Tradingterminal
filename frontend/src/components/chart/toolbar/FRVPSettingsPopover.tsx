@@ -130,7 +130,7 @@ export function FRVPSettingsPopover({
                             }
                             setShowModeDD(false);
                           }}
-                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-row)'}`}
+                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
                           style={ddItemStyle(active)}
                         >
                           {m === 'anchor' ? 'Anchor' : 'Range'}
@@ -164,7 +164,7 @@ export function FRVPSettingsPopover({
                             }
                             setShowRowDD(false);
                           }}
-                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-row)'}`}
+                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
                           style={ddItemStyle(active)}
                         >
                           {label}
@@ -209,7 +209,7 @@ export function FRVPSettingsPopover({
                         <button
                           key={val}
                           onClick={() => { if (enabled && !active) updateDrawing(drawingId, { volumeType: val as 'total' | 'delta' | 'updown' } as Partial<Drawing>); if (enabled) setShowVolTypeDD(false); }}
-                          className={`flex items-center w-full rounded-lg text-left ${active ? '' : enabled ? 'text-(--color-text) hover:bg-(--color-hover-row)' : ''}`}
+                          className={`flex items-center w-full rounded-lg text-left ${active ? '' : enabled ? 'text-(--color-text) hover:bg-(--color-hover-soft)' : ''}`}
                           style={{ ...ddItemStyle(active), cursor: enabled ? 'pointer' : 'default', ...(!enabled ? { opacity: 0.4, pointerEvents: 'none' } : {}) }}
                         >
                           {label}
@@ -248,7 +248,7 @@ export function FRVPSettingsPopover({
                         const active = (frvp.valuesMode ?? 'hover') === m;
                         return (
                           <button key={m} onClick={() => { updateDrawing(drawingId, { valuesMode: m } as Partial<Drawing>); setShowValuesModeDD(false); }}
-                            className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-row)'}`}
+                            className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
                             style={ddItemStyle(active)}>
                             {m === 'always' ? 'Always' : 'On Hover'}
                           </button>
@@ -283,7 +283,7 @@ export function FRVPSettingsPopover({
                       const active = (frvp.barPlacement ?? 'left') === p;
                       return (
                         <button key={p} onClick={() => { if (!active) updateDrawing(drawingId, { barPlacement: p } as Partial<Drawing>); setShowPlacementDD(false); }}
-                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-row)'}`}
+                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
                           style={{ ...ddItemStyle(active), textTransform: 'capitalize' }}>
                           {p}
                         </button>

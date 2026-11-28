@@ -290,7 +290,7 @@ export function DatabaseTab() {
               {status.contracts.map((c, i) => (
                 <div
                   key={c.contractId}
-                  className="group/row flex items-center justify-between transition-colors hover:bg-(--color-hover-row)/30"
+                  className="group/row flex items-center justify-between transition-colors hover:bg-(--color-hover-soft)/30"
                   style={{
                     padding: '10px 12px',
                     borderTop: i > 0 ? '1px solid var(--color-border)' : undefined,

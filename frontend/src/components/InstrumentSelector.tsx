@@ -75,7 +75,7 @@ export function InstrumentSelector({ fixed }: { fixed?: boolean }) {
   }, [open, fixed]);
 
   return (
-    <div ref={containerRef} className="relative hover:bg-(--color-hover-row)/50 rounded transition-colors" style={fixed ? undefined : { marginLeft: '8px' }}>
+    <div ref={containerRef} className="relative hover:bg-(--color-hover-soft)/50 rounded transition-colors" style={fixed ? undefined : { marginLeft: '8px' }}>
       <input
         type="text"
         value={query}
@@ -117,7 +117,7 @@ export function InstrumentSelector({ fixed }: { fixed?: boolean }) {
             return (
               <div
                 key={c.id}
-                className={`flex items-center hover:bg-(--color-hover-row) transition-colors rounded-md mx-1.5 cursor-pointer ${
+                className={`flex items-center hover:bg-(--color-hover-soft) transition-colors rounded-md mx-1.5 cursor-pointer ${
                   active ? 'bg-(--color-surface)' : ''
                 }`}
                 style={{ padding: '7px 10px' }}

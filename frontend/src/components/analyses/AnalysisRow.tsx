@@ -156,7 +156,7 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
       draggable={!!onDragStart && !editing}
       onDragStart={onDragStart && !editing ? onDragStart : undefined}
       onDragEnd={onDragEnd}
-      className={`group flex items-center select-none transition-colors ${dragging ? 'opacity-40' : ''} ${idle ? 'cursor-default bg-(--color-hover-row)' : `cursor-pointer hover:bg-(--color-hover-row) ${current || checked ? 'bg-(--color-hover-row)' : ''}`}`}
+      className={`group flex items-center select-none transition-colors ${dragging ? 'opacity-40' : ''} ${idle ? 'cursor-default bg-(--color-hover-row)' : `cursor-pointer hover:bg-(--color-hover-soft) ${current || checked ? 'bg-(--color-hover-row)' : ''}`}`}
       style={{ padding: `8px 12px 8px ${12 + indent}px`, gap: 10 }}
       title={editing || idle || selecting ? undefined : 'Show on the selected chart'}
     >

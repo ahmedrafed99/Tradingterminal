@@ -75,7 +75,7 @@ export function DatePresetSelector({ counts }: DatePresetSelectorProps) {
               key={p}
               onClick={() => handleSelect(p)}
               className={`flex w-full items-center text-xs cursor-pointer ${
-                p === preset ? '' : 'text-(--color-text) hover:bg-(--color-hover-row)'
+                p === preset ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'
               }`}
               style={{
                 padding: '6px 12px',

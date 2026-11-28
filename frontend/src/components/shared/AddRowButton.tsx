@@ -17,7 +17,7 @@ export function AddRowButton({ label, onClick }: Props) {
         type="button"
         onClick={onClick}
         aria-label={label}
-        className="group relative flex items-center justify-center rounded-full border border-(--color-border) bg-(--color-surface) text-(--color-text) hover:text-(--color-text-bright) hover:bg-(--color-hover-row) transition-colors cursor-pointer"
+        className="group relative flex items-center justify-center rounded-full border border-(--color-border) bg-(--color-surface) text-(--color-text) hover:text-(--color-text-bright) hover:bg-(--color-hover-soft) transition-colors cursor-pointer"
         style={{ width: 26, height: 26 }}
       >
         <PlusIcon size={13} />

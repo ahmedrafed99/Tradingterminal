@@ -178,7 +178,7 @@ export function TimeframePicker({
                   return (
                     <div
                       key={tf.label}
-                      className={`group relative flex items-center transition-colors rounded-md mx-1.5 ${active ? '' : 'hover:bg-(--color-hover-row)'}`}
+                      className={`group relative flex items-center transition-colors rounded-md mx-1.5 ${active ? '' : 'hover:bg-(--color-hover-soft)'}`}
                       style={{ padding: '8px 10px', ...(active ? { background: 'var(--color-text)' } : {}) }}
                     >
                       {isCustom && hasCustom && (

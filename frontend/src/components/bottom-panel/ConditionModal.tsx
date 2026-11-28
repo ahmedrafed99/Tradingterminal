@@ -245,7 +245,7 @@ export function ConditionModal() {
                 className={`flex-1 text-[13px] font-semibold rounded-lg transition-colors ${
                   orderSide === 'buy'
                     ? 'bg-(--color-btn-buy) text-white'
-                    : 'bg-transparent text-(--color-text) border border-(--color-border) hover:bg-(--color-hover-row) hover:text-(--color-text-bright)'
+                    : 'bg-transparent text-(--color-text) border border-(--color-border) hover:bg-(--color-hover-soft) hover:text-(--color-text-bright)'
                 }`}
                 style={{ padding: '10px 0' }}
               >
@@ -257,7 +257,7 @@ export function ConditionModal() {
                 className={`flex-1 text-[13px] font-semibold rounded-lg transition-colors ${
                   orderSide === 'sell'
                     ? 'bg-(--color-btn-sell) text-white'
-                    : 'bg-transparent text-(--color-text) border border-(--color-border) hover:bg-(--color-hover-row) hover:text-(--color-text-bright)'
+                    : 'bg-transparent text-(--color-text) border border-(--color-border) hover:bg-(--color-hover-soft) hover:text-(--color-text-bright)'
                 }`}
                 style={{ padding: '10px 0' }}
               >

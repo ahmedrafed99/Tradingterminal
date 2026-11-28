@@ -32,7 +32,7 @@ export function AnalysisFolderRow({ name, count, open, shared, onToggle, onNew, 
   return (
     <div
       onClick={onToggle}
-      className="group flex items-center select-none cursor-pointer hover:bg-(--color-hover-row) transition-colors"
+      className="group flex items-center select-none cursor-pointer hover:bg-(--color-hover-soft) transition-colors"
       style={{ padding: '8px 12px', gap: 8 }}
       title={open ? 'Close folder' : 'Open folder'}
     >

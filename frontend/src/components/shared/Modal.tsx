@@ -80,7 +80,7 @@ export function Modal({
             {headerActions}
             <button
               onClick={onClose}
-              className="flex items-center justify-center rounded-md text-(--color-text) hover:text-(--color-text-bright) hover:bg-(--color-hover-row) transition-colors"
+              className="flex items-center justify-center rounded-md text-(--color-text) hover:text-(--color-text-bright) hover:bg-(--color-hover-soft) transition-colors"
               style={{ width: 22, height: 22, border: 'none', background: 'transparent', cursor: 'pointer', flexShrink: 0 }}
             >
               <XIcon size={10} />

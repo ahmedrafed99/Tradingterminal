@@ -55,7 +55,7 @@ export function OpenLayoutModal({ onOpen, onRename, onClose }: Props) {
             <div
               key={t.id}
               onClick={() => { if (!deleting) { onOpen(t.id); } }}
-              className={`group flex items-center rounded-lg cursor-pointer transition-colors hover:bg-(--color-hover-row) ${t.id === activeId ? 'bg-(--color-hover-row)' : ''}`}
+              className={`group flex items-center rounded-lg cursor-pointer transition-colors hover:bg-(--color-hover-soft) ${t.id === activeId ? 'bg-(--color-hover-row)' : ''}`}
               style={{ padding: '8px 8px 8px 10px', gap: 10 }}
             >
               <span className="text-(--color-text-muted) shrink-0 flex"><LayoutIcon layout={getLayout(t.snapshot.layoutId)} size={18} /></span>

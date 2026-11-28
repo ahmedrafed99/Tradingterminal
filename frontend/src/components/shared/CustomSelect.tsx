@@ -173,7 +173,7 @@ export function CustomSelect({
                 <button
                   key={o.value}
                   onClick={() => { onChange(o.value); setOpen(false); }}
-                  className={`w-full text-left transition-colors ${active ? '' : 'hover:bg-(--color-hover-row)'}`}
+                  className={`w-full text-left transition-colors ${active ? '' : 'hover:bg-(--color-hover-soft)'}`}
                   style={{ padding: '6px 10px', border: 'none', cursor: 'pointer', fontSize: btnFontSize, ...rowStyle }}
                 >
                   {o.label}
@@ -183,7 +183,7 @@ export function CustomSelect({
             return (
               <div
                 key={o.value}
-                className={`flex items-center transition-colors ${active ? '' : 'hover:bg-(--color-hover-row)'}`}
+                className={`flex items-center transition-colors ${active ? '' : 'hover:bg-(--color-hover-soft)'}`}
                 style={{ fontSize: btnFontSize, ...rowStyle }}
               >
                 <button

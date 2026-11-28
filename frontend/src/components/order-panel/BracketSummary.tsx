@@ -83,7 +83,7 @@ export function BracketSummary() {
             <button
               onClick={() => { setActivePresetId(null); setOpen(false); }}
               className={`w-full text-left text-xs transition-colors cursor-pointer ${
-                activePresetId === null ? 'bg-(--color-text) text-(--color-surface)' : 'text-(--color-text) hover:bg-(--color-hover-row)'
+                activePresetId === null ? 'bg-(--color-text) text-(--color-surface)' : 'text-(--color-text) hover:bg-(--color-hover-soft)'
               }`}
               style={{ padding: '6px 10px' }}
             >
@@ -96,7 +96,7 @@ export function BracketSummary() {
                 <button
                   onClick={() => { setActivePresetId(p.id); setOpen(false); }}
                   className={`w-full text-left text-xs transition-colors cursor-pointer ${
-                    p.id === activePresetId ? 'bg-(--color-text) text-(--color-surface)' : 'text-(--color-text) hover:bg-(--color-hover-row)'
+                    p.id === activePresetId ? 'bg-(--color-text) text-(--color-surface)' : 'text-(--color-text) hover:bg-(--color-hover-soft)'
                   }`}
                   style={{ padding: '6px 10px' }}
                 >

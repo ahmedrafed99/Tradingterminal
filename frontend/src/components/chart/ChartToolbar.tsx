@@ -103,7 +103,7 @@ export function IndicatorsPopover({ defaultOpen = false }: { defaultOpen?: boole
             {filtered.map((ind) => (
               <div
                 key={ind.id}
-                className="flex items-center hover:bg-(--color-hover-row) transition-colors rounded-lg"
+                className="flex items-center hover:bg-(--color-hover-soft) transition-colors rounded-lg"
                 style={{ padding: '10px 12px' }}
               >
                 <Checkbox checked={ind.checked} onChange={ind.onChange} />

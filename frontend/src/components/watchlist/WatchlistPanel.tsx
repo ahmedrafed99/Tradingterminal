@@ -18,7 +18,7 @@ import { ChevronRight } from '../icons/ChevronRight';
 import { PlusIcon } from '../icons/PlusIcon';
 import { TrashIcon } from '../icons/TrashIcon';
 import { SidePanelShell } from '../side-panel/SidePanelShell';
-import { WatchlistAddSearch } from './WatchlistAddSearch';
+import { InstrumentSearchModal } from '../InstrumentSearchModal';
 import { WatchlistSettingsMenu } from './WatchlistSettingsMenu';
 import { SELECTED_TEXT } from '../../constants/styles';
 
@@ -96,7 +96,7 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
         title="Remove from watchlist"
         className="absolute justify-end! opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
         // Inline background (same as the hovered row) so the value underneath is fully hidden
-        style={{ top: -7, bottom: -7, right: -12, left: lastIndex === 0 ? 'auto' : -4, padding: '0 12px', border: 'none', borderRadius: 0, background: 'var(--color-hover-row)' }}
+        style={{ top: -7, bottom: -7, right: -12, left: lastIndex === 0 ? 'auto' : -4, padding: '0 12px', border: 'none', borderRadius: 0, background: 'var(--color-hover-soft)' }}
       >
         <TrashIcon size={14} />
       </Button>
@@ -106,7 +106,7 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
   return (
     <div
       onClick={onSelect}
-      className={`group relative grid items-center cursor-pointer hover:bg-(--color-hover-row) transition-colors ${active ? 'bg-(--color-hover-row)' : ''}`}
+      className={`group relative grid items-center cursor-pointer hover:bg-(--color-hover-soft) transition-colors ${active ? 'bg-(--color-hover-row)' : ''}`}
       style={{ gridTemplateColumns: gridTemplate(settings.columns), padding: '7px 12px', columnGap: 8 }}
     >
       {cells}
@@ -177,7 +177,7 @@ export function WatchlistPanel() {
       <div className="flex items-center" style={{ padding: '10px 12px', gap: 4 }}>
         <WatchlistListMenu onDialog={setDialog} />
         {!followed && (
-          <Button variant="ghost" onClick={() => setAdding((a) => !a)} title="Add symbol" style={{ padding: 6, border: 'none' }}>
+          <Button variant="ghost" onClick={() => setAdding((a) => !a)} data-ignore-click-outside title="Add symbol" style={{ padding: 6, border: 'none' }}>
             <PlusIcon />
           </Button>
         )}
@@ -187,7 +187,15 @@ export function WatchlistPanel() {
         </Button>
       </div>
 
-      {adding && !followed && <WatchlistAddSearch onClose={() => setAdding(false)} />}
+      {adding && !followed && (
+        <InstrumentSearchModal
+          onClose={() => setAdding(false)}
+          // Picking adds to this list; stays open so several symbols can be added in a row
+          onSelect={(c) => { if (!watchlist.some((w) => w.id === c.id)) toggleWatchlist(c); }}
+          isActive={(c) => watchlist.some((w) => w.id === c.id)}
+          hideWatchlistTab
+        />
+      )}
       {followed && (
         <div className="text-[11px] text-(--color-text-muted) truncate" style={{ padding: '0 12px 8px' }} title={`Shared by ${followed.ownerEmail}`}>
           From {followed.ownerEmail}{followed.includeDrawings ? ' · with their drawings' : ''} · view only

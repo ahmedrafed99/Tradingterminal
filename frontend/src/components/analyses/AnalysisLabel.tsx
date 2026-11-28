@@ -30,7 +30,7 @@ export function AnalysisLabel({ chartIndex, contract, analysisId }: { chartIndex
       onMouseDown={(e) => e.stopPropagation()}
       onClick={open}
       title={shared ? `Shared analysis · ${shared.members.length} ${shared.members.length === 1 ? 'person' : 'people'}${shared.myRole === 'viewer' ? ' · view only' : ''}` : 'Analysis shown on this chart (click to switch)'}
-      className="pointer-events-auto shrink-0 whitespace-nowrap text-(--color-text)! hover:bg-(--color-hover-row)!"
+      className="pointer-events-auto shrink-0 whitespace-nowrap text-(--color-text)! hover:bg-(--color-hover-soft)!"
       style={{ background: '#00000080', borderRadius: RADIUS.SM, padding: '0 5px', fontSize: 12, lineHeight: '16px', gap: 6 }}
     >
       {name}

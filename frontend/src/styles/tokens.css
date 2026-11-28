@@ -15,7 +15,8 @@
   --color-panel: #0f0f0f;
   --color-surface: #0f0f0f;
   --color-input: #111111;
-  --color-hover-row: #1e222d;
+  --color-hover-row: #1e222d;   /* selected row / active item */
+  --color-hover-soft: #17191e;  /* hover — half of hover-row over the panel; opaque so overlays can cover text */
   --color-hover-toolbar: #363a45;
   --color-table-stripe: #0d1117;
   --color-popover: #0a0a0f;

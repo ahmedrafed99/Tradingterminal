@@ -37,7 +37,7 @@ export function MoveToFolderModal({ count, current, onPick, onNewFolder, onClose
             <div
               key={o.id ?? 'none'}
               onClick={on ? undefined : () => { onPick(o.id); onClose(); }}
-              className={`flex items-center rounded-lg transition-colors ${on ? 'bg-(--color-hover-row) cursor-default' : 'cursor-pointer hover:bg-(--color-hover-row)'}`}
+              className={`flex items-center rounded-lg transition-colors ${on ? 'bg-(--color-hover-row) cursor-default' : 'cursor-pointer hover:bg-(--color-hover-soft)'}`}
               style={{ padding: '8px 10px', gap: 10 }}
             >
               <span className={`flex shrink-0 ${on ? SELECTED_TEXT : 'text-(--color-text-muted)'}`} style={{ width: 16, justifyContent: 'center' }}>{o.icon}</span>
@@ -50,7 +50,7 @@ export function MoveToFolderModal({ count, current, onPick, onNewFolder, onClose
         })}
         <div
           onClick={() => { onClose(); onNewFolder(); }}
-          className="flex items-center rounded-lg cursor-pointer hover:bg-(--color-hover-row) transition-colors text-(--color-text)"
+          className="flex items-center rounded-lg cursor-pointer hover:bg-(--color-hover-soft) transition-colors text-(--color-text)"
           style={{ padding: '8px 10px', gap: 10 }}
         >
           <span className="flex shrink-0" style={{ width: 16, justifyContent: 'center' }}><PlusIcon size={12} /></span>

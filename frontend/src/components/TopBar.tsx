@@ -262,7 +262,7 @@ export function TopBar() {
                     <button
                       key={a.id}
                       onClick={() => { setActiveAccountId(a.id); setAcctOpen(false); }}
-                      className={`text-left text-xs font-medium transition-colors rounded-lg hover:bg-(--color-hover-row) flex items-center gap-3 ${
+                      className={`text-left text-xs font-medium transition-colors rounded-lg hover:bg-(--color-hover-soft) flex items-center gap-3 ${
                         active ? 'text-(--color-warning)' : 'text-(--color-text)'
                       }`}
                       style={{ padding: '7px 10px', gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'subgrid', ...(active ? { backgroundColor: '#0d0d0d' } : {}) }}

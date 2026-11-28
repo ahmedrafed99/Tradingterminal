@@ -231,7 +231,7 @@ export function TradesTable({
                   <span
                     onClick={(e) => { e.stopPropagation(); togglePnlMode(); }}
                     title={pnlMode === '$' ? 'Switch to points' : 'Switch to dollars'}
-                    className="cursor-pointer rounded px-1 hover:bg-(--color-hover-row) transition-all"
+                    className="cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) transition-all"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                   >
                     <span className={pnlColor}>
@@ -300,7 +300,7 @@ export function TradesTable({
                   <span
                     onClick={(e) => { e.stopPropagation(); togglePnlMode(); }}
                     title={pnlMode === '$' ? 'Switch to points' : 'Switch to dollars'}
-                    className="cursor-pointer rounded px-1 hover:bg-(--color-hover-row) transition-all"
+                    className="cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) transition-all"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                   >
                     <span className={groupPnlColor}>

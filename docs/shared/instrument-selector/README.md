@@ -17,7 +17,8 @@ A popover-based instrument picker with hierarchical filtering by **category** an
 
 | File | Role |
 |------|------|
-| `frontend/src/components/InstrumentSelectorPopover.tsx` | Popover selector (chart toolbar) |
+| `frontend/src/components/InstrumentSelectorPopover.tsx` | Chart toolbar symbol button |
+| `frontend/src/components/InstrumentSearchModal.tsx` | Symbol search dialog (used by the chart toolbar and the watchlist +) |
 | `frontend/src/components/InstrumentSelector.tsx` | Inline selector (order panel, `fixed` mode) |
 | `frontend/src/hooks/useInstrumentSearch.ts` | Shared hook: debounced search, bookmark resolution, `isBookmarked`, `toggleBookmark` |
 | `frontend/src/services/marketDataService.ts` | `Contract` interface, `searchContracts()` API |

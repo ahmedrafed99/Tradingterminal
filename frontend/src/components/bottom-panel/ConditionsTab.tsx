@@ -259,7 +259,7 @@ export function ConditionsTab() {
               <button
                 key={s}
                 onClick={() => toggleStatus(s)}
-                className="flex items-center gap-2 w-full text-left transition-colors cursor-pointer hover:bg-(--color-hover-row)"
+                className="flex items-center gap-2 w-full text-left transition-colors cursor-pointer hover:bg-(--color-hover-soft)"
                 style={{ padding: '6px 10px', fontSize: 11, color: 'var(--color-text)', border: 'none', background: 'transparent' }}
               >
                 <span
@@ -306,7 +306,7 @@ export function ConditionsTab() {
             <button
               onClick={() => openConditionModal()}
               style={{ padding: '4px 10px' }}
-              className="text-xs rounded border border-(--color-border) text-(--color-text-muted) hover:bg-(--color-hover-row) hover:text-(--color-text) hover:border-(--color-text-dim) transition-colors cursor-pointer"
+              className="text-xs rounded border border-(--color-border) text-(--color-text-muted) hover:bg-(--color-hover-soft) hover:text-(--color-text) hover:border-(--color-text-dim) transition-colors cursor-pointer"
             >
               + New
             </button>

@@ -134,7 +134,7 @@ export function MonitorPanel({ anchorRef: _anchorRef, onClose }: Props) {
                   cursor: 'pointer',
                   transition: 'border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast)',
                 }}
-                className="hover:text-(--color-text) hover:bg-(--color-hover-row) active:opacity-75"
+                className="hover:text-(--color-text) hover:bg-(--color-hover-soft) active:opacity-75"
               >
                 Console
               </button>
@@ -150,7 +150,7 @@ export function MonitorPanel({ anchorRef: _anchorRef, onClose }: Props) {
                   cursor: 'pointer',
                   transition: 'border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast)',
                 }}
-                className="hover:text-(--color-text) hover:bg-(--color-hover-row) active:opacity-75"
+                className="hover:text-(--color-text) hover:bg-(--color-hover-soft) active:opacity-75"
               >
                 Reports
               </button>

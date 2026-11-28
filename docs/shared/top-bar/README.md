@@ -36,7 +36,7 @@ A top bar (`h-10`) rendered above the chart when connected. Contains account sel
 ### Left — Account Selector + Privacy Toggle
 
 - **Dropdown**: Custom dropdown with CSS grid layout (`subgrid`) for column alignment. Populated from `accountService.searchAccounts()` after connection
-- **Style**: `bg-(--color-panel)` panel, `text-xs font-medium`, rounded-lg items with `hover:bg-(--color-hover-row)`. Active account highlighted with subtle `#0d0d0d` background. Dropdown container uses `grid-template-columns: 1fr auto` with subgrid on each row so role badges (Master/Follower) align vertically across all rows.
+- **Style**: `bg-(--color-panel)` panel, `text-xs font-medium`, rounded-lg items with `hover:bg-(--color-hover-soft)`. Active account highlighted with subtle `#0d0d0d` background. Dropdown container uses `grid-template-columns: 1fr auto` with subgrid on each row so role badges (Master/Follower) align vertically across all rows.
 - **Account name formatting**: TopstepX account names are parsed by `formatAccountName()` into label + ID:
   - `$50K TRADING COMBINE | 50KTC-V2-440809-12345` → label: `50K Trading Combine`, id: `12345`
   - `50KTC-V2-440809-12345` → label: `50K Trading Combine`, id: `12345`

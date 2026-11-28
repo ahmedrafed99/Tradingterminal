@@ -572,7 +572,7 @@ export function StrategyLabView() {
                       while (strategies.some(st => st.name === `Strategy ${n}`)) n++;
                       backtestService.saveStrategy(`Strategy ${n}`, '');
                     }}
-                    className="w-full text-left flex items-center gap-1.5 transition-colors hover:bg-(--color-hover-row)"
+                    className="w-full text-left flex items-center gap-1.5 transition-colors hover:bg-(--color-hover-soft)"
                     style={{ padding: '6px 10px', fontSize: 12, color: 'var(--color-text-muted)', cursor: 'pointer', border: 'none', background: 'transparent' }}
                   >
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

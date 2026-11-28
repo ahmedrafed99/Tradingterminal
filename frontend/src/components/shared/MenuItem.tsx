@@ -31,7 +31,7 @@ export function MenuItem({ onClick, icon, children, disabled, danger, hasSubmenu
       className={`flex items-center gap-2.5 text-left font-medium transition-colors cursor-pointer rounded-md
         ${danger
           ? 'text-(--color-error) hover:bg-red-500/10'
-          : 'text-(--color-text) hover:bg-(--color-hover-row)'}
+          : 'text-(--color-text) hover:bg-(--color-hover-soft)'}
         ${disabled ? 'opacity-40 pointer-events-none' : ''}
       `}
       style={{ padding: '8px 12px', width: 'calc(100% - 8px)', margin: '0 4px', display: 'flex', fontSize: 'var(--font-size-overlay)' }}

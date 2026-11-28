@@ -159,7 +159,7 @@ export function TradingTab() {
                       className={`flex items-center gap-2 mx-1.5 rounded-md transition-colors ${
                         alreadyBlocked
                           ? 'opacity-40 cursor-not-allowed'
-                          : 'hover:bg-(--color-hover-row) cursor-pointer'
+                          : 'hover:bg-(--color-hover-soft) cursor-pointer'
                       }`}
                       style={{ padding: '7px 10px' }}
                       onClick={() => !alreadyBlocked && handleAdd(c)}
@@ -236,7 +236,7 @@ export function TradingTab() {
                       >
                         {/* Global option */}
                         <label
-                          className="flex items-center gap-2.5 mx-1 rounded-md hover:bg-(--color-hover-row) transition-colors cursor-pointer"
+                          className="flex items-center gap-2.5 mx-1 rounded-md hover:bg-(--color-hover-soft) transition-colors cursor-pointer"
                           style={{ padding: '6px 10px' }}
                         >
                           <input
@@ -259,7 +259,7 @@ export function TradingTab() {
                             {accounts.map((acc) => (
                               <label
                                 key={acc.id}
-                                className="flex items-center gap-2.5 mx-1 rounded-md hover:bg-(--color-hover-row) transition-colors cursor-pointer"
+                                className="flex items-center gap-2.5 mx-1 rounded-md hover:bg-(--color-hover-soft) transition-colors cursor-pointer"
                                 style={{ padding: '6px 10px' }}
                               >
                                 <input

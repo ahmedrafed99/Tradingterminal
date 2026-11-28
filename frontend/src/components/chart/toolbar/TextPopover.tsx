@@ -58,7 +58,7 @@ export function TextPopover({
   const toggleHover = (active: boolean) => ({
     onMouseEnter: (e: React.MouseEvent<HTMLButtonElement>) => {
       if (!active) {
-        e.currentTarget.style.background = 'var(--color-hover-row)';
+        e.currentTarget.style.background = 'var(--color-hover-soft)';
         e.currentTarget.style.color = 'var(--color-text)';
       }
     },
@@ -101,7 +101,7 @@ export function TextPopover({
                   <button
                     key={s}
                     onClick={() => { setFontSize(s); setShowFontSizes(false); }}
-                    className={`flex items-center w-full rounded-lg transition-colors text-left ${s === fontSize ? '' : 'text-(--color-text) hover:bg-(--color-hover-row)'}`}
+                    className={`flex items-center w-full rounded-lg transition-colors text-left ${s === fontSize ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
                     style={{
                       padding: '7px 10px',
                       border: 'none',
@@ -232,7 +232,7 @@ export function TextPopover({
                         padding: 5,
                         transition: 'background var(--transition-fast)',
                       }}
-                      onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'var(--color-hover-row)'; }}
+                      onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'var(--color-hover-soft)'; }}
                       onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
                     >
                       {!active && (

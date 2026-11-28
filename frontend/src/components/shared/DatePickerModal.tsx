@@ -49,7 +49,7 @@ const ClockIcon = () => (
 const TodayDot = () => (
   <span
     className="absolute left-1/2 -translate-x-1/2 rounded-full bg-current"
-    style={{ bottom: 2, width: 3, height: 3 }}
+    style={{ bottom: 1, width: 3, height: 3 }}
   />
 );
 
@@ -250,10 +250,10 @@ export function DatePickerModal(props: Props) {
                 <button
                   key={i}
                   onClick={() => handleDayClick(calYear, calMonth, day)}
-                  className="relative hover:bg-(--color-hover-row) transition-colors"
+                  className="relative hover:bg-(--color-hover-soft) transition-colors"
                   title={isToday ? 'Today' : undefined}
                   style={{
-                    fontSize: FONT_SIZE.OVERLAY, textAlign: 'center', padding: '6px 0',
+                    fontSize: FONT_SIZE.OVERLAY, textAlign: 'center', padding: '5px 0 7px',
                     borderRadius: RADIUS.MD,
                     border: isSelected ? '1px solid rgba(255,255,255,0.55)' : '1px solid transparent',
                     background: 'transparent', cursor: 'pointer',
@@ -277,7 +277,7 @@ export function DatePickerModal(props: Props) {
                   key={i}
                   onClick={() => { if (!isDisabled) handleDayClick(calYear, calMonth, day); }}
                   disabled={isDisabled}
-                  className={isDisabled ? '' : 'hover:bg-(--color-hover-row) transition-colors'}
+                  className={isDisabled ? '' : 'hover:bg-(--color-hover-soft) transition-colors'}
                   style={{
                     fontSize: FONT_SIZE.OVERLAY, textAlign: 'center', padding: '6px 0',
                     borderRadius: RADIUS.MD,
@@ -306,7 +306,7 @@ export function DatePickerModal(props: Props) {
         <div style={{ borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '12px 20px' }}>
           <button
             onClick={onClose}
-            className="text-(--color-text) hover:bg-(--color-hover-row) transition-colors"
+            className="text-(--color-text) hover:bg-(--color-hover-soft) transition-colors"
             style={{
               fontSize: FONT_SIZE.OVERLAY, fontWeight: 500, padding: '7px 16px', borderRadius: RADIUS.XL,
               border: '1px solid var(--color-border)', background: 'transparent', cursor: 'pointer',

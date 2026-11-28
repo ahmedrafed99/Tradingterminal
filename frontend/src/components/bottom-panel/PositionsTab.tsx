@@ -573,7 +573,7 @@ export function PositionsTab() {
                     <span
                       onClick={(e) => { e.stopPropagation(); togglePnlMode(); }}
                       title={pnlMode === '$' ? 'Switch to points' : 'Switch to dollars'}
-                      className="cursor-pointer rounded px-1 hover:bg-(--color-hover-row) transition-all"
+                      className="cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) transition-all"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                     >
                       <span>
@@ -596,7 +596,7 @@ export function PositionsTab() {
                     <span className="text-(--color-text-dim)">{EMPTY}</span>
                   ) : tpSlMode === 'price' ? (
                     <span
-                      className="text-(--color-buy) cursor-pointer rounded px-1 hover:bg-(--color-hover-row) hover:font-semibold transition-all"
+                      className="text-(--color-buy) cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) hover:font-semibold transition-all"
                       onClick={(e) => { e.stopPropagation(); cycleTpSlMode(); }}
                       title="Show projected P&L"
                     >
@@ -605,7 +605,7 @@ export function PositionsTab() {
                     </span>
                   ) : (
                     <span
-                      className="cursor-pointer rounded px-1 hover:bg-(--color-hover-row) hover:font-semibold transition-all"
+                      className="cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) hover:font-semibold transition-all"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                       onClick={(e) => { e.stopPropagation(); cycleTpSlMode(); }}
                       title={tpSlMode === '$' ? 'Switch to points' : 'Show TP price'}
@@ -625,7 +625,7 @@ export function PositionsTab() {
                     <span className="text-(--color-text-dim)">{EMPTY}</span>
                   ) : tpSlMode === 'price' ? (
                     <span
-                      className="text-(--color-sell) cursor-pointer rounded px-1 hover:bg-(--color-hover-row) hover:font-semibold transition-all"
+                      className="text-(--color-sell) cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) hover:font-semibold transition-all"
                       onClick={(e) => { e.stopPropagation(); cycleTpSlMode(); }}
                       title="Show projected P&L"
                     >
@@ -633,7 +633,7 @@ export function PositionsTab() {
                     </span>
                   ) : (
                     <span
-                      className="cursor-pointer rounded px-1 hover:bg-(--color-hover-row) hover:font-semibold transition-all"
+                      className="cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) hover:font-semibold transition-all"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                       onClick={(e) => { e.stopPropagation(); cycleTpSlMode(); }}
                       title={tpSlMode === '$' ? 'Switch to points' : 'Show SL price'}

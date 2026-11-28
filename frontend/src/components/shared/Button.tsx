@@ -80,13 +80,13 @@ export function Button({
 
   if (variant === 'secondary') {
     variantStyle = { border: '1px solid var(--color-border)' };
-    variantClass = 'bg-transparent text-(--color-text) hover:text-(--color-text-bright) hover:bg-(--color-hover-row)';
+    variantClass = 'bg-transparent text-(--color-text) hover:text-(--color-text-bright) hover:bg-(--color-hover-soft)';
   } else if (isGhost) {
     variantStyle = { border: '1px solid var(--color-border)' };
     variantClass = isDanger
       // Normal text, never muted: a clickable button must not look disabled
       ? 'bg-transparent text-(--color-text) hover:text-(--color-error) hover:bg-red-500/10'
-      : 'bg-transparent text-(--color-text) hover:text-(--color-text-bright) hover:bg-(--color-hover-row)';
+      : 'bg-transparent text-(--color-text) hover:text-(--color-text-bright) hover:bg-(--color-hover-soft)';
   } else if (isDanger) {
     variantStyle = { background: 'var(--color-error)', border: 'none' };
     variantClass = 'text-white';

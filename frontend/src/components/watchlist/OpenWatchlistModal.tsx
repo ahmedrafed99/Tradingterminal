@@ -56,7 +56,7 @@ export function OpenWatchlistModal({ onRename, onDelete, onClose }: Props) {
           <div
             key={w.id}
             onClick={() => open(w.id, false)}
-            className={`group flex items-center rounded-lg cursor-pointer transition-colors ${w.id === activeId ? 'bg-(--color-hover-row)' : 'hover:bg-(--color-hover-row)/50'}`}
+            className={`group flex items-center rounded-lg cursor-pointer transition-colors ${w.id === activeId ? 'bg-(--color-hover-row)' : 'hover:bg-(--color-hover-soft)/50'}`}
             style={{ padding: '6px 8px 6px 10px', gap: 10 }}
           >
             <span className={`flex-1 min-w-0 truncate font-medium ${w.id === activeId ? SELECTED_TEXT : 'text-(--color-text)'}`} style={{ fontSize: 13 }}>
@@ -90,7 +90,7 @@ export function OpenWatchlistModal({ onRename, onDelete, onClose }: Props) {
             <div
               key={w.id}
               onClick={on ? undefined : () => open(w.id, true)}
-              className={`flex items-center rounded-lg transition-colors ${on ? 'bg-(--color-hover-row) cursor-default' : 'cursor-pointer hover:bg-(--color-hover-row)/50'}`}
+              className={`flex items-center rounded-lg transition-colors ${on ? 'bg-(--color-hover-row) cursor-default' : 'cursor-pointer hover:bg-(--color-hover-soft)/50'}`}
               style={{ padding: '6px 8px 6px 10px', gap: 10 }}
             >
               <span className="flex-1 min-w-0">
