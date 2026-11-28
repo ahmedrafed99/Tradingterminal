@@ -1,5 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../store/useStore';
+import { selectActiveWatchlist } from '../../store/slices/watchlistsSlice';
+import { getEffectiveShortcuts, matchesShortcut } from '../../constants/shortcuts';
+import { isTyping } from '../../utils/dom';
+import { WatchlistListMenu } from './WatchlistListMenu';
+import { WatchlistDialogs } from './WatchlistDialogs';
+import type { WatchlistDialog } from './watchlistDialogTypes';
 import { selectActiveContract } from '../../store/chartSelectors';
 import type { WatchlistGroupBy, WatchlistSettings } from '../../store/slices/layoutSlice';
 import { useWatchlistQuotes, type WatchlistQuote } from '../../hooks/useWatchlistQuotes';
@@ -9,10 +15,11 @@ import { SymbolLogo } from '../shared/SymbolLogo';
 import { Button } from '../shared/Button';
 import { ChevronRight } from '../icons/ChevronRight';
 import { PlusIcon } from '../icons/PlusIcon';
-import { XIcon } from '../icons/XIcon';
+import { TrashIcon } from '../icons/TrashIcon';
 import { SidePanelShell } from '../side-panel/SidePanelShell';
 import { WatchlistAddSearch } from './WatchlistAddSearch';
 import { WatchlistSettingsMenu } from './WatchlistSettingsMenu';
+import { SELECTED_TEXT } from '../../constants/styles';
 
 const COLUMN_DEFS: Array<{ id: keyof WatchlistSettings['columns']; label: string; width: string }> = [
   { id: 'last', label: 'Last', width: 'minmax(0, 1fr)' },
@@ -57,37 +64,50 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
     ? 'text-(--color-text-muted)'
     : change > 0 ? 'text-(--color-buy)' : 'text-(--color-sell)';
 
+  const cells: React.ReactNode[] = [
+    <div key="symbol" className="flex items-center gap-2 min-w-0">
+      {settings.showLogo && <SymbolLogo src={coinLogoUrl(contract.base)} label={contract.base ?? contract.name} size={18} />}
+      <span className={`text-xs font-medium truncate ${active ? SELECTED_TEXT : 'text-(--color-text)'}`} title={`${contract.name} · ${contract.exchangeLabel ?? ''}`}>
+        {settings.symbolDisplay === 'name' ? (contract.description || contract.name) : contract.name}
+      </span>
+    </div>,
+  ];
+  if (settings.columns.last) {
+    cells.push(<span key="last" className="text-xs text-(--color-text) text-right tabular-nums">{last !== null ? formatPrice(last, precision) : '—'}</span>);
+  }
+  if (settings.columns.change) {
+    cells.push(<span key="change" className={`text-xs text-right tabular-nums ${tone}`}>{change !== null ? signed(change, precision) : '—'}</span>);
+  }
+  if (settings.columns.changePct) {
+    cells.push(<span key="changePct" className={`text-xs text-right tabular-nums ${tone}`}>{changePct !== null ? `${signed(changePct, 2)}%` : '—'}</span>);
+  }
+
+  // Remove button: on hover it covers the whole last cell (row bg, so the value underneath is hidden)
+  const lastIndex = cells.length - 1;
+  cells[lastIndex] = (
+    <div key="last-cell" className="relative min-w-0">
+      {cells[lastIndex]}
+      <Button
+        variant="ghost"
+        tone="danger"
+        onClick={(e) => { e.stopPropagation(); onRemove(); }}
+        title="Remove from watchlist"
+        className="absolute justify-end! opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
+        // Inline background (same as the hovered row) so the value underneath is fully hidden
+        style={{ top: -7, bottom: -7, right: -12, left: lastIndex === 0 ? 'auto' : -4, padding: '0 12px', border: 'none', borderRadius: 0, background: 'var(--color-hover-row)' }}
+      >
+        <TrashIcon size={14} />
+      </Button>
+    </div>
+  );
+
   return (
     <div
       onClick={onSelect}
       className={`group relative grid items-center cursor-pointer hover:bg-(--color-hover-row) transition-colors ${active ? 'bg-(--color-hover-row)' : ''}`}
       style={{ gridTemplateColumns: gridTemplate(settings.columns), padding: '7px 12px', columnGap: 8 }}
     >
-      <div className="flex items-center gap-2 min-w-0">
-        {settings.showLogo && <SymbolLogo src={coinLogoUrl(contract.base)} label={contract.base ?? contract.name} size={18} />}
-        <span className="text-xs font-medium text-(--color-text) truncate" title={`${contract.name} · ${contract.exchangeLabel ?? ''}`}>
-          {settings.symbolDisplay === 'name' ? (contract.description || contract.name) : contract.name}
-        </span>
-      </div>
-      {settings.columns.last && (
-        <span className="text-xs text-(--color-text) text-right tabular-nums">{last !== null ? formatPrice(last, precision) : '—'}</span>
-      )}
-      {settings.columns.change && (
-        <span className={`text-xs text-right tabular-nums ${tone}`}>{change !== null ? signed(change, precision) : '—'}</span>
-      )}
-      {settings.columns.changePct && (
-        <span className={`text-xs text-right tabular-nums ${tone}`}>{changePct !== null ? `${signed(changePct, 2)}%` : '—'}</span>
-      )}
-      {/* Remove — appears on hover, over the Chg% column */}
-      <Button
-        variant="ghost"
-        onClick={(e) => { e.stopPropagation(); onRemove(); }}
-        title="Remove from watchlist"
-        className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 bg-(--color-surface)"
-        style={{ padding: 4, border: 'none' }}
-      >
-        <XIcon size={9} />
-      </Button>
+      {cells}
     </div>
   );
 }
@@ -99,14 +119,29 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
 export function WatchlistPanel() {
   const open = useStore((s) => s.watchlistOpen);
   const setOpen = useStore((s) => s.setWatchlistOpen);
-  const watchlist = useStore((s) => s.watchlist);
+  const watchlist = useStore((s) => selectActiveWatchlist(s).symbols);
   const toggleWatchlist = useStore((s) => s.toggleWatchlist);
   const activeContractId = useStore((s) => selectActiveContract(s)?.id);
+  const customShortcuts = useStore((s) => s.customShortcuts);
 
   const settings = useStore((s) => s.watchlistSettings);
 
   const [adding, setAdding] = useState(false);
+  const [dialog, setDialog] = useState<WatchlistDialog | null>(null);
   const quotes = useWatchlistQuotes(open ? watchlist : []);
+
+  // Shift+W (rebindable): list of all watchlists, also when the panel is closed
+  useEffect(() => {
+    const combos = getEffectiveShortcuts(customShortcuts)['watchlist.open'];
+    function onKey(e: KeyboardEvent) {
+      if (!isTyping(e.target) && matchesShortcut(e, combos)) {
+        e.preventDefault();
+        setDialog({ kind: 'open' });
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [customShortcuts]);
 
   // Rows grouped into sections (a single unlabeled section when grouping is off), in first-seen order.
   const sections = useMemo(() => {
@@ -123,13 +158,15 @@ export function WatchlistPanel() {
     s.setChartContract(s.selectedChart, c);
   }, []);
 
-  if (!open) return null;
+  const dialogs = dialog ? <WatchlistDialogs dialog={dialog} onChange={setDialog} /> : null;
+  if (!open) return dialogs;
 
   return (
     <SidePanelShell>
+      {dialogs}
       {/* Header */}
       <div className="flex items-center" style={{ padding: '10px 12px', gap: 4 }}>
-        <span className="text-sm font-semibold text-(--color-text) flex-1">Watchlist</span>
+        <WatchlistListMenu onDialog={setDialog} />
         <Button variant="ghost" onClick={() => setAdding((a) => !a)} title="Add symbol" style={{ padding: 6, border: 'none' }}>
           <PlusIcon />
         </Button>
@@ -156,7 +193,7 @@ export function WatchlistPanel() {
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin">
         {watchlist.length === 0 ? (
           <div className="text-xs text-(--color-text-muted) text-center" style={{ padding: '24px 16px', lineHeight: 1.5 }}>
-            Your watchlist is empty.
+            This list is empty.
             <br />
             Use + to add a symbol, or star one in the symbol search.
           </div>

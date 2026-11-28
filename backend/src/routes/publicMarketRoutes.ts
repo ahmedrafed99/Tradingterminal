@@ -4,6 +4,7 @@ import { validateBody, validateQuery } from '../validate';
 import { getPublicProvider, listPublicProviders } from '../publicMarket/registry';
 import { parseContractId, searchSymbols, getContract } from '../publicMarket/symbolService';
 import { retrieveCandles, UnsupportedTimeframeError } from '../publicMarket/candleEngine';
+import { importWatchlist, WatchlistImportError } from '../publicMarket/watchlistImport';
 
 /**
  * View-only market data. Mounted without `withConnection` on purpose:
@@ -34,6 +35,19 @@ router.get('/symbols', validateQuery(SymbolsQuery), async (req, res) => {
     res.json({ success: true, contracts });
   } catch (err) {
     res.status(502).json({ success: false, errorMessage: err instanceof Error ? err.message : 'Symbol search failed' });
+  }
+});
+
+const WatchlistImportBody = z.object({ source: z.string().min(1).max(50_000) });
+
+// POST /public/watchlist-import — body { source: TradingView share link or exported list text }
+router.post('/watchlist-import', validateBody(WatchlistImportBody), async (req, res) => {
+  const { source } = req.body as z.infer<typeof WatchlistImportBody>;
+  try {
+    res.json({ success: true, ...(await importWatchlist(source)) });
+  } catch (err) {
+    const status = err instanceof WatchlistImportError ? 422 : 502;
+    res.status(status).json({ success: false, errorMessage: err instanceof Error ? err.message : 'Import failed' });
   }
 });
 

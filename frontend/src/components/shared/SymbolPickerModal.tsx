@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { RADIUS, SHADOW } from '../../constants/layout';
 import { Modal } from './Modal';
+import { SearchIcon } from '../icons/SearchIcon';
 
 export interface SymbolItem {
   key: string;
@@ -15,15 +16,6 @@ interface Props {
   onSelect: (item: SymbolItem) => void;
   onClose: () => void;
   emptyMessage?: string;
-}
-
-function SearchIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" strokeWidth="2">
-      <circle cx="11" cy="11" r="8" />
-      <path d="M21 21l-4.35-4.35" />
-    </svg>
-  );
 }
 
 export function SymbolPickerModal({ items, selectedKey, onSelect, onClose, emptyMessage }: Props) {
@@ -54,7 +46,7 @@ export function SymbolPickerModal({ items, selectedKey, onSelect, onClose, empty
           className="flex items-center gap-2 bg-(--color-input) border border-(--color-border) focus-within:border-(--color-text-dim) transition-colors"
           style={{ padding: '8px 12px', borderRadius: RADIUS.XL }}
         >
-          <SearchIcon />
+          <SearchIcon className="text-(--color-text-muted)" />
           <input
             ref={inputRef}
             type="text"

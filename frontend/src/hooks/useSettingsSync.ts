@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useStore } from '../store/useStore';
 import { persistenceService } from '../services/persistenceService';
 import { migrateLegacyChartSettings, normalizePanes } from '../store/slices/chartPanesSlice';
+import { migrateWatchlists } from '../store/slices/watchlistsSlice';
 
 /** Debounce timer for saving settings to backend */
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -17,7 +18,9 @@ function getPersistedState() {
     activeAccountId: store.activeAccountId,
     pinnedTimeframes: store.pinnedTimeframes,
     pinnedInstruments: store.pinnedInstruments,
-    watchlist: store.watchlist,
+    watchlists: store.watchlists,
+    activeWatchlistId: store.activeWatchlistId,
+    recentWatchlistIds: store.recentWatchlistIds,
     watchlistOpen: store.watchlistOpen,
     watchlistWidth: store.watchlistWidth,
     watchlistSettings: store.watchlistSettings,
@@ -72,7 +75,7 @@ export function useSettingsSync() {
       .loadSettings()
       .then((raw) => {
         // Files saved before multi-chart layouts hold contract / dualChart / second* keys
-        const saved: Record<string, unknown> = migrateLegacyChartSettings({ ...(raw ?? {}) });
+        const saved: Record<string, unknown> = migrateWatchlists(migrateLegacyChartSettings({ ...(raw ?? {}) }));
         if (Array.isArray(saved.chartPanes)) saved.chartPanes = normalizePanes(saved.chartPanes);
         if (typeof saved.selectedChart !== 'number') delete saved.selectedChart;
         if (saved && Object.keys(saved).length > 0) {

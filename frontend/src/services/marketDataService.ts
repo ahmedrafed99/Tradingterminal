@@ -53,7 +53,16 @@ function normalizeContract(raw: Contract): Contract {
   };
 }
 
-export type BarUnit = 1 | 2 | 3 | 4 | 5 | 6 | 7; // Second|Minute|Hour|Day|Week|Month|Tick
+export interface WatchlistImportResult {
+  /** List name from a share link; null for uploaded text. */
+  name: string | null;
+  /** source = the TradingView symbol; substituted = same pair taken from another exchange. */
+  imported: Array<{ source: string; contract: Contract; substituted: boolean }>;
+  /** TradingView symbols no supported exchange lists (forex, indices, stocks…). */
+  skipped: string[];
+}
+
+export type BarUnit =1 | 2 | 3 | 4 | 5 | 6 | 7; // Second|Minute|Hour|Day|Week|Month|Tick
 
 export interface RetrieveBarsParams {
   contractId: string;
@@ -234,6 +243,16 @@ export const marketDataService = {
     } catch {
       return null;
     }
+  },
+
+  /** Resolve a TradingView watchlist (share link or exported list text) to view-only contracts. */
+  async importTradingViewWatchlist(source: string): Promise<WatchlistImportResult> {
+    const res = await api.post<WatchlistImportResult>('/public/watchlist-import', { source });
+    return {
+      name: res.data.name ?? null,
+      imported: (res.data.imported ?? []).map((i) => ({ ...i, contract: normalizeContract(i.contract) })),
+      skipped: res.data.skipped ?? [],
+    };
   },
 
   async listViewOnlyExchanges(): Promise<ViewOnlyExchange[]> {

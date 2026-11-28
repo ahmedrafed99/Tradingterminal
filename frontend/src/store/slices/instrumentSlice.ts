@@ -1,4 +1,3 @@
-import type { Contract } from '../../services/marketDataService';
 
 // ---------------------------------------------------------------------------
 // Timeframe type + presets
@@ -31,9 +30,6 @@ export interface InstrumentSlice {
   pinnedTimeframes: Timeframe[];
   customTimeframes: Timeframe[];
   pinnedInstruments: string[];
-  /** Starred instruments (full contracts, so no lookup is needed to show or open them). Saved per account. */
-  watchlist: Contract[];
-  toggleWatchlist: (contract: Contract) => void;
   pinTimeframe: (tf: Timeframe) => void;
   unpinTimeframe: (tf: Timeframe) => void;
   addCustomTimeframe: (tf: Timeframe) => void;
@@ -51,13 +47,6 @@ export const createInstrumentSlice = (set: Set): InstrumentSlice => ({
   pinnedTimeframes: DEFAULT_PINNED,
   customTimeframes: [],
   pinnedInstruments: ['NQ', 'MNQ'],
-  watchlist: [],
-  toggleWatchlist: (contract) =>
-    set((s) => ({
-      watchlist: s.watchlist.some((w) => w.id === contract.id)
-        ? s.watchlist.filter((w) => w.id !== contract.id)
-        : [...s.watchlist, contract],
-    })),
   pinTimeframe: (tf) =>
     set((s) => {
       if (s.pinnedTimeframes.some((p) => p.label === tf.label)) return s;

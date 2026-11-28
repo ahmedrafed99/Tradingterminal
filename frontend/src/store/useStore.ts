@@ -19,6 +19,7 @@ import { createRiskGuardSlice } from './slices/riskGuardSlice';
 import { createIdentitySlice } from './slices/identitySlice';
 import { createAlertsSlice } from './slices/alertsSlice';
 import { createLayoutTemplatesSlice } from './slices/layoutTemplatesSlice';
+import { createWatchlistsSlice, migrateWatchlists } from './slices/watchlistsSlice';
 import { WATCHLIST_SETTINGS_DEFAULTS } from './slices/layoutSlice';
 import { createChartPanesSlice, migrateLegacyChartSettings, normalizePanes, LAYOUT_SYNC_DEFAULTS } from './slices/chartPanesSlice';
 import type { ChartPanesSlice } from './slices/chartPanesSlice';
@@ -42,6 +43,7 @@ import type { RiskGuardSlice } from './slices/riskGuardSlice';
 import type { IdentitySlice } from './slices/identitySlice';
 import type { AlertsSlice } from './slices/alertsSlice';
 import type { LayoutTemplatesSlice } from './slices/layoutTemplatesSlice';
+import type { WatchlistsSlice } from './slices/watchlistsSlice';
 
 // Re-export commonly used types so consumers don't need to change imports
 export type { Timeframe } from './slices/instrumentSlice';
@@ -53,16 +55,17 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 30;
+const STORE_VERSION = 31;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
-  & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice & LayoutTemplatesSlice;
+  & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice & LayoutTemplatesSlice & WatchlistsSlice;
 
 export const useStore = create<Store>()(
   persist(
     (set, get) => ({
       ...createConnectionSlice(set as any),
       ...createInstrumentSlice(set as any),
+      ...createWatchlistsSlice(set as any),
       ...createTradingSlice(set as any),
       ...createDrawingsSlice(set as any),
       ...createLayoutSlice(set as any),
@@ -106,7 +109,7 @@ export const useStore = create<Store>()(
       // (migrateLegacyChartSettings also runs here: migrate() is skipped when the version didn't change)
       merge: (persisted: any, current) => ({
         ...current,
-        ...migrateLegacyChartSettings(persisted ?? {}),
+        ...migrateWatchlists(migrateLegacyChartSettings(persisted ?? {})),
         chartPanes: normalizePanes(persisted?.chartPanes ?? current.chartPanes),
         layoutId: getLayout(persisted?.layoutId ?? current.layoutId).id,
         selectedChart: typeof persisted?.selectedChart === 'number' ? persisted.selectedChart : 0,
@@ -124,7 +127,9 @@ export const useStore = create<Store>()(
         activeAccountId: s.activeAccountId,
         pinnedTimeframes: s.pinnedTimeframes,
         pinnedInstruments: s.pinnedInstruments,
-        watchlist: s.watchlist,
+        watchlists: s.watchlists,
+        activeWatchlistId: s.activeWatchlistId,
+        recentWatchlistIds: s.recentWatchlistIds,
         watchlistOpen: s.watchlistOpen,
         watchlistWidth: s.watchlistWidth,
         watchlistSettings: s.watchlistSettings,

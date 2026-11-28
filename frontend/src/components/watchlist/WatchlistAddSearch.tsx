@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { marketDataService, type Contract } from '../../services/marketDataService';
 import { useStore } from '../../store/useStore';
+import { selectActiveWatchlist } from '../../store/slices/watchlistsSlice';
 import { coinLogoUrl, exchangeLogoUrl } from '../../constants/viewOnly';
 import { SymbolLogo } from '../shared/SymbolLogo';
+import { PlusIcon } from '../icons/PlusIcon';
+import { CheckIcon } from '../icons/CheckIcon';
 import { RADIUS } from '../../constants/layout';
 
 const MAX_RESULTS = 30;
 
 /** Inline "add a symbol" search shown under the watchlist header. Clicking a result adds/removes it. */
 export function WatchlistAddSearch({ onClose }: { onClose: () => void }) {
-  const watchlist = useStore((s) => s.watchlist);
+  const watchlist = useStore((s) => selectActiveWatchlist(s).symbols);
   const toggleWatchlist = useStore((s) => s.toggleWatchlist);
 
   const [query, setQuery] = useState('');
@@ -66,8 +69,12 @@ export function WatchlistAddSearch({ onClose }: { onClose: () => void }) {
               <span className="text-xs font-medium text-(--color-text)">{c.name}</span>
               <span className="text-xs text-(--color-text-muted) truncate flex-1">{c.description}</span>
               <SymbolLogo src={exchangeLogoUrl(c.exchange)} label={c.exchangeLabel ?? ''} size={14} />
-              <span className={`text-xs ${added ? 'text-(--color-buy)' : 'text-(--color-text-muted)'}`} style={{ width: 38, textAlign: 'right' }}>
-                {added ? 'Added' : 'Add'}
+              <span
+                className={`flex justify-end ${added ? 'text-(--color-buy)' : 'text-(--color-text)'}`}
+                style={{ width: 22 }}
+                title={added ? 'In this list — click to remove' : 'Add to this list'}
+              >
+                {added ? <CheckIcon size={14} /> : <PlusIcon size={14} />}
               </span>
             </div>
           );

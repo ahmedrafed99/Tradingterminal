@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { marketDataService, type Contract, type ViewOnlyExchange } from '../services/marketDataService';
 import { useStore } from '../store/useStore';
+import { selectActiveWatchlist } from '../store/slices/watchlistsSlice';
 import { selectActiveContract } from '../store/chartSelectors';
 import { useInstrumentSearch, type InstrumentSearchScope } from '../hooks/useInstrumentSearch';
 import { useClickOutside } from '../hooks/useClickOutside';
@@ -8,6 +9,7 @@ import { isViewOnlyContract } from '../utils/viewOnly';
 import { coinLogoUrl, exchangeLogoUrl } from '../constants/viewOnly';
 import { SymbolLogo } from './shared/SymbolLogo';
 import { RADIUS, SHADOW, Z } from '../constants/layout';
+import { SearchIcon } from './icons/SearchIcon';
 
 const EXCHANGE_LOGOS: Record<string, string> = {
   ProjectX: 'https://s2fassets.s3.us-east-1.amazonaws.com/projectx-login.png',
@@ -40,15 +42,6 @@ function StarIcon({ filled }: { filled: boolean }) {
   );
 }
 
-function SearchIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" strokeWidth="2">
-      <circle cx="11" cy="11" r="8" />
-      <path d="M21 21l-4.35-4.35" />
-    </svg>
-  );
-}
-
 export function InstrumentSelectorPopover() {
   const contract = useStore(selectActiveContract);
   const setContract = (c: Contract) => {
@@ -75,7 +68,7 @@ export function InstrumentSelectorPopover() {
   const categoryMarket = currentCategory?.market ?? null;
   const isWatchlist = activeCategory === WATCHLIST;
 
-  const watchlist = useStore((s) => s.watchlist);
+  const watchlist = useStore((s) => selectActiveWatchlist(s).symbols);
   const toggleWatchlist = useStore((s) => s.toggleWatchlist);
 
   // What to search: public exchange listings for Perpetuals/Spot, the broker for Futures, nothing for the watchlist.
@@ -177,7 +170,7 @@ export function InstrumentSelectorPopover() {
             <div className="flex items-center gap-2 bg-(--color-input) border border-(--color-border) transition-colors focus-within:border-(--color-text-dim)"
               style={{ padding: '8px 12px', borderRadius: RADIUS.XL }}
             >
-              <SearchIcon />
+              <SearchIcon className="text-(--color-text-muted)" />
               <input
                 ref={searchInputRef}
                 type="text"

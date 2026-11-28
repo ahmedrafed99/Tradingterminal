@@ -31,6 +31,7 @@ export const SHORTCUT_DEFS: ShortcutDef[] = [
   { id: 'drawing.magnetHold', label: 'Magnet snap (hold)', category: 'Drawing', defaults: [{ key: 'Alt+Hold' }], rebindable: false },
   { id: 'layout.save', label: 'Save layout', category: 'Layouts', defaults: [{ key: 's', ctrl: true }], rebindable: true },
   { id: 'layout.open', label: 'Open layout', category: 'Layouts', defaults: [{ key: '.' }], rebindable: true },
+  { id: 'watchlist.open', label: 'Open watchlist', category: 'Watchlist', defaults: [{ key: 'w', shift: true }], rebindable: true },
 ];
 
 /** Default combos keyed by shortcut ID */
