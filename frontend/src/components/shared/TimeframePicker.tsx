@@ -200,7 +200,7 @@ export function TimeframePicker({
                       {hasPinning && (
                         <button
                           onClick={(e) => { e.stopPropagation(); pinned ? onUnpin!(tf) : onPin!(tf); }}
-                          className="ml-2 p-0.5 hover:opacity-80 transition-opacity"
+                          className="absolute right-2.5 p-0.5 hover:opacity-80 transition-opacity"
                         >
                           <StarIcon filled={pinned} color={active ? 'var(--color-panel)' : undefined} />
                         </button>
@@ -217,7 +217,7 @@ export function TimeframePicker({
             <>
               <div className="border-t border-(--color-border) my-2 mx-3" />
               <div style={{ padding: '4px 14px 8px' }}>
-                <div className={SECTION_LABEL} style={{ marginBottom: '8px' }}>Custom</div>
+                <div className={`${SECTION_LABEL} text-center`} style={{ marginBottom: '8px' }}>Custom</div>
                 <div className="flex items-center gap-1.5" style={{ marginBottom: showDupeError ? 4 : 0 }}>
                   <SpinnerInput
                     value={customNumber}
