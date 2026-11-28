@@ -72,7 +72,7 @@ export function onContextMenu(e: MouseEvent, ctx: DrawingContext): void {
         strokeWidth: apDef?.strokeWidth ?? 2,
         lineStyle: apDef?.lineStyle ?? 'solid',
         text: null,
-        contractId: String(contract.id),
+        ...ctx.scope!,
       });
     }
     state.arrowPathCreation = null;
@@ -221,7 +221,7 @@ export function onDblClick(e: MouseEvent, ctx: DrawingContext): void {
       strokeWidth: dblApDef?.strokeWidth ?? 2,
       lineStyle: dblApDef?.lineStyle ?? 'solid',
       text: null,
-      contractId: String(contract.id),
+      ...ctx.scope!,
     });
   }
   state.arrowPathCreation = null;

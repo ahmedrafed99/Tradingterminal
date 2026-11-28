@@ -10,7 +10,10 @@
         "frontend/src/components/chart/screenshot/addTimeBanner.ts",
         "frontend/src/components/chart/ChartToolbar.tsx"
       ],
-      "dependencies": ["shared/Dropdown, Button", "useClickOutside"],
+      "dependencies": [
+        "shared/Dropdown, Button",
+        "useClickOutside"
+      ],
       "notes": "Clock at the right of the chart toolbar; click opens timezone list with UTC offsets. Saved in chartSettings.clockTimezone (default America/New_York). Screenshot banner reads the same setting. data-ny-clock attribute kept so the banner copies the clock's font."
     },
     {
@@ -56,6 +59,7 @@
         "frontend/src/hooks/useLayoutTemplatesAvailable.ts",
         "frontend/src/services/layoutTemplateService.ts",
         "frontend/src/components/layoutTemplates/LayoutTemplatesMenu.tsx",
+        "frontend/src/components/layoutTemplates/ShareLinkRow.tsx",
         "frontend/src/components/layoutTemplates/OpenLayoutModal.tsx",
         "frontend/src/components/shared/NameModal.tsx",
         "frontend/src/components/layoutTemplates/UnsavedChangesModal.tsx",
@@ -237,7 +241,7 @@
         "ColorSwatchButton (ColorPopover)",
         "DropdownButton",
         "SpinnerInput",
-        "layoutSlice (domRowLayout, domRowSize, domBarPlacement, domBarOffset, domBarLength + second* variants)"
+        "chartPanesSlice (chartPanes[selectedChart].dom via setChartDom — per chart; popover edits the chart selected when it opened)"
       ],
       "events": [
         { "event": "click", "element": "Input/Style tab buttons", "purpose": "switch between input and style tabs" },
@@ -741,6 +745,27 @@
         "placeOrderWithBrackets (useQuickOrder calls to submit the order)"
       ],
       "notes": "Canvas-drawn overlay primitive. Shows a ⊕ plus button at the crosshair price; hovering expands to label + size cells. Click places a limit order at that price; drag repositions it. Size cell bg is BUY_COLOR or SELL_COLOR; text uses contrastText(sizeBg) for dynamic contrast (same as position/order labels). −/+ zones on size cell adjust quantity."
+    },
+    {
+      "name": "Analyses",
+      "keywords": ["analysis", "analyses", "separate analysis", "drawing groups", "default analysis", "analyses panel", "chart analysis label", "share analysis", "instrument key", "futures roll drawings"],
+      "files": [
+        "frontend/src/analyses/analysisScope.ts",
+        "frontend/src/analyses/useChartAnalysisId.ts",
+        "frontend/src/store/slices/analysesSlice.ts",
+        "frontend/src/components/analyses/AnalysesPanel.tsx",
+        "frontend/src/components/analyses/AnalysisLabel.tsx",
+        "frontend/src/components/analyses/analysisActions.ts",
+        "frontend/src/components/icons/AnalysesIcon.tsx"
+      ],
+      "dependencies": [
+        "chartPanesSlice (ChartPane.analysisId, setChartAnalysis)",
+        "drawingsSlice (drawings carry analysisId; clearAllDrawings(which))",
+        "layoutSlice (analysesPanelOpen, analysesListScope)",
+        "side-panel/SidePanelShell, RightRail; shared/NameModal, ConfirmModal, Button",
+        "layoutTemplates/snapshot (resolveFrontMonths)"
+      ],
+      "notes": "Separate analyses per instrument (docs/shared/analyses/). Default analysis per instrument is derived (id default:<instrumentKey>), never stored; drawings without analysisId belong to it. Charts filter drawings with drawingsOfAnalysis(); new drawings take ctx.scope. instrumentKeyOf() maps futures to the symbol root so drawings survive the roll. Phase 1 = private only; sharing is phase 2."
     },
     {
       "name": "DialogGallery (dev)",

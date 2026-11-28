@@ -2,6 +2,7 @@ import { useStore } from '../../store/useStore';
 import { Button } from '../shared/Button';
 import { WatchlistIcon } from '../icons/WatchlistIcon';
 import { AlarmClockIcon } from '../icons/AlarmClockIcon';
+import { AnalysesIcon } from '../icons/AnalysesIcon';
 import { useAlertsAvailable } from '../../hooks/useAlertsAvailable';
 
 export const RAIL_WIDTH = 44;
@@ -13,12 +14,15 @@ export function RightRail() {
   const alertsOpen = useStore((s) => s.alertsPanelOpen);
   const setAlertsOpen = useStore((s) => s.setAlertsPanelOpen);
   const alertsAvailable = useAlertsAvailable();
+  const analysesOpen = useStore((s) => s.analysesPanelOpen);
+  const setAnalysesOpen = useStore((s) => s.setAnalysesPanelOpen);
 
   const items = [
     { id: 'watchlist', title: 'Watchlist', open: watchlistOpen, toggle: () => setWatchlistOpen(!watchlistOpen), icon: <WatchlistIcon /> },
     ...(alertsAvailable
       ? [{ id: 'alerts', title: 'Alerts', open: alertsOpen, toggle: () => setAlertsOpen(!alertsOpen), icon: <AlarmClockIcon size={19} /> }]
       : []),
+    { id: 'analyses', title: 'Analyses', open: analysesOpen, toggle: () => setAnalysesOpen(!analysesOpen), icon: <AnalysesIcon /> },
   ];
 
   return (

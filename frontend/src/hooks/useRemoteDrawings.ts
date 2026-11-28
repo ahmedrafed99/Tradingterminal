@@ -30,7 +30,7 @@ export function useRemoteDrawings(): void {
       try {
         const message = JSON.parse(e.data);
         if (message._command === 'clearAll') {
-          clearAllRef.current();
+          clearAllRef.current((d) => !d.analysisId); // bot clears Default drawings only, never a user's other analyses
         } else if (message._command === 'remove' && message.id) {
           removeRef.current(message.id);
         } else if (message._command === 'placeOrder') {

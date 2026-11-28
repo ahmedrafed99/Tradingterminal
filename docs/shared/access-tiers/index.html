@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Access Tiers & Entitlements</title>
+<style>
+  :root{
+    --bg:#131722;--panel:#0f0f0f;--hover:#1e222d;--border:#2a2e39;
+    --text:#d1d4dc;--bright:#fff;--muted:#787b86;--dim:#434651;
+    --accent:#2962ff;--accent-text:#5b8def;--warn:#f0a830;--err:#f23645;--ok:#26a69a;
+    --guest:#787b86;--free:#5b8def;--pro:#f0a830;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
+  header{padding:28px 32px 0;max-width:1200px;margin:0 auto}
+  h1{margin:0 0 4px;font-size:24px;color:var(--bright)}
+  .sub{color:var(--muted);margin:0 0 18px}
+  nav{position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--border);padding:0 32px}
+  nav .in{max-width:1200px;margin:0 auto;display:flex;gap:4px;overflow-x:auto}
+  nav button{background:none;border:0;color:var(--muted);padding:12px 14px;font:inherit;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+  nav button:hover{color:var(--bright)}
+  nav button.active{color:var(--bright);border-color:var(--accent)}
+  main{max-width:1200px;margin:0 auto;padding:24px 32px 80px}
+  section{display:none}section.active{display:block}
+  h2{font-size:17px;color:var(--bright);margin:28px 0 10px}
+  h2:first-child{margin-top:0}
+  p.note{color:var(--muted);margin:0 0 14px;max-width:760px}
+  .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:16px}
+  .card h3{margin:0 0 2px;font-size:16px;color:var(--bright)}
+  .card .tag{font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+  .card ul{margin:10px 0 0;padding-left:18px;color:var(--text)}
+  .card li{margin:3px 0}
+  .t-guest{border-top:3px solid var(--guest)}.t-guest .tag{color:var(--guest)}
+  .t-free{border-top:3px solid var(--free)}.t-free .tag{color:var(--free)}
+  .t-pro{border-top:3px solid var(--pro)}.t-pro .tag{color:var(--pro)}
+  .badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--border);color:var(--muted);margin-left:6px;vertical-align:middle}
+  .badge.opt{color:var(--warn);border-color:#5a4318}
+  /* matrix */
+  .tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  .tools input{background:#111;border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;min-width:220px;font:inherit}
+  .chip{background:none;border:1px solid var(--border);color:var(--muted);padding:5px 11px;border-radius:14px;cursor:pointer;font:inherit;font-size:12px}
+  .chip:hover{background:var(--hover);color:var(--bright)}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:8px}
+  table{border-collapse:collapse;width:100%;min-width:720px;background:var(--panel)}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);position:sticky;top:0;background:var(--panel)}
+  th.g{color:var(--guest)}th.f{color:var(--free)}th.p{color:var(--pro)}
+  tr.cat td{background:var(--hover);color:var(--bright);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  tr:not(.cat):hover td{background:#14171f}
+  td.feat small{display:block;color:var(--muted);font-size:12px}
+  .yes{color:var(--ok);font-weight:600}.no{color:var(--dim)}.num{color:var(--bright);font-weight:600}
+  .soon{color:var(--warn)}
+  /* flow */
+  .flow{display:flex;flex-wrap:wrap;gap:0;align-items:stretch;margin:10px 0 6px}
+  .step{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 14px;flex:1 1 170px;min-width:170px;position:relative}
+  .step b{display:block;color:var(--bright);margin-bottom:2px}
+  .step span{color:var(--muted);font-size:13px}
+  .step.soft{border-color:#2d4a85}.step.hard{border-color:#7a2630}.step.go{border-color:#1d5a52}
+  .arrow{align-self:center;color:var(--dim);padding:0 8px;font-size:20px}
+  .legend{display:flex;gap:16px;color:var(--muted);font-size:12px;margin:6px 0 18px;flex-wrap:wrap}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+  /* layers */
+  .layers{display:grid;gap:10px;max-width:820px}
+  .layer{background:var(--panel);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:6px;padding:12px 16px}
+  .layer b{color:var(--bright)}.layer p{margin:3px 0 0;color:var(--muted)}
+  .layer.l1{border-left-color:var(--err)}.layer.l2{border-left-color:var(--warn)}.layer.l3{border-left-color:var(--accent)}.layer.l4{border-left-color:var(--ok)}
+  /* editable limits */
+  .limits{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .limit{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .limit label{color:var(--text)}.limit small{display:block;color:var(--muted)}
+  .limit input{width:70px;background:#111;border:1px solid var(--border);color:var(--bright);padding:6px;border-radius:6px;text-align:right;font:inherit}
+  .decisions .d{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:10px}
+  .d h3{margin:0 0 4px;font-size:15px;color:var(--bright)}
+  .d .opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .d .rec{color:var(--ok);font-size:12px;margin-left:6px}
+  code{background:#111;padding:1px 5px;border-radius:4px;font-size:12px}
+  .callout{border:1px solid #5a4318;background:#1c1608;border-radius:8px;padding:12px 16px;color:#e6c887;max-width:820px;margin:14px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Access Tiers &amp; Entitlements</h1>
+  <p class="sub">What each kind of user can do, when guests are asked to sign up, and how it is enforced. Numbers are proposed defaults — edit them live in the <b>Limits</b> tab.</p>
+</header>
+<nav><div class="in" id="tabs"></div></nav>
+<main>
+
+<section id="overview">
+  <h2>The three tiers</h2>
+  <p class="note">In software this is called <b>entitlements</b> (or feature gating / tier-based access control). One table says what each tier may do; both the frontend and the backend read it.</p>
+  <div class="grid">
+    <div class="card t-guest"><span class="tag">Tier 1</span><h3>Guest</h3>
+      <div style="color:var(--muted)">Not signed in</div>
+      <ul><li>View-only charts, all 6 exchanges</li><li>Small watchlist &amp; few drawings (browser only)</li><li>Basic indicators</li><li>Sign-up nudges at limits</li></ul></div>
+    <div class="card t-free"><span class="tag">Tier 2</span><h3>Free account</h3>
+      <div style="color:var(--muted)">Signed in</div>
+      <ul><li>Everything in Guest, higher limits</li><li>Settings, drawings, watchlist saved to account &amp; synced</li><li>Dual chart</li><li>Connect Topstep &amp; trade</li><li>Backtesting</li></ul></div>
+    <div class="card t-pro"><span class="tag">Tier 3</span><h3>Pro <span class="badge opt">optional, later</span></h3>
+      <div style="color:var(--muted)">Paid</div>
+      <ul><li>Everything in Free, highest limits</li><li>Copy trading, hedge guard</li><li>Alerts, saved layouts</li><li>Priority data rate limits</li></ul></div>
+  </div>
+  <h2>Golden rules</h2>
+  <div class="layers">
+    <div class="layer l1"><b>The server decides, the UI only reflects it.</b><p>Hiding a button is cosmetic. Every private action is refused by the server for users without permission.</p></div>
+    <div class="layer l2"><b>One permission table.</b><p>No scattered "if guest" checks. Frontend and backend read the same tier definition.</p></div>
+    <div class="layer l3"><b>Nothing hardcoded.</b><p>Every limit and timer is a setting, so you can tune without a release.</p></div>
+    <div class="layer l4"><b>Guest data and account data never mix.</b><p>Guest = browser only. Account = database only. They meet once: first sign-in copies guest data into an empty account.</p></div>
+  </div>
+</section>
+
+<section id="matrix">
+  <h2>Entitlement matrix</h2>
+  <p class="note">Filter by category or search. This is the single source of truth to review before building.</p>
+  <div class="tools"><input id="q" placeholder="Search a feature…"><span id="cats"></span></div>
+  <div class="tablewrap"><table><thead><tr><th>Feature</th><th class="g">Guest</th><th class="f">Free account</th><th class="p">Pro (later)</th></tr></thead><tbody id="mx"></tbody></table></div>
+</section>
+
+<section id="journey">
+  <h2>Guest journey</h2>
+  <p class="note">Mix of soft nudges and hard walls. The sign-up popup appears at the moments the user wants something, not on a blind timer.</p>
+  <div class="flow">
+    <div class="step go"><b>1. First visit</b><span>Device ID created and stored. Full chart, no popup.</span></div><div class="arrow">→</div>
+    <div class="step soft"><b>2. ~10 min active</b><span>Soft banner: "Sign in to save your work". Dismissible.</span></div><div class="arrow">→</div>
+    <div class="step hard"><b>3. Hits a limit</b><span>11th watchlist symbol, 21st drawing, dual chart… sign-up popup.</span></div><div class="arrow">→</div>
+    <div class="step hard"><b>4. Return visits</b><span>After ~3 sessions / days: popup required to continue (optional wall).</span></div><div class="arrow">→</div>
+    <div class="step go"><b>5. Signs up</b><span>Guest data copied into the new account. Limits lift.</span></div>
+  </div>
+  <div class="legend"><span><i class="dot" style="background:var(--ok)"></i>no friction</span><span><i class="dot" style="background:#2d4a85"></i>soft nudge (dismissible)</span><span><i class="dot" style="background:#7a2630"></i>hard wall (sign-up needed)</span></div>
+  <h2>Popup rules</h2>
+  <div class="grid">
+    <div class="card"><h3>Blocking popup</h3><ul><li>Shown once per session</li><li>Dismiss = returns after ~5 min</li><li>After hard wall: charts dimmed/frozen until sign-in</li></ul></div>
+    <div class="card"><h3>Visitor identity</h3><ul><li>Random device ID in the browser + light fingerprint + IP</li><li>Visit count kept on the <b>server</b>, so clearing storage doesn't fully reset it</li><li>MAC address is not possible from a website</li><li>A nudge, not security — the account is the real enforcement</li></ul></div>
+    <div class="card"><h3>Copy tone</h3><ul><li>"Sign in to get more", never an error</li><li>Say what they unlock</li><li>Keep their work visible behind the popup</li></ul></div>
+  </div>
+</section>
+
+<section id="enforce">
+  <h2>How the two modes stay separate</h2>
+  <p class="note">Four layers. A request must pass all of them; the first one is the one that actually protects you.</p>
+  <div class="layers">
+    <div class="layer l1"><b>1 · Server routes</b><p>Public market data lives on its own open prefix. Trading, broker, settings and backtest routes require a session and answer 401 to guests.</p></div>
+    <div class="layer l2"><b>2 · Server limits</b><p>The server rejects any save over the tier's cap (watchlist size, drawings, indicators) even if the UI was bypassed.</p></div>
+    <div class="layer l3"><b>3 · Shared tier table</b><p>One definition of guest / free / pro, read by frontend and backend. Adding a tier or changing a limit = edit one place.</p></div>
+    <div class="layer l4"><b>4 · UI reflects it</b><p>Locked features show a lock + upgrade prompt. Never the only protection.</p></div>
+  </div>
+  <h2>Storage boundary</h2>
+  <div class="grid">
+    <div class="card"><h3>Guest</h3><ul><li>Settings in the browser only</li><li>Server settings route → 401</li><li>Sign-out wipes browser copy</li></ul></div>
+    <div class="card"><h3>Account</h3><ul><li>One settings document per user in the database</li><li>Synced across devices</li><li>Account values win on sign-in to an existing account</li></ul></div>
+    <div class="card"><h3>The one crossing</h3><ul><li>First sign-in into an empty account seeds it from the guest's browser data</li><li>Nothing else crosses</li></ul></div>
+  </div>
+  <h2>Test checklist</h2>
+  <div class="callout">Call every private route as a guest and expect 401. Run it whenever a route is added. Also: exceed each guest limit and expect a rejection, not a silent save.</div>
+</section>
+
+<section id="limits">
+  <h2>Limits &amp; timers</h2>
+  <p class="note">Live-editing here updates the matrix and journey (this page only). These become configuration values in the app.</p>
+  <h3 style="color:var(--bright);font-size:14px">Guest limits</h3>
+  <div class="limits" id="lim-guest"></div>
+  <h3 style="color:var(--bright);font-size:14px;margin-top:20px">Nudge timers</h3>
+  <div class="limits" id="lim-timer"></div>
+  <h3 style="color:var(--bright);font-size:14px;margin-top:20px">Free account limits</h3>
+  <div class="limits" id="lim-free"></div>
+</section>
+
+<section id="decisions">
+  <h2>Open decisions</h2>
+  <p class="note">Click an option to record your choice (saved in this browser).</p>
+  <div class="decisions" id="dec"></div>
+</section>
+
+</main>
+<script>
+/* ---------- DATA (single source for this page) ---------- */
+var LIM = {
+  guestWatchlist:{label:"Guest · watchlist symbols",v:10,hint:"max symbols"},
+  guestDrawings:{label:"Guest · drawings",v:20,hint:"total"},
+  guestIndicators:{label:"Guest · indicators per chart",v:3,hint:"per chart"},
+  guestRate:{label:"Guest · history requests",v:60,hint:"per minute per visitor"},
+  softMin:{label:"Soft banner after",v:10,hint:"minutes active"},
+  wallVisits:{label:"Hard wall after",v:3,hint:"sessions / days"},
+  snooze:{label:"Popup snooze",v:5,hint:"minutes"},
+  freeWatchlist:{label:"Free · watchlist symbols",v:50,hint:"max symbols"},
+  freeDrawings:{label:"Free · drawings",v:500,hint:"total"},
+  freeIndicators:{label:"Free · indicators per chart",v:10,hint:"per chart"}
+};
+var L=function(k){return LIM[k].v};
+function FEATURES(){return [
+ {c:"Market data",f:"View-only charts (6 exchanges)",d:"Binance, Bybit, OKX, Coinbase, Kraken, Hyperliquid",g:"yes",r:"yes",p:"yes"},
+ {c:"Market data",f:"Timeframes & chart settings",g:"yes",r:"yes",p:"yes"},
+ {c:"Market data",f:"History request rate",g:L("guestRate")+" / min",r:"Higher",p:"Highest"},
+ {c:"Market data",f:"Order-book depth / footprint",d:"Not built yet",g:"soon",r:"soon",p:"soon"},
+ {c:"Chart tools",f:"Indicators per chart",g:L("guestIndicators"),r:L("freeIndicators"),p:"Unlimited"},
+ {c:"Chart tools",f:"Drawings",g:L("guestDrawings"),r:L("freeDrawings"),p:"Unlimited"},
+ {c:"Chart tools",f:"Dual chart",g:"no",r:"yes",p:"yes"},
+ {c:"Chart tools",f:"News markers",g:"yes",r:"yes",p:"yes"},
+ {c:"Personalisation",f:"Watchlist size",g:L("guestWatchlist"),r:L("freeWatchlist"),p:"Unlimited"},
+ {c:"Personalisation",f:"Settings saved to account",d:"Guests: browser only",g:"no",r:"yes",p:"yes"},
+ {c:"Personalisation",f:"Sync across devices",g:"no",r:"yes",p:"yes"},
+ {c:"Personalisation",f:"Saved layouts / presets",g:"no",r:"yes",p:"yes"},
+ {c:"Personalisation",f:"Alerts",d:"If added",g:"no",r:"soon",p:"yes"},
+ {c:"Trading",f:"Connect Topstep & trade",g:"no",r:"yes",p:"yes"},
+ {c:"Trading",f:"Order panel, bracket orders, risk guard",g:"no",r:"yes",p:"yes"},
+ {c:"Trading",f:"Backtesting",g:"no",r:"yes",p:"yes"},
+ {c:"Advanced",f:"Copy trading (account copier)",g:"no",r:"no",p:"yes"},
+ {c:"Advanced",f:"Hedge detection",g:"no",r:"no",p:"yes"},
+ {c:"Advanced",f:"Journal / stats dashboard",g:"no",r:"yes",p:"yes"}
+];}
+var DECISIONS=[
+ {id:"wall",t:"Hard visit-based wall from day one?",d:"Require sign-up after N return visits.",o:["Yes, from day one","Soft nudges + limit popups first (recommended)"],rec:1},
+ {id:"pro",t:"Will there be a paid tier later?",d:"If yes, build the table with three tiers now — cheap now, painful to retrofit.",o:["Yes, plan for Pro (recommended)","No, two tiers only"],rec:0},
+ {id:"after",t:"What happens after the hard wall?",d:"What the guest sees when blocked.",o:["Charts dimmed until sign-in","Charts frozen on last bar","Full block screen"],rec:0},
+ {id:"copyfree",t:"Copy trading & hedge guard tier",d:"Which tier gets the broker-heavy features.",o:["Pro only (recommended)","Free account too"],rec:0}
+];
+
+/* ---------- STATE (persisted: refresh keeps tab + scroll) ---------- */
+var KEY="tiers-ui";
+function load(){try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}}
+var S=load();S.tab=S.tab||"overview";S.cat=S.cat||"All";S.q=S.q||"";
+try{var pd=JSON.parse(localStorage.getItem(KEY+"-d")||"null");if(pd)for(var k in pd)if(LIM[k])LIM[k].v=pd[k]}catch(e){}
+var DEC={};try{DEC=JSON.parse(localStorage.getItem(KEY+"-dec")||"{}")}catch(e){}
+function save(){try{S.y=window.scrollY;sessionStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+history.scrollRestoration="manual";
+
+/* ---------- RENDER ---------- */
+var TABS=[["overview","Overview"],["matrix","Entitlement matrix"],["journey","Guest journey"],["enforce","Enforcement"],["limits","Limits"],["decisions","Open decisions"]];
+function renderTabs(){
+  document.getElementById("tabs").innerHTML=TABS.map(function(t){return '<button data-t="'+t[0]+'" class="'+(S.tab===t[0]?"active":"")+'">'+t[1]+'</button>'}).join("");
+  TABS.forEach(function(t){document.getElementById(t[0]).classList.toggle("active",S.tab===t[0])});
+}
+function cell(v){
+  if(v==="yes")return '<span class="yes">✓ Included</span>';
+  if(v==="no")return '<span class="no">— Not included</span>';
+  if(v==="soon")return '<span class="soon">Planned</span>';
+  return '<span class="num">'+v+'</span>';
+}
+function renderMatrix(){
+  var F=FEATURES(),cats=["All"].concat(F.map(function(x){return x.c}).filter(function(v,i,a){return a.indexOf(v)===i}));
+  document.getElementById("cats").innerHTML=cats.map(function(c){return '<button class="chip '+(S.cat===c?"on":"")+'" data-c="'+c+'">'+c+'</button>'}).join(" ");
+  var q=S.q.toLowerCase(),last="",h="";
+  F.filter(function(x){return (S.cat==="All"||x.c===S.cat)&&(!q||(x.f+" "+(x.d||"")).toLowerCase().indexOf(q)>-1)}).forEach(function(x){
+    if(x.c!==last){h+='<tr class="cat"><td colspan="4">'+x.c+'</td></tr>';last=x.c}
+    h+='<tr><td class="feat">'+x.f+(x.d?'<small>'+x.d+'</small>':'')+'</td><td>'+cell(x.g)+'</td><td>'+cell(x.r)+'</td><td>'+cell(x.p)+'</td></tr>';
+  });
+  document.getElementById("mx").innerHTML=h||'<tr><td colspan="4" style="color:var(--muted)">No match.</td></tr>';
+  document.getElementById("q").value=S.q;
+}
+function renderLimits(){
+  [["lim-guest",["guestWatchlist","guestDrawings","guestIndicators","guestRate"]],["lim-timer",["softMin","wallVisits","snooze"]],["lim-free",["freeWatchlist","freeDrawings","freeIndicators"]]].forEach(function(g){
+    document.getElementById(g[0]).innerHTML=g[1].map(function(k){return '<div class="limit"><label>'+LIM[k].label+'<small>'+LIM[k].hint+'</small></label><input type="number" min="0" data-k="'+k+'" value="'+LIM[k].v+'"></div>'}).join("");
+  });
+}
+function renderJourney(){
+  var s=document.querySelectorAll("#journey .step");
+  s[1].querySelector("span").textContent='Soft banner: "Sign in to save your work". Dismissible. (after ~'+L("softMin")+' min active)';
+  s[2].querySelector("span").textContent="Over "+L("guestWatchlist")+" watchlist symbols, "+L("guestDrawings")+" drawings, "+L("guestIndicators")+" indicators, or dual chart → sign-up popup.";
+  s[3].querySelector("span").textContent="After ~"+L("wallVisits")+" sessions / days: popup required to continue (optional wall).";
+}
+function renderDec(){
+  document.getElementById("dec").innerHTML=DECISIONS.map(function(d){
+    return '<div class="d"><h3>'+d.t+'</h3><div style="color:var(--muted)">'+d.d+'</div><div class="opts">'+d.o.map(function(o,i){return '<button class="chip '+(DEC[d.id]===i?"on":"")+'" data-d="'+d.id+'" data-i="'+i+'">'+o+'</button>'}).join("")+'</div></div>';
+  }).join("");
+}
+function renderAll(){renderTabs();renderMatrix();renderLimits();renderJourney();renderDec();save()}
+
+/* ---------- EVENTS ---------- */
+document.addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  if(b.dataset.t){S.tab=b.dataset.t;renderAll();window.scrollTo(0,0)}
+  else if(b.dataset.c){S.cat=b.dataset.c;renderAll()}
+  else if(b.dataset.d){DEC[b.dataset.d]=+b.dataset.i;try{localStorage.setItem(KEY+"-dec",JSON.stringify(DEC))}catch(x){}renderDec()}
+});
+document.getElementById("q").addEventListener("input",function(e){S.q=e.target.value;renderMatrix();save()});
+document.addEventListener("input",function(e){
+  var k=e.target.dataset&&e.target.dataset.k;if(!k)return;
+  LIM[k].v=Math.max(0,+e.target.value||0);
+  var o={};for(var x in LIM)o[x]=LIM[x].v;try{localStorage.setItem(KEY+"-d",JSON.stringify(o))}catch(z){}
+  renderMatrix();renderJourney();
+});
+var t;window.addEventListener("scroll",function(){clearTimeout(t);t=setTimeout(save,150)});
+window.addEventListener("pagehide",save);
+
+renderAll();
+window.scrollTo(0,S.y||0);
+</script>
+</body>
+</html>

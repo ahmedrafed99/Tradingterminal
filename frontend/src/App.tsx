@@ -30,6 +30,7 @@ import { isViewOnlyContract } from './utils/viewOnly';
 import { AuthModal } from './components/auth/AuthModal';
 import { WatchlistPanel } from './components/watchlist/WatchlistPanel';
 import { AlertsPanel } from './components/alerts/AlertsPanel';
+import { AnalysesPanel } from './components/analyses/AnalysesPanel';
 import { RightRail } from './components/side-panel/RightRail';
 import { useIdentitySession } from './hooks/useIdentitySession';
 import { useAlertsSync } from './hooks/useAlertsSync';
@@ -351,6 +352,7 @@ export default function App() {
         )}
         <WatchlistPanel />
         <AlertsPanel />
+        <AnalysesPanel />
         <RightRail />
       </main>
 

@@ -24,6 +24,7 @@ import { useChartWidgets } from './hooks/useChartWidgets';
 import { useBacktestTradeMarkers } from './hooks/useBacktestTradeMarkers';
 import { useChartBars } from './hooks/useChartBars';
 import { useChartDrawings } from './hooks/useChartDrawings';
+import { AnalysisLabel } from '../analyses/AnalysisLabel';
 import { useChartContextMenu } from './hooks/useChartContextMenu';
 import { ChartContextMenu, type ChartMenuAlert } from './ChartContextMenu';
 import { useAlertLines, formatAlertPrice } from './hooks/useAlertLines';
@@ -326,8 +327,8 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   useBacktestTradeMarkers(refs, chartId);
   const { loading, error } = useChartBars(refs, chartId, contract, timeframe, backtestConfig);
 
-  useChartDrawings(refs, contract);
-  useNewsEvents(refs, contract);
+  const analysisId = useChartDrawings(refs, contract, chartId);
+  useNewsEvents(refs, contract, analysisId);
 
   // -- Apply chart settings (bar colors, background) from store --
   const chartSettings = useStore((s) => s.chartSettings);
@@ -482,6 +483,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
             )}
           </div>
           <MarketStatusBadge contract={contract} />
+          {chartId !== 'backtest' && <AnalysisLabel chartIndex={chartId} contract={contract} analysisId={analysisId} />}
           <div
             ref={ohlcRef}
             className="text-xs font-medium leading-tight overflow-hidden whitespace-nowrap min-w-0"
@@ -596,7 +598,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
           <line x1="11" y1="2" x2="11" y2="12" stroke="var(--color-text)" strokeWidth="2" strokeLinecap="round"/>
         </svg>
       </button>
-      <DrawingEditToolbar contractId={contract ? String(contract.id) : undefined} containerRef={containerRef} />
+      <DrawingEditToolbar contractId={contract ? String(contract.id) : undefined} analysisId={analysisId} containerRef={containerRef} />
       <ChartSettingsButton chartRef={chartRef} containerRef={containerRef} viewOnly={viewOnly} />
       {menuState && (
         <ChartContextMenu

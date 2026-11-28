@@ -138,7 +138,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
         strokeWidth: fdDef?.strokeWidth ?? 2,
         lineStyle: fdDef?.lineStyle ?? 'solid',
         text: null,
-        contractId: String(contract.id),
+        ...ctx.scope!,
       });
       useStore.getState().setSelectedDrawingIds([createdId]);
     }
@@ -185,7 +185,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
             showBarValues: frvpDef?.showBarValues,
             valuesBgColor: frvpDef?.valuesBgColor ?? 'rgba(0,0,0,0.55)',
             text: null,
-            contractId: String(contract.id),
+            ...ctx.scope!,
           });
           useStore.getState().setActiveTool('select');
           useStore.getState().setSelectedDrawingIds([createdId]);
@@ -219,7 +219,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
             showBarValues: frvpDef?.showBarValues,
             valuesBgColor: frvpDef?.valuesBgColor ?? 'rgba(0,0,0,0.55)',
             text: null,
-            contractId: String(contract.id),
+            ...ctx.scope!,
           });
           useStore.getState().setActiveTool('select');
           useStore.getState().setSelectedDrawingIds([createdId]);
@@ -279,7 +279,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
             negativeMasterColor: fibDef?.negativeMasterColor,
             levels: fibDef?.levels ?? DEFAULT_FIB_LEVELS.map((l) => ({ ...l })),
             text: null,
-            contractId: String(contract.id),
+            ...ctx.scope!,
           });
           useStore.getState().setActiveTool('select');
           useStore.getState().setSelectedDrawingIds([createdId]);
@@ -361,7 +361,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
           middleLineColor: rectDef?.middleLineColor,
           middleLineStyle: rectDef?.middleLineStyle ?? 'dashed',
           text: null,
-          contractId: String(contract.id),
+          ...ctx.scope!,
         });
       }
       state.rectCreation = null;
@@ -442,7 +442,7 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
         lineStyle: ovalDef?.lineStyle ?? 'solid',
         fillColor: ovalDef?.fillColor ?? DEFAULT_OVAL_FILL,
         text: null,
-        contractId: String(contract.id),
+        ...ctx.scope!,
       });
     }
   }

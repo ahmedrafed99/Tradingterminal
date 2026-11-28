@@ -4,7 +4,9 @@ import type { Contract } from '../../../services/marketDataService';
 import { useStore } from '../../../store/useStore';
 import { DEFAULT_HLINE_COLOR, DEFAULT_VLINE_COLOR } from '../../../types/drawing';
 import { snapPriceToOHLC, snapPriceToOHLCByTime } from '../drawings/magnetSnap';
-import type { ChartRefs } from './types';
+import type { ChartRefs, ChartId } from './types';
+import { drawingScopeFields, drawingsOfAnalysis } from '../../../analyses/analysisScope';
+import { useChartAnalysisId } from '../../../analyses/useChartAnalysisId';
 import { CROSSHAIR_CURSOR, createDrawingState, getMousePos } from './drawingInteraction';
 import type { DrawingContext } from './drawingInteraction';
 import {
@@ -27,7 +29,10 @@ import {
   onHandleHover,
 } from './drawingInputHandlers';
 
-export function useChartDrawings(refs: ChartRefs, contract: Contract | null): void {
+/** Draws and edits the drawings of the analysis this chart shows; returns that analysis id. */
+export function useChartDrawings(refs: ChartRefs, contract: Contract | null, chartId: ChartId): string | null {
+  const analysisId = useChartAnalysisId(chartId, contract);
+
   // -- Drawings: sync store → primitive + click handling --
   useEffect(() => {
     const chart = refs.chart.current;
@@ -39,7 +44,8 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null): vo
     const state = createDrawingState();
     const container = refs.container.current!;
 
-    const ctx: DrawingContext = { chart, series, container, primitive, contract, refs, state };
+    const scope = contract ? drawingScopeFields(String(contract.id), analysisId) : null;
+    const ctx: DrawingContext = { chart, series, container, primitive, contract, scope, refs, state };
 
     // Register callback so DrawingsPrimitive can sync range-mode FRVP bounds back to the store
     primitive.setOnRangeBoundsUpdate((id, pMin, pMax) => {
@@ -48,20 +54,12 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null): vo
 
     // Sync drawings from store on every render
     const storeState = useStore.getState();
-    const contractId = contract?.id;
-    const filtered = contractId != null
-      ? storeState.drawings.filter((d) => String(d.contractId) === String(contractId))
-      : [];
-    primitive.setDrawings(filtered, storeState.selectedDrawingIds);
+    primitive.setDrawings(drawingsOfAnalysis(storeState.drawings, analysisId), storeState.selectedDrawingIds);
 
     // Subscribe to store changes for live sync
     const unsub = useStore.subscribe((storeState, prev) => {
       if (storeState.drawings !== prev.drawings || storeState.selectedDrawingIds !== prev.selectedDrawingIds) {
-        const cid = contract?.id;
-        const contractDrawings = cid != null
-          ? storeState.drawings.filter((drawing) => String(drawing.contractId) === String(cid))
-          : [];
-        primitive.setDrawings(contractDrawings, storeState.selectedDrawingIds);
+        primitive.setDrawings(drawingsOfAnalysis(storeState.drawings, analysisId), storeState.selectedDrawingIds);
       }
     });
 
@@ -124,7 +122,7 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null): vo
           strokeWidth: def?.strokeWidth ?? 1,
           lineStyle: def?.lineStyle ?? 'solid',
           text: null,
-          contractId: String(contract.id),
+          ...scope!,
           startTime: clickTime ? (clickTime as number) : 0,
           extendLeft: false,
         });
@@ -146,7 +144,7 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null): vo
           strokeWidth: def?.strokeWidth ?? 1,
           lineStyle: def?.lineStyle ?? 'solid',
           text: null,
-          contractId: String(contract.id),
+          ...scope!,
         });
         setActiveTool('select');
         setSelectedDrawingIds([id]);
@@ -386,5 +384,7 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null): vo
       if (moveRafId) cancelAnimationFrame(moveRafId);
       container.style.cursor = '';
     };
-  }, [contract]);
+  }, [contract, analysisId]);
+
+  return analysisId;
 }

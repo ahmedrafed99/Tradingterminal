@@ -13,7 +13,6 @@ import { CopyIcon } from '../icons/CopyIcon';
 import { PencilIcon } from '../icons/PencilIcon';
 import { DownloadIcon } from '../icons/DownloadIcon';
 import { FolderIcon } from '../icons/FolderIcon';
-import { LinkIcon } from '../icons/LinkIcon';
 import { RefreshIcon } from '../icons/RefreshIcon';
 import { SECTION_LABEL, SELECTED_TEXT } from '../../constants/styles';
 import { formatKeyCombo, getEffectiveShortcuts, matchesShortcut } from '../../constants/shortcuts';
@@ -27,6 +26,7 @@ import { NameModal } from '../shared/NameModal';
 import { isTyping } from '../../utils/dom';
 import { OpenLayoutModal } from './OpenLayoutModal';
 import { UnsavedChangesModal } from './UnsavedChangesModal';
+import { ShareLinkRow, useFlash } from './ShareLinkRow';
 
 const RECENT_COUNT = 5;
 
@@ -62,6 +62,8 @@ export function LayoutTemplatesMenu() {
   const [nameDialog, setNameDialog] = useState<NameDialog | null>(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
+  const [copyRequest, setCopyRequest] = useState(0);
+  const [shareUpdated, flashShareUpdated] = useFlash();
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, open, () => setOpen(false));
 
@@ -90,21 +92,13 @@ export function LayoutTemplatesMenu() {
     if (!active) return;
     if (!on) { await unshareTemplate(active.id); return; }
     const token = await shareTemplate(active.id);
-    if (token) copyLink(token);
-  }
-
-  function copyLink(token: string) {
-    navigator.clipboard?.writeText(shareUrl(token)).then(
-      () => addToast({ kind: 'success', title: 'Share link copied', duration: 3000 }),
-      () => addToast({ kind: 'info', title: 'Share link', detail: shareUrl(token), duration: null }),
-    );
+    if (token) setCopyRequest((n) => n + 1); // the link row copies it and shows "Copied"
   }
 
   async function refreshShare() {
     if (!active) return;
-    setOpen(false);
     const token = await shareTemplate(active.id);
-    if (token) addToast({ kind: 'success', title: 'Shared copy updated', duration: 3000 });
+    if (token) flashShareUpdated();
   }
 
   function download() {
@@ -161,11 +155,15 @@ export function LayoutTemplatesMenu() {
               label={<span style={{ fontSize: 13 }}>Share layout</span>}
             />
           </div>
+          <ShareLinkRow url={active?.shareToken ? shareUrl(active.shareToken) : null} copyRequest={copyRequest} />
           {active?.shareToken && (
-            <>
-              <MenuItem icon={<LinkIcon />} onClick={() => { setOpen(false); copyLink(active.shareToken!); }}>Copy share link</MenuItem>
-              <MenuItem icon={<RefreshIcon />} onClick={() => { void refreshShare(); }}>Update shared copy</MenuItem>
-            </>
+            <MenuItem
+              icon={<RefreshIcon />}
+              onClick={() => { void refreshShare(); }}
+              hint={<span className={`text-(--color-buy) transition-opacity ${shareUpdated ? 'opacity-100' : 'opacity-0'}`}>Updated ✓</span>}
+            >
+              Update shared copy
+            </MenuItem>
           )}
           <div className="border-t border-(--color-border) my-1" />
           <MenuItem icon={<CopyIcon />} onClick={() => { setOpen(false); setNameDialog({ kind: 'copy' }); }}>Make a copy…</MenuItem>

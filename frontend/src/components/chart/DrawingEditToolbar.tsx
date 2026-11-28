@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useStore } from '../../store/useStore';
 import { RADIUS, SHADOW, Z } from '../../constants/layout';
 import type { Drawing, HLineTemplate, LineStyle, RectDrawing, FRVPDrawing, FibDrawing } from '../../types/drawing';
+import { drawingAnalysisId } from '../../analyses/analysisScope';
 import { ColorPopover } from './ColorPopover';
 import { TextPopover } from './toolbar/TextPopover';
 import { StrokePopover } from './toolbar/StrokePopover';
@@ -63,6 +64,8 @@ function GripIcon() {
 
 interface DrawingEditToolbarProps {
   contractId: string | undefined;
+  /** Analysis this chart shows; only its selected drawings get the toolbar here. */
+  analysisId: string | null;
   containerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -74,6 +77,7 @@ export function DrawingEditToolbar(props: DrawingEditToolbarProps) {
 
 function DrawingEditToolbarInner({
   contractId,
+  analysisId,
   containerRef,
 }: DrawingEditToolbarProps) {
   const selectedIds = useStore((s) => s.selectedDrawingIds);
@@ -132,8 +136,8 @@ function DrawingEditToolbarInner({
 
   const isMulti = selectedIds.length > 1;
   const selectedId = selectedIds.length === 1 ? selectedIds[0] : null;
-  const drawing = selectedId ? drawings.find((item) => item.id === selectedId && item.contractId === contractId) : null;
-  const multiDrawings = isMulti ? drawings.filter((item) => selectedIds.includes(item.id) && item.contractId === contractId) : [];
+  const drawing = selectedId ? drawings.find((item) => item.id === selectedId && drawingAnalysisId(item) === analysisId) : null;
+  const multiDrawings = isMulti ? drawings.filter((item) => selectedIds.includes(item.id) && drawingAnalysisId(item) === analysisId) : [];
 
   useEffect(() => {
     if (!pendingDrawingSettingsOpen) return;

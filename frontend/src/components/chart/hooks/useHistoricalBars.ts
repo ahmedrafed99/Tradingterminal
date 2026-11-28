@@ -17,6 +17,7 @@ import {
 } from '../barUtils';
 import type { ChartRefs, ChartId } from './types';
 import { debugLog } from '../../../utils/debugLog';
+import { instrumentKeyOf } from '../../../analyses/analysisScope';
 import { buildVolumeAtPrice } from '../drawings/frvpRangeVolume';
 import { earliestTimeOfDrawings } from '../drawings/drawingTimes';
 import { expandWindowStart, initialWindowStart, nextChartFrame, windowCandles } from '../barWindow';
@@ -471,7 +472,7 @@ export function useHistoricalBars(
         // those can still be positioned. refs.bars keeps the full history.
         const pendingDrill = useStore.getState().pendingDrillTarget;
         const drawingsAnchor = earliestTimeOfDrawings(
-          useStore.getState().drawings.filter((d) => d.contractId === contract!.id),
+          useStore.getState().drawings.filter((d) => instrumentKeyOf(String(d.contractId)) === instrumentKeyOf(String(contract!.id))),
         );
         const drillAnchor = pendingDrill && pendingDrill.chartId === chartId ? pendingDrill.time : null;
         // A timeframe switch restores the previous scroll offset, counted in bars

@@ -6,7 +6,8 @@ import { fetchHolidays } from '../../../services/holidayService';
 import { setHolidays } from '../../../utils/marketHours';
 import type { ChartRefs } from './types';
 import { COLOR_NEWS_EVENT } from '../../../constants/colors';
-import type { VLineDrawing } from '../../../types/drawing';
+import type { Drawing, VLineDrawing } from '../../../types/drawing';
+import { drawingAnalysisId, drawingScopeFields } from '../../../analyses/analysisScope';
 import { NEWS_MARKER_RADIUS, NEWS_BOTTOM_OFFSET } from '../primitives/NewsEventsPrimitive';
 
 /** News + holidays are shared by every chart in the layout — fetch them once per page load. */
@@ -22,7 +23,9 @@ function loadNewsOnce(): void {
   });
 }
 
-export function useNewsEvents(refs: ChartRefs, contract: Contract | null): void {
+export function useNewsEvents(refs: ChartRefs, contract: Contract | null, analysisId: string | null): void {
+  const analysisRef = useRef(analysisId);
+  analysisRef.current = analysisId;
   // Latest instrument of this chart, read by the marker click handler
   const contractRef = useRef(contract);
   useEffect(() => { contractRef.current = contract; }, [contract]);
@@ -66,10 +69,11 @@ export function useNewsEvents(refs: ChartRefs, contract: Contract | null): void 
       const contract = contractRef.current;
       if (!contract) return;
       const contractId = String(contract.id);
+      const inChart = (d: Drawing) => drawingAnalysisId(d) === analysisRef.current;
 
       if (timeUnixSec === null) {
         drawings
-          .filter(d => d.type === 'vline' && d.contractId === contractId && d.color === COLOR_NEWS_EVENT)
+          .filter(d => d.type === 'vline' && inChart(d) && d.color === COLOR_NEWS_EVENT)
           .forEach(d => removeDrawing(d.id));
         return;
       }
@@ -77,7 +81,7 @@ export function useNewsEvents(refs: ChartRefs, contract: Contract | null): void 
       const existing = drawings.find(
         (d): d is VLineDrawing =>
           d.type === 'vline' &&
-          d.contractId === contractId &&
+          inChart(d) &&
           d.color === COLOR_NEWS_EVENT &&
           (d as VLineDrawing).time === timeUnixSec,
       );
@@ -92,7 +96,7 @@ export function useNewsEvents(refs: ChartRefs, contract: Contract | null): void 
           strokeWidth: 1,
           lineStyle: 'dashed',
           text: null,
-          contractId,
+          ...drawingScopeFields(contractId, analysisRef.current),
           bottomPad: NEWS_BOTTOM_OFFSET + NEWS_MARKER_RADIUS * 2,
         });
       }

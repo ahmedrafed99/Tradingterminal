@@ -66,7 +66,8 @@ interface DrawingBase {
   strokeWidth: number;    // 1-4
   lineStyle: LineStyle;   // 'solid' | 'dashed' | 'dotted'
   text: DrawingText | null;
-  contractId: string;     // scope per instrument
+  contractId: string;     // contract it was drawn on
+  analysisId?: string;    // analysis it belongs to; missing = Default (docs/shared/analyses/)
 }
 
 type LineStyle = 'solid' | 'dashed' | 'dotted';
@@ -136,7 +137,7 @@ Constants: `DEFAULT_HLINE_COLOR = '#787b86'`, `DEFAULT_VLINE_COLOR = '#787b86'`,
 | File | Lines | Purpose |
 |------|-------|---------|
 | `frontend/src/components/chart/DrawingToolbar.tsx` | ~180 | Collapsible left-edge sidebar (hline, vline, rect, oval, arrowpath, ruler, freedraw) — rendered once in `ChartArea`, not per chart |
-| `frontend/src/components/chart/DrawingEditToolbar.tsx` | ~680 | Floating edit popup with color, text, stroke, template, delete — scoped per chart via `contractId` prop |
+| `frontend/src/components/chart/DrawingEditToolbar.tsx` | ~680 | Floating edit popup with color, text, stroke, template, delete — scoped per chart via `analysisId` prop |
 
 ### Primitive Renderers
 
@@ -184,7 +185,7 @@ interface DrawingsState {
   updateDrawing: (id: string, patch: Partial<Drawing>, skipUndo?: boolean) => void;
   removeDrawing: (id: string) => void;             // also filters from selectedDrawingIds
   removeDrawings: (ids: string[]) => void;         // bulk delete, single 'bulkRemove' undo entry
-  clearAllDrawings: () => void;                    // removes all drawings, undoable via Ctrl+Z
+  clearAllDrawings: (which?) => void;              // removes matching drawings (toolbar: selected chart's analysis), undoable via Ctrl+Z
   pushDrawingUndo: (entry: UndoEntry) => void;
   undoDrawing: () => void;                         // Ctrl+Z — pops last entry and reverses it
   toggleMagnet: () => void;                        // toggles magnetEnabled
@@ -237,7 +238,7 @@ All icons are TradingView-style filled SVGs (28×28 viewBox scaled to 22×22) wi
 
 ### DrawingEditToolbar
 
-Floating toolbar positioned above the selected drawing, rendered per chart instance inside `CandlestickChart.tsx`. Each instance receives a `contractId` prop and only displays when the selected drawing's `contractId` matches — this prevents the popover from appearing on both charts in dual mode. Dark theme (`#1e222d` background, `#2a2e39` border, 8px border-radius, `0 4px 16px` shadow).
+Floating toolbar positioned above the selected drawing, rendered per chart instance inside `CandlestickChart.tsx`. Each instance receives an `analysisId` prop and only displays when the selected drawing belongs to that analysis — this prevents the popover from appearing on both charts in dual mode. Dark theme (`#1e222d` background, `#2a2e39` border, 8px border-radius, `0 4px 16px` shadow).
 
 **Layout:** `[ Pencil+color | Fill bucket | T ] | [ ─ 2px ] | [ Extend toggle ] | [ Template v ] | [ Trash ]`
 
@@ -651,7 +652,7 @@ interface MarkerDrawing extends DrawingBase {
 
 Drawings and hline templates are persisted to localStorage via Zustand's `persist` middleware (key: `chart-store`). The `partialize` function includes `drawings`, `drawingToolbarOpen`, and `hlineTemplates`.
 
-Each drawing stores a `contractId` to scope it per instrument. When rendering, drawings are filtered: `drawings.filter(d => d.contractId === String(contract.id))`.
+Each drawing belongs to an **analysis** (see `docs/shared/analyses/`). A chart shows the drawings of its analysis: `drawingsOfAnalysis(drawings, analysisId)` from `frontend/src/analyses/analysisScope.ts`. Drawings without `analysisId` belong to the instrument's Default analysis. Instruments are matched by `instrumentKeyOf()`: futures by symbol root, so drawings survive the contract roll. New drawings get their scope from `ctx.scope` (`drawingScopeFields`).
 
 ---
 

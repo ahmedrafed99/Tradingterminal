@@ -34,6 +34,7 @@ docs/
 │   ├── chart-screenshot/      — Screenshot capture + clipboard
 │   ├── chart-layout/          — Multi-chart layouts (1–16 charts) + sync
 │   ├── layout-templates/      — Saved layout templates, share links, chart data download
+│   ├── analyses/              — (Planned) Separate analyses per instrument, each shareable with roles + live editing
 │   ├── drawing-tools/         — HLine, oval, arrow path, free draw, renderers, templates
 │   │   └── undo/              — Ctrl+Z undo stack for drawings
 │   ├── order-panel/           — Order entry sidebar, market/limit, buy/sell, symbol blacklist
@@ -88,6 +89,7 @@ docs/
 | Per-account saved settings / drawings / watchlist (database, guests vs signed-in) | `docs/shared/settings-persistence/` |
 | User accounts: sign-up, sign-in, Google, email confirmation, password reset | `docs/shared/accounts/` |
 | Enabling Google sign-in / real email / running accounts locally | `docs/shared/accounts/` → Running locally |
+| Guest vs signed-in vs Pro: tiers, limits, sign-up popup timing, enforcement plan (design page, open `index.html`) | `docs/shared/access-tiers/index.html` |
 | Going live: hosting setup + pre-launch checklist | `docs/deployment-checklist.md` (what to build: `DEPLOYMENT_PLAN.md`) |
 | ProjectX connection / API credentials       | `docs/futures/api-settings/` |
 | **Backtesting** | |
@@ -112,6 +114,7 @@ docs/
 | Sync in layout: symbol / interval / crosshair / time | `docs/shared/chart-layout/` → UI |
 | Adding a new layout to the picker           | `docs/shared/chart-layout/` → Layout catalog |
 | Saved layouts (save / open / autosave / default / share link / download chart data) | `docs/shared/layout-templates/` |
+| Analyses: separate analyses per instrument, sharing with Viewer/Editor/Owner, live co-editing (planned) | `docs/shared/analyses/` |
 | Crosshair price label + primitive z-order   | `docs/shared/candlestick-chart/` → Price Scale Primitives |
 | Chart settings gear + modal                 | `docs/shared/chart-settings-menu/` |
 | Volume profile data source (GatewayDepth)   | `docs/shared/candlestick-chart/indicators/volume-profile/` |
@@ -129,8 +132,8 @@ docs/
 | Hedge detection (prop firm cross-account guard) | `docs/shared/hedge-detection/` |
 | Max loss per trade safeguard (auto-flatten)     | `docs/shared/risk-guard/` |
 | Conditional orders (candle-close triggers)  | `docs/shared/conditional-orders/` |
-| Voice notifications on fills                | `docs/shared/voice-notifications/` |
 | Price alerts (signed-in only; server-side, cross/close conditions, once or every time; per-account limit; toast / sound / desktop notification, Settings → Alerts; alerts side panel — + New form, this symbol or all, pause / resume, cancel; chart alert lines — drag to move, bin to cancel; right-click → Create alert) | `docs/shared/price-alerts/` |
+| Voice notifications on fills                | `docs/shared/voice-notifications/` |
 | Chart video recording                       | `docs/shared/video-recording/` |
 | Live data-flow monitor + session logs       | `docs/shared/system-monitor/` |
 | News / economic calendar markers            | `docs/shared/news-display/` |

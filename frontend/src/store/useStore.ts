@@ -6,6 +6,8 @@ import { createConnectionSlice } from './slices/connectionSlice';
 import { createInstrumentSlice } from './slices/instrumentSlice';
 import { createTradingSlice } from './slices/tradingSlice';
 import { createDrawingsSlice } from './slices/drawingsSlice';
+import { createAnalysesSlice } from './slices/analysesSlice';
+import type { AnalysesSlice } from './slices/analysesSlice';
 import { createLayoutSlice } from './slices/layoutSlice';
 import { createConditionsSlice } from './slices/conditionsSlice';
 import { createToastSlice } from './slices/toastSlice';
@@ -55,10 +57,10 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 31;
+const STORE_VERSION = 32;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
-  & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice & LayoutTemplatesSlice & WatchlistsSlice;
+  & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice & LayoutTemplatesSlice & AnalysesSlice & WatchlistsSlice;
 
 export const useStore = create<Store>()(
   persist(
@@ -82,6 +84,7 @@ export const useStore = create<Store>()(
       ...createIdentitySlice(set as any),
       ...createAlertsSlice(set as any),
       ...createLayoutTemplatesSlice(set as any),
+      ...createAnalysesSlice(set as any),
     }),
     {
       name: 'chart-store',
@@ -135,6 +138,9 @@ export const useStore = create<Store>()(
         watchlistSettings: s.watchlistSettings,
         alertsPanelOpen: s.alertsPanelOpen,
         alertsListScope: s.alertsListScope,
+        analysesPanelOpen: s.analysesPanelOpen,
+        analysesListScope: s.analysesListScope,
+        analyses: s.analyses,
         orderSize: s.orderSize,
         bracketPresets: s.bracketPresets,
         activePresetId: s.activePresetId,

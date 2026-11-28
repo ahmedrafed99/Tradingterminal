@@ -16,8 +16,8 @@ Save the whole chart area under a name and switch between saved layouts. For exa
   |---|---|
   | Save layout (Ctrl+S) | Saves the charts into the current layout. With no current layout, asks for a name. |
   | Autosave | Saves automatically 1.5s after the charts change. Off by default. |
-  | Share layout | Creates a read-only link and copies it. Turning it off makes the link stop working. |
-  | Copy share link / Update shared copy | Shown while shared. The link is a frozen copy: editing the layout doesn't change it until you click "Update shared copy". |
+  | Share layout | Creates a read-only link and copies it. A link box slides in under the toggle with a Copy button ("Copied ✓" confirms in place; no toast). Turning it off hides the box and makes the link stop working. |
+  | Update shared copy | Shown while shared. The link is a frozen copy: editing the layout doesn't change it until you click this ("Updated ✓" shows next to it). |
   | Make a copy… | Saves what's on screen as a new layout and switches to it. |
   | Rename… | Renames the current layout. |
   | Download chart data | One CSV per chart on screen (time, open, high, low, close, volume), from the bars already loaded. |
@@ -71,4 +71,4 @@ All changes go through here: the store is updated, then the account (fire-and-fo
 - The tables are created with `CREATE TABLE IF NOT EXISTS` on startup. Nothing existing is altered, and the SQL is plain enough to move to Postgres.
 
 ### UI: `frontend/src/components/layoutTemplates/`
-`LayoutTemplatesMenu` (button, menu, shortcuts), `OpenLayoutModal`, `shared/NameModal` (name prompt, also used by watchlists), `UnsavedChangesModal`, `SharedLayoutPrompt` (mounted in `App.tsx`). CSV export: `layoutTemplates/downloadChartData.ts` (reads `sharedBarsCache`).
+`LayoutTemplatesMenu` (button, menu, shortcuts), `ShareLinkRow` (inline share link + Copy, `useFlash` for in-place confirmations), `OpenLayoutModal`, `shared/NameModal` (name prompt, also used by watchlists), `UnsavedChangesModal`, `SharedLayoutPrompt` (mounted in `App.tsx`). CSV export: `layoutTemplates/downloadChartData.ts` (reads `sharedBarsCache`).

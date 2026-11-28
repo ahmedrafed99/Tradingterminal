@@ -39,6 +39,8 @@ export interface ChartPane {
   timeframe: Timeframe;
   dom: DomSettings;
   bidAskEnabled: boolean;
+  /** Analysis shown on this chart (docs/shared/analyses/). Missing = the instrument's Default. */
+  analysisId?: string;
 }
 
 /** What changes on one chart is mirrored to every chart in the layout. */
@@ -64,6 +66,7 @@ export function newPane(from?: PaneSeed): ChartPane {
     timeframe: from?.timeframe ?? DEFAULT_PINNED[0],
     dom: { ...DOM_DEFAULTS, ...(from?.dom ?? {}) },
     bidAskEnabled: from?.bidAskEnabled ?? false,
+    ...(typeof from?.analysisId === 'string' ? { analysisId: from.analysisId } : {}),
   };
 }
 
@@ -82,6 +85,8 @@ export interface ChartPanesSlice {
   setChartTimeframe: (index: number, timeframe: Timeframe) => void;
   setChartDom: (index: number, patch: Partial<DomSettings>) => void;
   setChartBidAsk: (index: number, enabled: boolean) => void;
+  /** Shows an analysis on one chart (never synced across charts: each chart picks its own). */
+  setChartAnalysis: (index: number, analysisId: string | undefined) => void;
   setLayoutSplitSizes: (layoutId: string, path: string, sizes: number[]) => void;
   setLayoutSync: (patch: Partial<LayoutSync>) => void;
   setPendingDrillTarget: (target: { chartId: number; time: number }) => void;
@@ -167,6 +172,14 @@ export const createChartPanesSlice = (set: Set): ChartPanesSlice => ({
   setChartBidAsk: (index, bidAskEnabled) =>
     set((s) => ({
       chartPanes: patchPane(s.chartPanes, clampIndex(index), (p) => ({ ...p, bidAskEnabled })),
+    })),
+
+  setChartAnalysis: (index, analysisId) =>
+    set((s) => ({
+      chartPanes: patchPane(s.chartPanes, clampIndex(index), (p) => {
+        const { analysisId: _drop, ...rest } = p;
+        return analysisId ? { ...rest, analysisId } : rest;
+      }),
     })),
 
   setLayoutSplitSizes: (layoutId, path, sizes) =>

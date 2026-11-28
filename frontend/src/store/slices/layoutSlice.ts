@@ -134,6 +134,10 @@ export interface WatchlistPanelState {
   setWatchlistSettings: (patch: Partial<WatchlistSettings>) => void;
   setAlertsPanelOpen: (open: boolean) => void;
   setAlertsListScope: (scope: AlertsListScope) => void;
+  analysesPanelOpen: boolean;
+  analysesListScope: AlertsListScope;
+  setAnalysesPanelOpen: (open: boolean) => void;
+  setAnalysesListScope: (scope: AlertsListScope) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -242,14 +246,19 @@ export const createLayoutSlice = (set: Set): LayoutSlice => ({
   setWatchlistSettings: (patch) =>
     set((s) => ({ watchlistSettings: { ...s.watchlistSettings, ...patch } })),
   setWatchlistOpen: (watchlistOpen) =>
-    set(watchlistOpen ? { watchlistOpen, alertsPanelOpen: false } : { watchlistOpen }),
+    set(watchlistOpen ? { watchlistOpen, alertsPanelOpen: false, analysesPanelOpen: false } : { watchlistOpen }),
   setWatchlistWidth: (width) =>
     set({ watchlistWidth: Math.round(Math.max(WATCHLIST_MIN_WIDTH, Math.min(WATCHLIST_MAX_WIDTH, width))) }),
   alertsPanelOpen: false,
   alertsListScope: 'symbol' as AlertsListScope,
   setAlertsPanelOpen: (alertsPanelOpen) =>
-    set(alertsPanelOpen ? { alertsPanelOpen, watchlistOpen: false } : { alertsPanelOpen }),
+    set(alertsPanelOpen ? { alertsPanelOpen, watchlistOpen: false, analysesPanelOpen: false } : { alertsPanelOpen }),
   setAlertsListScope: (alertsListScope) => set({ alertsListScope }),
+  analysesPanelOpen: false,
+  analysesListScope: 'symbol' as AlertsListScope,
+  setAnalysesPanelOpen: (analysesPanelOpen) =>
+    set(analysesPanelOpen ? { analysesPanelOpen, watchlistOpen: false, alertsPanelOpen: false } : { analysesPanelOpen }),
+  setAnalysesListScope: (analysesListScope) => set({ analysesListScope }),
 
   // News
   newsEvents: [] as NewsEvent[],

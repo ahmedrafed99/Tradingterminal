@@ -105,6 +105,8 @@ export interface DrawingContext {
   container: HTMLElement;
   primitive: DrawingsPrimitive;
   contract: import('../../../services/marketDataService').Contract | null;
+  /** Fields that put a new drawing in this chart's analysis; null without an instrument. */
+  scope: Pick<import('../../../types/drawing').Drawing, 'contractId' | 'analysisId'> | null;
   refs: ChartRefs;
   state: DrawingState;
 }

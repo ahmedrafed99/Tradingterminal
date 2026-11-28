@@ -65,7 +65,8 @@ export interface DrawingsState {
   removeDrawings: (ids: string[]) => void;
   pushDrawingUndo: (entry: UndoEntry) => void;
   undoDrawing: () => void;
-  clearAllDrawings: () => void;
+  /** Removes every drawing matching `which` (all drawings when omitted). Undoable. */
+  clearAllDrawings: (which?: (d: Drawing) => boolean) => void;
   toggleMagnet: () => void;
 }
 
@@ -293,13 +294,15 @@ export const createDrawingsSlice = (set: Set): DrawingsSlice => ({
           return { drawingUndoStack: stack };
       }
     }),
-  clearAllDrawings: () =>
+  clearAllDrawings: (which) =>
     set((s) => {
-      if (s.drawings.length === 0) return s;
+      const removed = which ? s.drawings.filter(which) : s.drawings;
+      if (removed.length === 0) return s;
+      const kept = which ? s.drawings.filter((d) => !which(d)) : [];
       return {
-        drawings: [],
+        drawings: kept,
         selectedDrawingIds: [],
-        drawingUndoStack: [...s.drawingUndoStack, { type: 'clear' as const, drawings: s.drawings }].slice(-50),
+        drawingUndoStack: [...s.drawingUndoStack, { type: 'bulkRemove' as const, drawings: removed }].slice(-50),
       };
     }),
   toggleMagnet: () => set((s) => ({ magnetEnabled: !s.magnetEnabled })),

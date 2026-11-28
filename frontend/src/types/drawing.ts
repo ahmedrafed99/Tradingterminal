@@ -36,7 +36,9 @@ interface DrawingBase {
   strokeWidth: number;    // 1-4
   lineStyle: LineStyle;   // solid | dashed | dotted
   text: DrawingText | null;
-  contractId: string;     // scope drawings per instrument
+  contractId: string;     // contract it was drawn on (instrument scope comes from analyses/analysisScope.ts)
+  /** Analysis it belongs to; missing = the instrument's Default analysis. See docs/shared/analyses/. */
+  analysisId?: string;
 }
 
 // ---------------------------------------------------------------------------

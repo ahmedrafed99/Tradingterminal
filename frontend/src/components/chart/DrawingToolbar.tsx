@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Z } from '../../constants/layout';
 import { useStore } from '../../store/useStore';
 import type { DrawingTool } from '../../types/drawing';
+import { drawingAnalysisId, paneAnalysisId } from '../../analyses/analysisScope';
 
 function HLineIcon() {
   return (
@@ -191,8 +192,11 @@ export function DrawingToolbar() {
   const activeTool = useStore((s) => s.activeTool);
   const setOpen = useStore((s) => s.setDrawingToolbarOpen);
   const setTool = useStore((s) => s.setActiveTool);
-  const drawings = useStore((s) => s.drawings);
-  const clearAllDrawings = useStore((s) => s.clearAllDrawings);
+  // "Clear all" acts on the selected chart's analysis only
+  const selectedAnalysisId = useStore((s) => paneAnalysisId(s.chartPanes[s.selectedChart], s.analyses));
+  const drawings = useStore((s) => s.drawings).filter((d) => drawingAnalysisId(d) === selectedAnalysisId);
+  const clearAll = useStore((s) => s.clearAllDrawings);
+  const clearAllDrawings = () => clearAll((d) => drawingAnalysisId(d) === selectedAnalysisId);
   const magnetEnabled = useStore((s) => s.magnetEnabled);
   const magnetHeld = useStore((s) => s.magnetHeld);
   const toggleMagnet = useStore((s) => s.toggleMagnet);
