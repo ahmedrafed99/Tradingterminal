@@ -257,6 +257,15 @@ export function AnalysesPanel() {
 
   async function duplicate(row: Row, name: string, thenShare: boolean) {
     const id = createCopy(row.id, row.contract, name);
+    // A copy of an analysis in one of my folders stays in that folder
+    const folderId = folderOfId(row.id);
+    if (folderId) {
+      try {
+        await moveAnalysisToFolder(id, folderId);
+      } catch (err) {
+        showToast('error', "Couldn't share it with the folder's people", errorMessage(err));
+      }
+    }
     await openAnalysisOnChart(selectedChart, id, useStore.getState().analyses.find((a) => a.id === id));
     if (!thenShare) return;
     try {
@@ -513,10 +522,16 @@ export function AnalysesPanel() {
                 onRename={() => setDialog({ kind: 'renameFolder', id: folder.id })}
                 onDelete={() => setDialog({ kind: 'deleteFolder', id: folder.id })}
               />
-              {isOpen && rows.map((r) => renderRow(r, 18))}
-              {isOpen && rows.length === 0 && (
-                <div className="text-[11px] text-(--color-text-muted)" style={{ padding: '4px 12px 8px 50px', lineHeight: 1.5 }}>
-                  {scope === 'symbol' ? `No ${symbol} analyses here.` : 'Empty.'} Use + on the folder, or Move to folder from an analysis's ⋯ menu.
+              {isOpen && (
+                // Guide line under the folder icon ties its analyses to it
+                <div className="relative">
+                  <span className="absolute bg-(--color-border) pointer-events-none" style={{ left: 24, top: 0, bottom: 6, width: 1 }} />
+                  {rows.map((r) => renderRow(r, 28))}
+                  {rows.length === 0 && (
+                    <div className="text-[11px] text-(--color-text-muted)" style={{ padding: '4px 12px 8px 40px', lineHeight: 1.5 }}>
+                      {scope === 'symbol' ? `No ${symbol} analyses here.` : 'Empty.'} Use + on the folder, or Move to folder from an analysis's ⋯ menu.
+                    </div>
+                  )}
                 </div>
               )}
             </div>

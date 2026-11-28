@@ -768,6 +768,7 @@
         "frontend/src/components/analyses/ShareFolderModal.tsx",
         "frontend/src/components/analyses/MoveToFolderModal.tsx",
         "frontend/src/components/icons/FolderPlusIcon.tsx",
+        "frontend/src/components/icons/FolderOpenIcon.tsx",
         "frontend/src/analyses/watchlistShareSync.ts",
         "frontend/src/services/watchlistShareService.ts",
         "frontend/src/components/watchlist/ShareWatchlistModal.tsx",

@@ -1,6 +1,10 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { SELECTED_TEXT, INPUT_SURFACE } from '../../constants/styles';
+import { SELECTED_TEXT } from '../../constants/styles';
+import { charIndexAt } from '../../utils/charIndexAt';
+
+/** Two clicks closer than this count as a double click. */
+const DOUBLE_CLICK_MS = 400;
 import { personColor, type Analysis, type SharedAnalysis } from '../../analyses/analysisScope';
 import type { Contract } from '../../services/marketDataService';
 import { coinLogoUrl } from '../../constants/viewOnly';
@@ -128,8 +132,15 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
   const [draft, setDraft] = useState(row.name);
   const hasActions = !!(onDuplicate || onShare || onRename || onMove || onDelete);
 
-  function startEdit() {
+  /** Where the caret starts when renaming (character index); null = at the end. */
+  const caretAt = useRef<number | null>(null);
+  /** When the click that opened the editor happened: a second click right after it is a double click. */
+  const editStartedAt = useRef(0);
+
+  function startEdit(caret: number | null = null) {
     if (!onRename) return;
+    caretAt.current = caret;
+    editStartedAt.current = Date.now();
     setDraft(row.name);
     setEditing(true);
   }
@@ -182,22 +193,29 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
             autoFocus
             value={draft}
             maxLength={80}
-            onFocus={(e) => e.target.select()}
+            // Edit in place: looks exactly like the title, caret where the name was clicked
+            onFocus={(e) => { const n = Math.min(caretAt.current ?? e.target.value.length, e.target.value.length); e.target.setSelectionRange(n, n); }}
             onChange={(e) => setDraft(e.target.value)}
             onClick={(e) => e.stopPropagation()}
+            // Double click selects the whole name — also when the first click is the one that opened the editor
+            onMouseDown={(e) => {
+              if (e.detail >= 2 || Date.now() - editStartedAt.current < DOUBLE_CLICK_MS) {
+                e.preventDefault();
+                e.currentTarget.select();
+              }
+            }}
             onBlur={commit}
             onKeyDown={(e) => {
               if (e.key === 'Enter') commit();
               if (e.key === 'Escape') setEditing(false);
             }}
-            className={`${INPUT_SURFACE} w-full`}
-            style={{ padding: '2px 6px', fontSize: 12 }}
+            className={`block w-full text-xs leading-4 font-medium bg-transparent border-0 outline-none p-0 m-0 cursor-text ${current ? SELECTED_TEXT : 'text-(--color-text)'}`}
           />
         ) : (
           <div
             // On the row already shown on the chart, one click on the name renames it
             // (other rows: a click opens them). Text cursor over the name itself only.
-            onClick={idle && onRename ? (e) => { e.stopPropagation(); startEdit(); } : undefined}
+            onClick={idle && onRename ? (e) => { e.stopPropagation(); startEdit(charIndexAt(e.clientX, e.clientY)); } : undefined}
             title={idle && onRename ? 'Click to rename' : undefined}
             className={`text-xs font-medium truncate ${idle && onRename ? 'inline-block max-w-full align-top cursor-text' : ''} ${current ? SELECTED_TEXT : 'text-(--color-text)'}`}
           >
@@ -219,7 +237,7 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
               <ShareIcon size={16} />
             </Button>
           )}
-          {(onRename || onMove || onMoveOut || onDelete) && <MoreMenu onRename={onRename ? startEdit : undefined} onMove={onMove} onMoveOut={onMoveOut} onDelete={onDelete} deleteLabel={deleteLabel} />}
+          {(onRename || onMove || onMoveOut || onDelete) && <MoreMenu onRename={onRename ? () => startEdit() : undefined} onMove={onMove} onMoveOut={onMoveOut} onDelete={onDelete} deleteLabel={deleteLabel} />}
         </div>
       )}
     </div>

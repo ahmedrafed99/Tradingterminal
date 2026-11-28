@@ -1,7 +1,7 @@
 import { personColor, type SharedFolder } from '../../analyses/analysisScope';
 import { Button } from '../shared/Button';
-import { ChevronRight } from '../icons/ChevronRight';
 import { FolderIcon } from '../icons/FolderIcon';
+import { FolderOpenIcon } from '../icons/FolderOpenIcon';
 import { PlusIcon } from '../icons/PlusIcon';
 import { ShareIcon } from '../icons/ShareIcon';
 import { MoreMenu } from './AnalysisRow';
@@ -25,34 +25,38 @@ export function AnalysisFolderRow({ name, count, open, shared, onToggle, onNew, 
   onDelete: () => void;
 }) {
   const people = shared?.members ?? [];
-  const subtitle = people.length > 0
-    ? `Shared · ${people.length} ${people.length === 1 ? 'person' : 'people'} · ${count} ${count === 1 ? 'analysis' : 'analyses'}`
-    : `${count} ${count === 1 ? 'analysis' : 'analyses'}`;
 
   return (
     <div
       onClick={onToggle}
       className="group flex items-center select-none cursor-pointer hover:bg-(--color-hover-soft) transition-colors"
-      style={{ padding: '8px 12px', gap: 8 }}
+      style={{ padding: '8px 12px', gap: 10 }}
       title={open ? 'Close folder' : 'Open folder'}
     >
-      <span className="shrink-0 text-(--color-text-muted) flex transition-transform" style={{ transform: open ? 'rotate(90deg)' : undefined }}>
-        <ChevronRight size={10} />
-      </span>
-      <span className="shrink-0 flex items-center justify-center rounded-md bg-(--color-border) text-(--color-text)" style={{ width: 24, height: 24 }}>
-        <FolderIcon size={14} />
+      {/* Plain folder icon that opens / closes with the folder (same 24px column as the coin logos) */}
+      <span className={`shrink-0 flex items-center justify-center ${open ? 'text-(--color-text)' : 'text-(--color-text-muted)'}`} style={{ width: 24, height: 24 }}>
+        {open ? <FolderOpenIcon size={18} /> : <FolderIcon size={18} />}
       </span>
       <div className="flex-1 min-w-0">
         <div className="text-xs font-medium truncate text-(--color-text)">{name}</div>
-        <div className="text-[11px] text-(--color-text-muted) truncate" style={{ marginTop: 2 }}>{subtitle}</div>
+        {people.length > 0 && (
+          <div className="text-[11px] text-(--color-text-muted) truncate" style={{ marginTop: 2 }}>
+            Shared · {people.length} {people.length === 1 ? 'person' : 'people'}
+          </div>
+        )}
       </div>
-      {people.length > 0 && (
-        <span className="flex shrink-0 group-hover:hidden">
-          {people.slice(0, 4).map((m, i) => (
-            <span key={m.userId} className="rounded-full border border-(--color-panel)" style={{ width: 9, height: 9, marginLeft: i ? -3 : 0, background: personColor(m.userId) }} />
-          ))}
+      <span className="flex items-center shrink-0 group-hover:hidden" style={{ gap: 6 }}>
+        {people.length > 0 && (
+          <span className="flex">
+            {people.slice(0, 4).map((m, i) => (
+              <span key={m.userId} className="rounded-full border border-(--color-panel)" style={{ width: 9, height: 9, marginLeft: i ? -3 : 0, background: personColor(m.userId) }} />
+            ))}
+          </span>
+        )}
+        <span className="rounded-full bg-(--color-border) text-(--color-text-muted) text-[10px]" style={{ padding: '1px 7px' }} title={`${count} ${count === 1 ? 'analysis' : 'analyses'}`}>
+          {count}
         </span>
-      )}
+      </span>
       <div className="hidden group-hover:flex focus-within:flex items-center shrink-0" style={{ gap: 2 }} onClick={(e) => e.stopPropagation()}>
         {onNew && (
           <Button variant="ghost" title="New analysis in this folder" onClick={onNew} style={ICON_BTN}>
