@@ -37,6 +37,10 @@ Display names: perpetuals get a `.P` suffix (`BTCUSDT.P`).
 | `routes/publicMarketRoutes.ts` | Mounted at `/public` **without** `withConnection` |
 
 Endpoints: `GET /public/exchanges`, `GET /public/symbols?q&exchange&market&limit`, `GET /public/contract?id=`, `POST /public/bars` (same body as `/market/bars`).
+
+`POST /public/bars` and `POST /market/bars` (broker) go through the shared history cache `backend/src/services/barCache.ts` (see "Server history cache" in `docs/shared/candlestick-chart/README.md`).
+
+**Why history goes through the server:** Binance (spot and perpetuals) sends no CORS header, so browsers refuse to read its REST history from another site (tested 2026-11-28). Bybit, OKX, Coinbase, Kraken and Hyperliquid allow it, so they could be fetched from the browser directly; they still use the server today. Live trades use websockets, which have no such restriction.
 The Vite dev proxy needs `/public` (already in `frontend/vite.config.ts`).
 
 ### Per-exchange limits

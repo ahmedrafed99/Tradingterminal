@@ -333,6 +333,21 @@ Contract ID format: `CON.F.US.<PRODUCT>.<MONTH><YY>` (e.g. `CON.F.US.ENQ.M26`).
   forming) bar is never saved; tick charts are never saved. Limits: 60 series
   (least recently used dropped first), 200k bars each. Nothing is saved when
   IndexedDB is unavailable (private mode); the chart then loads as before.
+- **Server history cache (shared by all users)**: `backend/src/services/barCache.ts`
+  serves `POST /public/bars` and `POST /market/bars`. Closed bars are kept in
+  SQLite (`backend/data/bar-cache.db`) per series (source + instrument +
+  timeframe; broker series also keyed by adapter name and live/sim). Each series
+  has one contiguous coverage range; a request only fetches upstream what is
+  missing: the tail since the newest stored bar (with 2 periods of overlap, which
+  also corrects daily bars stored before their session really closed) and, only
+  if the stored bars can't fill `limit`, older bars. Requests for one series run
+  one at a time, and a just-fetched tail (with the forming bar) is reused for 5 s,
+  so many users opening the same chart share one exchange request. An upstream
+  error is never stored as "no bars". A gap wider than one request (20000 bars)
+  restarts the coverage. Months and tick bars are not cached. Limits: 10M bars
+  total, 500k per series, series unused for 30 days dropped (hourly sweep).
+  Responses are oldest-first. Includes TopstepX/broker history: check the broker's
+  market-data terms before sharing one user's fetched data with others.
 - **Background-tab candle backfill**: When the browser tab is backgrounded,
   `requestAnimationFrame` is throttled (≤1 fps) or paused entirely.
   `handleQuote()` now synchronously flushes the previous `pendingBar` to the

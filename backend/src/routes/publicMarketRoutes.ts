@@ -5,6 +5,7 @@ import { getPublicProvider, listPublicProviders } from '../publicMarket/registry
 import { parseContractId, searchSymbols, getContract } from '../publicMarket/symbolService';
 import { retrieveCandles, UnsupportedTimeframeError } from '../publicMarket/candleEngine';
 import { importWatchlist, WatchlistImportError } from '../publicMarket/watchlistImport';
+import { getBarsCached } from '../services/barCache';
 
 /**
  * View-only market data. Mounted without `withConnection` on purpose:
@@ -84,14 +85,24 @@ router.post('/bars', validateBody(BarsSchema), async (req, res) => {
   }
 
   try {
-    const bars = await retrieveCandles(provider, {
-      market: parsed.market,
-      symbol: parsed.symbol,
+    // Shared server cache: each stretch of history is fetched from the exchange once.
+    const bars = await getBarsCached({
+      key: `${body.contractId}|${body.unit}|${body.unitNumber}`,
       unit: body.unit,
       unitNumber: body.unitNumber,
       startMs: new Date(body.startTime).getTime(),
       endMs: new Date(body.endTime).getTime(),
       limit: body.limit ?? 20000,
+      includePartialBar: body.includePartialBar ?? true,
+      fetch: (q) => retrieveCandles(provider, {
+        market: parsed.market,
+        symbol: parsed.symbol,
+        unit: body.unit,
+        unitNumber: body.unitNumber,
+        startMs: q.startMs,
+        endMs: q.endMs,
+        limit: q.limit,
+      }),
     });
     res.json({ success: true, bars });
   } catch (err) {

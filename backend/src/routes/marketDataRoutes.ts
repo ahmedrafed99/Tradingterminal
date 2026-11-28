@@ -3,6 +3,7 @@ import { z } from 'zod';
 import axios from 'axios';
 import { validateBody, validateQuery } from '../validate';
 import { withConnection, resolveAdapter } from '../middleware/withConnection';
+import { getBarsCached } from '../services/barCache';
 
 const router = Router();
 
@@ -47,18 +48,47 @@ function getPreviousContractId(contractId: string): string | null {
   return `${prefix}${QUARTERLY_MONTHS[prevIdx]}${String(year).padStart(2, '0')}`;
 }
 
-// POST /market/bars — fetches from current contract, backfills from previous
-// contracts if the current one doesn't cover the full requested time range
+type BrokerBar = { t: string; o: number; h: number; l: number; c: number; v: number };
+type RetrieveBarsBody = z.infer<typeof RetrieveBarsSchema>;
+
+// POST /market/bars — served through the shared history cache (services/barCache).
+// On a cache miss the bars come from fetchStitchedBars below.
 router.post('/bars', validateBody(RetrieveBarsSchema), withConnection(async (req, res) => {
   const adapter = resolveAdapter(req);
-  const { contractId, startTime, limit } = req.body;
+  const body = req.body as RetrieveBarsBody;
+  const bars = await getBarsCached({
+    key: `broker:${adapter.name}:${body.live ? 'live' : 'sim'}:${body.contractId}|${body.unit}|${body.unitNumber}`,
+    unit: body.unit,
+    unitNumber: body.unitNumber,
+    startMs: new Date(body.startTime).getTime(),
+    endMs: new Date(body.endTime).getTime(),
+    limit: body.limit ?? 20000,
+    includePartialBar: body.includePartialBar ?? false,
+    fetch: (q) => fetchStitchedBars(adapter, {
+      ...body,
+      startTime: new Date(q.startMs).toISOString(),
+      endTime: new Date(q.endMs).toISOString(),
+      limit: q.limit,
+      includePartialBar: q.includePartialBar,
+    }),
+  });
+  res.json({ success: true, bars });
+}));
+
+/** Fetches from the current contract, then backfills from previous contracts
+ *  if the current one doesn't cover the full requested time range. */
+async function fetchStitchedBars(adapter: ReturnType<typeof resolveAdapter>, body: RetrieveBarsBody): Promise<BrokerBar[]> {
+  const { contractId, startTime, limit } = body;
   const requestedStart = new Date(startTime).getTime();
 
   // Fetch from the current (active) contract
-  const data = await adapter.marketData.retrieveBars(req.body) as {
-    bars?: Array<{ t: string; o: number; h: number; l: number; c: number; v: number }>;
+  const data = await adapter.marketData.retrieveBars(body) as {
+    bars?: BrokerBar[];
     success: boolean;
+    errorMessage?: string;
   };
+  // Never let a failed request look like "no bars here" — the cache would remember it.
+  if (data.success === false) throw new Error(data.errorMessage || 'History request failed');
 
   let allBars = data.bars ?? [];
   const maxBars = limit ?? 20000;
@@ -78,7 +108,7 @@ router.post('/bars', validateBody(RetrieveBarsSchema), withConnection(async (req
       for (let i = 0; i < 2 && prevId && remaining > 0; i++) {
         try {
           const prevData = await adapter.marketData.retrieveBars({
-            ...req.body,
+            ...body,
             contractId: prevId,
             endTime: gapEnd,
             limit: remaining,
@@ -102,8 +132,8 @@ router.post('/bars', validateBody(RetrieveBarsSchema), withConnection(async (req
     }
   }
 
-  res.json({ ...data, bars: allBars });
-}));
+  return allBars;
+}
 
 // GET /market/contracts/search?q=NQ
 const ContractSearchQuery = z.object({
