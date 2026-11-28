@@ -113,7 +113,7 @@ export function StatsPopover({ onClose }: { onClose: () => void }) {
             {!selectedDay && <DatePresetSelector counts={presetCounts} />}
             <button
               onClick={handleClose}
-              className="transition-colors cursor-pointer text-(--color-text-dim) hover:text-(--color-text-bright)"
+              className="transition-colors cursor-pointer text-(--color-text) hover:text-(--color-text-bright)"
               style={{
                 fontSize: 18,
                 lineHeight: 1,

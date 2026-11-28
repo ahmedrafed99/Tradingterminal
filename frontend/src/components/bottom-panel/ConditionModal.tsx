@@ -9,35 +9,8 @@ import type { BracketPreset } from '../../types/bracket';
 import { Modal } from '../shared/Modal';
 import { Button } from '../shared/Button';
 import { CustomSelect } from '../shared/CustomSelect';
+import { Toggle } from '../shared/Toggle';
 const ALL_TIMEFRAMES = [...DEFAULT_PINNED, ...MORE_TIMEFRAMES];
-
-/* ── toggle switch ── */
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className="relative shrink-0 rounded-full transition-colors"
-      style={{
-        width: 40,
-        height: 22,
-        background: checked ? 'var(--color-accent)' : 'var(--color-hover-toolbar)',
-      }}
-    >
-      <span
-        className="block rounded-full bg-white shadow transition-all"
-        style={{
-          width: 18,
-          height: 18,
-          marginTop: 2,
-          marginLeft: checked ? 20 : 2,
-        }}
-      />
-    </button>
-  );
-}
 
 export function ConditionModal() {
   const {
@@ -190,7 +163,7 @@ export function ConditionModal() {
     }
   }
 
-  const inp = 'w-full border rounded-lg text-[13px] text-(--color-text) placeholder-(--color-hover-toolbar) focus:outline-none focus:border-(--color-accent) disabled:opacity-50 transition-colors bg-(--color-surface) border-(--color-border)';
+  const inp = 'w-full border rounded-lg text-[13px] text-(--color-text) placeholder-(--color-hover-toolbar) focus:outline-none focus:border-(--color-text-dim) disabled:opacity-50 transition-colors bg-(--color-input) border-(--color-border)';
   const fieldLabel = 'block text-[11px] text-(--color-text-medium)';
   const sectionLabel = 'text-[11px] uppercase tracking-wider text-(--color-text-muted) font-medium';
 
@@ -204,7 +177,7 @@ export function ConditionModal() {
             {editingConditionId ? 'Edit Condition' : 'New Condition'}
           </span>
           {contract && (
-            <span className="text-[11px] font-medium text-(--color-accent) bg-(--color-accent)/15 rounded-md" style={{ padding: '2px 10px' }}>
+            <span className="text-[11px] font-medium text-(--color-text) bg-(--color-hover-row) rounded-md" style={{ padding: '2px 10px' }}>
               {contract.name?.split(' ')[0] ?? contract.id}
             </span>
           )}
@@ -272,7 +245,7 @@ export function ConditionModal() {
                 className={`flex-1 text-[13px] font-semibold rounded-lg transition-colors ${
                   orderSide === 'buy'
                     ? 'bg-(--color-btn-buy) text-white'
-                    : 'bg-(--color-bg) text-(--color-text-muted) border border-(--color-border) hover:text-(--color-text)'
+                    : 'bg-transparent text-(--color-text) border border-(--color-border) hover:bg-(--color-hover-row) hover:text-(--color-text-bright)'
                 }`}
                 style={{ padding: '10px 0' }}
               >
@@ -284,7 +257,7 @@ export function ConditionModal() {
                 className={`flex-1 text-[13px] font-semibold rounded-lg transition-colors ${
                   orderSide === 'sell'
                     ? 'bg-(--color-btn-sell) text-white'
-                    : 'bg-(--color-bg) text-(--color-text-muted) border border-(--color-border) hover:text-(--color-text)'
+                    : 'bg-transparent text-(--color-text) border border-(--color-border) hover:bg-(--color-hover-row) hover:text-(--color-text-bright)'
                 }`}
                 style={{ padding: '10px 0' }}
               >
@@ -339,14 +312,14 @@ export function ConditionModal() {
 
           {/* ─── Bracket toggle ─── */}
           <div
-            className="flex items-center justify-between bg-(--color-bg) border border-(--color-border) rounded-lg"
+            className="flex items-center justify-between border border-(--color-border) rounded-lg"
             style={{ padding: '12px 14px', marginBottom: 16 }}
           >
             <div className="flex items-center gap-2">
               <span className="text-[13px] text-(--color-text) font-medium">Bracket (SL / TP)</span>
               <span className="text-(--color-text-muted) text-xs" title="Attach stop-loss and take-profit after fill">&#9432;</span>
             </div>
-            <Toggle checked={bracketEnabled} onChange={setBracketEnabled} />
+            <Toggle value={bracketEnabled} onChange={setBracketEnabled} />
           </div>
 
           {bracketEnabled && (
@@ -423,17 +396,16 @@ export function ConditionModal() {
 
         {/* ── Footer ── */}
         <div className="flex justify-end items-center gap-3 border-t border-(--color-border) shrink-0" style={{ padding: '18px 28px' }}>
-          <Button variant="ghost" onClick={closeConditionModal} style={{ border: 'none', padding: '10px 20px' }}>
+          <Button variant="secondary" onClick={closeConditionModal}>
             Cancel
           </Button>
-          <button
+          <Button
+            variant="filled"
             onClick={handleSubmit}
             disabled={loading || !contract || activeAccountId == null}
-            className="text-[13px] font-semibold rounded-lg bg-(--color-btn-buy) text-white hover:bg-(--color-btn-buy-hover) transition-colors disabled:opacity-50"
-            style={{ padding: '10px 24px' }}
           >
             {loading ? 'Saving...' : editingConditionId ? 'Update Condition' : 'Arm Condition'}
-          </button>
+          </Button>
         </div>
     </Modal>
   );

@@ -233,6 +233,7 @@ export function TimeframePicker({
                     onChange={(v) => { setCustomUnit(Number(v)); setShowDupeError(false); }}
                     padding="5px 8px"
                     className="flex-1"
+                    selectedStyle="inverted"
                   />
                   <button
                     onClick={handleApplyCustom}

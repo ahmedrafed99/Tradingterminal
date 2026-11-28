@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Z } from '../../constants/layout';
 import { XIcon } from '../icons/XIcon';
+import { useInlineOverlay } from './InlineOverlay';
 
 interface ModalProps {
   onClose: () => void;
@@ -48,22 +49,25 @@ export function Modal({
   headerStyle,
 }: ModalProps) {
   const backdropRef = useRef<HTMLDivElement>(null);
+  const inline = useInlineOverlay();
 
   useEffect(() => {
+    if (inline) return;
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, inline]);
 
   return (
     <div
       ref={backdropRef}
-      className={`fixed inset-0 flex items-center justify-center bg-black/60 ${backdropClassName}`}
-      style={{ zIndex: Z.MODAL, ...backdropStyle }}
+      // Inline (dev gallery): just the panel, in place
+      className={inline ? 'contents' : `fixed inset-0 flex items-center justify-center bg-black/60 ${backdropClassName}`}
+      style={inline ? undefined : { zIndex: Z.MODAL, ...backdropStyle }}
       onMouseDown={(e) => {
-        if (e.target === backdropRef.current) onClose();
+        if (!inline && e.target === backdropRef.current) onClose();
       }}
     >
       <div className={className} style={style}>
@@ -76,7 +80,7 @@ export function Modal({
             {headerActions}
             <button
               onClick={onClose}
-              className="flex items-center justify-center rounded-md text-(--color-text-muted) hover:text-(--color-text) hover:bg-(--color-hover-row) transition-colors"
+              className="flex items-center justify-center rounded-md text-(--color-text) hover:text-(--color-text-bright) hover:bg-(--color-hover-row) transition-colors"
               style={{ width: 22, height: 22, border: 'none', background: 'transparent', cursor: 'pointer', flexShrink: 0 }}
             >
               <XIcon size={10} />

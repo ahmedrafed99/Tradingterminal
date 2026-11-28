@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { FONT_SIZE, RADIUS, SHADOW } from '../../constants/layout';
 import { Modal } from './Modal';
+import { SELECTED_COLOR } from '../../constants/styles';
 
 const DAYS   = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -42,6 +43,14 @@ const ClockIcon = () => (
     <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.2" />
     <path d="M7 4v3.5l2 1.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
+);
+
+/** Small dot under today's date (marks it without using a colour). */
+const TodayDot = () => (
+  <span
+    className="absolute left-1/2 -translate-x-1/2 rounded-full bg-current"
+    style={{ bottom: 2, width: 3, height: 3 }}
+  />
 );
 
 interface SingleProps {
@@ -206,7 +215,7 @@ export function DatePickerModal(props: Props) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: `${navTopPad} 20px 8px` }}>
         <button
           onClick={prevMonth}
-          className="flex items-center justify-center text-(--color-text-muted) hover:text-(--color-text) transition-colors"
+          className="flex items-center justify-center text-(--color-text) hover:text-(--color-text-bright) transition-colors"
           style={{ width: 24, height: 24, background: 'transparent', border: 'none', cursor: 'pointer', borderRadius: RADIUS.MD }}
         >
           <ChevronLeft />
@@ -214,7 +223,7 @@ export function DatePickerModal(props: Props) {
         <span style={{ fontSize: FONT_SIZE.OVERLAY, fontWeight: 500, color: 'var(--color-text)' }}>{MONTHS[calMonth - 1]} {calYear}</span>
         <button
           onClick={nextMonth}
-          className="flex items-center justify-center text-(--color-text-muted) hover:text-(--color-text) transition-colors"
+          className="flex items-center justify-center text-(--color-text) hover:text-(--color-text-bright) transition-colors"
           style={{ width: 24, height: 24, background: 'transparent', border: 'none', cursor: 'pointer', borderRadius: RADIUS.MD }}
         >
           <ChevronRight />
@@ -241,17 +250,20 @@ export function DatePickerModal(props: Props) {
                 <button
                   key={i}
                   onClick={() => handleDayClick(calYear, calMonth, day)}
-                  className="hover:bg-(--color-hover-row) transition-colors"
+                  className="relative hover:bg-(--color-hover-row) transition-colors"
+                  title={isToday ? 'Today' : undefined}
                   style={{
                     fontSize: FONT_SIZE.OVERLAY, textAlign: 'center', padding: '6px 0',
                     borderRadius: RADIUS.MD,
                     border: isSelected ? '1px solid rgba(255,255,255,0.55)' : '1px solid transparent',
                     background: 'transparent', cursor: 'pointer',
-                    color: isToday && !isSelected ? 'var(--color-accent)' : isWeekend ? 'var(--color-text-muted)' : 'var(--color-text)',
+                    // Today = bright, bold + a dot underneath (no colour); orange is reserved for the picked date
+                    color: isSelected ? SELECTED_COLOR : isToday ? 'var(--color-text-bright)' : isWeekend ? 'var(--color-text-muted)' : 'var(--color-text)',
                     fontWeight: isToday ? 600 : 400,
                   }}
                 >
                   {day}
+                  {isToday && <TodayDot />}
                 </button>
               );
             } else {

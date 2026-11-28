@@ -73,7 +73,7 @@ function ToastEntry({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => v
       </div>
       <button
         onClick={handleDismiss}
-        className="text-(--color-text-muted) hover:text-(--color-text) transition-colors"
+        className="text-(--color-text) hover:text-(--color-text-bright) transition-colors"
         style={{ alignSelf: 'flex-start', fontSize: 14, lineHeight: 1, background: 'none', border: 'none', cursor: 'pointer' }}
       >
         &#x2715;

@@ -57,7 +57,7 @@
         "frontend/src/services/layoutTemplateService.ts",
         "frontend/src/components/layoutTemplates/LayoutTemplatesMenu.tsx",
         "frontend/src/components/layoutTemplates/OpenLayoutModal.tsx",
-        "frontend/src/components/layoutTemplates/LayoutNameModal.tsx",
+        "frontend/src/components/shared/NameModal.tsx",
         "frontend/src/components/layoutTemplates/UnsavedChangesModal.tsx",
         "frontend/src/components/layoutTemplates/SharedLayoutPrompt.tsx",
         "backend/src/routes/layoutRoutes.ts",
@@ -147,7 +147,7 @@
     },
     {
       "name": "ViewOnlyExchanges",
-      "keywords": ["view only", "view-only", "guest", "public data", "binance", "bybit", "okx", "coinbase", "kraken", "hyperliquid", "crypto", "perpetuals", "spot", "no login", "pub:", "trading disabled", "hide order panel"],
+      "keywords": ["view only", "view-only", "guest", "public data", "binance", "bybit", "okx", "coinbase", "kraken", "hyperliquid", "crypto", "perpetuals", "spot", "no login", "pub:", "trading disabled", "hide order panel", "watchlist import", "tradingview import", "multiple watchlists", "open list", "watchlist menu", "recent watchlists", "show all lists"],
       "files": [
         "backend/src/publicMarket/types.ts",
         "backend/src/publicMarket/registry.ts",
@@ -169,6 +169,12 @@
         "frontend/src/components/watchlist/WatchlistPanel.tsx",
         "frontend/src/components/watchlist/WatchlistAddSearch.tsx",
         "frontend/src/components/watchlist/WatchlistSettingsMenu.tsx",
+        "frontend/src/components/watchlist/WatchlistImportModal.tsx",
+        "frontend/src/components/watchlist/WatchlistListMenu.tsx",
+        "frontend/src/components/watchlist/OpenWatchlistModal.tsx",
+        "frontend/src/components/watchlist/WatchlistDialogs.tsx",
+        "frontend/src/store/slices/watchlistsSlice.ts",
+        "backend/src/publicMarket/watchlistImport.ts",
         "frontend/src/components/shared/RadioOption.tsx",
         "frontend/src/hooks/useWatchlistQuotes.ts",
         "frontend/src/components/chart/CandlestickChart.tsx",
@@ -182,7 +188,7 @@
         "CandlestickChart (null contract to trading hooks when view-only)",
         "App (tradingVisible hides order panel + bottom panel without unmounting)"
       ],
-      "notes": "Instrument ids are pub:<exchange>:<market>:<symbol>. Backend /public/* has no withConnection. Live prices come from each exchange's public websocket straight from the browser. Trading panels stay mounted (hidden) so the risk guard keeps running. New exchange = provider + registry line + feedSpecs entry. Right-edge WatchlistPanel (collapsible, resizable; '…' settings menu = group by / columns / symbol display, stored in watchlistSettings; live Last + Chg vs previous daily close via useWatchlistQuotes; PublicRealtimeAdapter subscriptions are ref-counted). Picker also has a Watchlist tab (store.watchlist = starred contracts; useInstrumentSearch scope 'none' skips searching). Settings (drawings, watchlist…) are saved per account via backend/src/routes/settingsRoutes.ts + identity/session.ts requireUser; guests = browser only. See docs/shared/view-only-exchanges/ and docs/shared/settings-persistence/."
+      "notes": "Instrument ids are pub:<exchange>:<market>:<symbol>. Backend /public/* has no withConnection. Live prices come from each exchange's public websocket straight from the browser. Trading panels stay mounted (hidden) so the risk guard keeps running. New exchange = provider + registry line + feedSpecs entry. Right-edge WatchlistPanel (collapsible, resizable; '…' settings menu = group by / columns / symbol display, stored in watchlistSettings; header title = active list name -> list menu (copy/rename/clear/delete/new/import/open list, Shift+W); store.watchlists + activeWatchlistId (watchlistsSlice; migrateWatchlists converts the old single watchlist); 'Import list' = new list from share link or exported .txt via POST /public/watchlist-import, unsupported exchanges fall back to the same pair elsewhere; live Last + Chg vs previous daily close via useWatchlistQuotes; PublicRealtimeAdapter subscriptions are ref-counted). Picker also has a Watchlist tab (stars edit the active list; starred contracts; useInstrumentSearch scope 'none' skips searching). Settings (drawings, watchlist…) are saved per account via backend/src/routes/settingsRoutes.ts + identity/session.ts requireUser; guests = browser only. See docs/shared/view-only-exchanges/ and docs/shared/settings-persistence/."
     },
     {
       "name": "FRVP",
@@ -735,6 +741,19 @@
         "placeOrderWithBrackets (useQuickOrder calls to submit the order)"
       ],
       "notes": "Canvas-drawn overlay primitive. Shows a ⊕ plus button at the crosshair price; hovering expands to label + size cells. Click places a limit order at that price; drag repositions it. Size cell bg is BUY_COLOR or SELL_COLOR; text uses contrastText(sizeBg) for dynamic contrast (same as position/order labels). −/+ zones on size cell adjust quantity."
+    },
+    {
+      "name": "DialogGallery (dev)",
+      "keywords": ["dialog gallery", "dev", "modals", "popovers", "consistency", "side by side", "?dev=dialogs"],
+      "files": [
+        "frontend/src/dev/DialogGallery.tsx",
+        "frontend/src/components/shared/InlineOverlay.ts",
+        "frontend/src/main.tsx"
+      ],
+      "dependencies": [
+        "shared/Modal and shared/Popover read InlineOverlayContext to render in place"
+      ],
+      "notes": "Dev-only page at ?dev=dialogs (import.meta.env.DEV). Renders every Modal/Popover with sample data; store-driven ones (Settings, Auth, Condition, Bracket) are opened via store actions on mount. Focus never scrolls on this page (focus patched with preventScroll). Not shown: SharedLayoutPrompt, Strategies TestSignalModal, menus/dropdowns."
     }
   ]
 }

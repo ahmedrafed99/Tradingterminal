@@ -277,7 +277,7 @@ export default function App() {
               <button
                 className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10
                   flex items-center justify-center rounded-sm
-                  bg-(--color-surface) text-(--color-text-dim) border border-(--color-border)
+                  bg-(--color-surface) text-(--color-text) border border-(--color-border)
                   hover:bg-(--color-hover-toolbar) hover:text-(--color-text)
                   transition-all cursor-pointer
                   ${!orderPanelOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
@@ -336,7 +336,7 @@ export default function App() {
               <button
                 className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10
                   flex items-center justify-center rounded-sm
-                  bg-(--color-surface) text-(--color-text-dim) border border-(--color-border)
+                  bg-(--color-surface) text-(--color-text) border border-(--color-border)
                   hover:bg-(--color-hover-toolbar) hover:text-(--color-text)
                   transition-all cursor-pointer
                   ${!orderPanelOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}

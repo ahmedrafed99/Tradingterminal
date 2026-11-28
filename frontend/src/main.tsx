@@ -9,8 +9,14 @@ const TestingChart = lazy(() =>
   import('./components/chart/TestingChart').then((m) => ({ default: m.TestingChart }))
 )
 
+// Dev-only: every dialog side by side (?dev=dialogs). Not included in production builds.
+const DialogGallery = lazy(() =>
+  import('./dev/DialogGallery').then((m) => ({ default: m.DialogGallery }))
+)
+
 const params = new URLSearchParams(window.location.search)
 const test   = params.get('test')
+const showDialogGallery = import.meta.env.DEV && params.get('dev') === 'dialogs'
 
 // Demo mode: intercepts all REST + WebSocket, runs with synthetic NQ data.
 // Activate with ?demo=true  OR  build-time VITE_DEMO=true env var
@@ -20,7 +26,11 @@ if (params.get('demo') === 'true' || import.meta.env.VITE_DEMO === 'true') {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {test === 'orderline' ? (
+    {showDialogGallery ? (
+      <Suspense fallback={null}>
+        <DialogGallery />
+      </Suspense>
+    ) : test === 'orderline' ? (
       <Suspense fallback={null}>
         <TestingChart />
       </Suspense>

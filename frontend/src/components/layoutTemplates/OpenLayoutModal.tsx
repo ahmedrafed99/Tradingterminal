@@ -7,10 +7,11 @@ import { PencilIcon } from '../icons/PencilIcon';
 import { TrashIcon } from '../icons/TrashIcon';
 import { LayoutIcon } from '../icons/LayoutIcon';
 import { getLayout } from '../../constants/chartLayouts';
-import { INPUT_SURFACE } from '../../constants/styles';
+import { SearchInput } from '../shared/SearchInput';
 import { summarizeSnapshot } from '../../layoutTemplates/snapshot';
 import { deleteTemplate } from '../../layoutTemplates/templateActions';
-import { LAYOUT_MODAL_CLASS } from './LayoutNameModal';
+import { DIALOG_PANEL_CLASS as LAYOUT_MODAL_CLASS } from '../shared/NameModal';
+import { SELECTED_TEXT } from '../../constants/styles';
 
 interface Props {
   onOpen: (id: string) => void;
@@ -18,7 +19,7 @@ interface Props {
   onClose: () => void;
 }
 
-const ICON_BTN = 'flex items-center justify-center rounded-md text-(--color-text-muted) hover:text-(--color-text) hover:bg-(--color-border) transition-colors';
+const ICON_BTN = 'flex items-center justify-center rounded-md text-(--color-text) hover:text-(--color-text-bright) hover:bg-(--color-border) transition-colors';
 const ICON_BTN_STYLE: React.CSSProperties = { width: 28, height: 28, padding: 0, border: 'none' };
 
 /** Every saved layout: search, open, set as default, rename, delete. */
@@ -41,14 +42,7 @@ export function OpenLayoutModal({ onOpen, onRename, onClose }: Props) {
   return (
     <Modal onClose={onClose} title="Open layout" className={`${LAYOUT_MODAL_CLASS} w-[520px] max-h-[75vh]`} headerStyle={{ padding: '12px 20px' }}>
       <div style={{ padding: '12px 20px 8px' }}>
-        <input
-          autoFocus
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search layouts"
-          className={INPUT_SURFACE}
-          style={{ padding: '8px 12px' }}
-        />
+        <SearchInput autoFocus value={query} onChange={setQuery} placeholder="Search layouts..." />
       </div>
       <div className="overflow-y-auto" style={{ padding: '4px 12px 12px' }}>
         {rows.length === 0 && (
@@ -66,12 +60,12 @@ export function OpenLayoutModal({ onOpen, onRename, onClose }: Props) {
             >
               <span className="text-(--color-text-muted) shrink-0 flex"><LayoutIcon layout={getLayout(t.snapshot.layoutId)} size={18} /></span>
               <div className="flex-1 min-w-0">
-                <div className="text-(--color-text) font-medium truncate" style={{ fontSize: 13 }}>{t.name}</div>
+                <div className={`font-medium truncate ${t.id === activeId ? SELECTED_TEXT : 'text-(--color-text)'}`} style={{ fontSize: 13 }}>{t.name}</div>
                 <div className="text-(--color-text-muted) truncate" style={{ fontSize: 12 }}>{summary}</div>
               </div>
               {deleting ? (
                 <div className="flex items-center shrink-0" style={{ gap: 6 }} onClick={(e) => e.stopPropagation()}>
-                  <Button variant="ghost" onClick={() => setConfirmDelete(null)}>Cancel</Button>
+                  <Button variant="secondary" onClick={() => setConfirmDelete(null)}>Cancel</Button>
                   <Button variant="filled" tone="danger" onClick={() => { deleteTemplate(t.id); setConfirmDelete(null); }}>Delete</Button>
                 </div>
               ) : (

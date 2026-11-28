@@ -210,7 +210,7 @@ export function TradesTab() {
         <>
           {visibleTradeIds.length > 0 && (
             <button
-              className="text-xs text-(--color-text-muted) hover:text-(--color-text) transition-colors cursor-pointer select-none"
+              className="text-xs text-(--color-text) hover:text-(--color-text-bright) transition-colors cursor-pointer select-none"
               onClick={clearVisibleTradeIds}
             >
               Hide drawings

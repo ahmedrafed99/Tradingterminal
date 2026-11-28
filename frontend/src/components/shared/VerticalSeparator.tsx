@@ -43,8 +43,8 @@ export function VerticalSeparator({ containerRef, onDrag, collapsed, onToggle, h
         <button
           className={`absolute left-1/2 -translate-x-1/2 -top-2 z-10
             flex items-center justify-center rounded-sm
-            bg-(--color-surface) text-(--color-text-dim) border border-(--color-border)
-            hover:bg-(--color-hover-toolbar) hover:text-(--color-text)
+            bg-(--color-surface) text-(--color-text) border border-(--color-border)
+            hover:bg-(--color-hover-toolbar) hover:text-(--color-text-bright)
             transition-all cursor-pointer
             ${collapsed ? 'opacity-100' : 'opacity-0 group-hover/sep:opacity-100'}`}
           style={{ width: 24, height: 16 }}

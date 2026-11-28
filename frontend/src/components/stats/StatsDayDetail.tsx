@@ -38,7 +38,7 @@ export function StatsDayDetail({ date, trades, onBack }: {
       <div className="flex items-center" style={{ gap: 12 }}>
         <button
           onClick={onBack}
-          className="cursor-pointer transition-colors text-(--color-text-muted) hover:text-(--color-text-bright)"
+          className="cursor-pointer transition-colors text-(--color-text) hover:text-(--color-text-bright)"
           style={{ fontSize: 14, background: 'none', border: 'none', padding: '4px 8px', borderRadius: 4 }}
         >
           ← Back

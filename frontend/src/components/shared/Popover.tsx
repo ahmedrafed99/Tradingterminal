@@ -4,6 +4,7 @@ import { XIcon } from '../icons/XIcon';
 import { useDraggable } from '../../hooks/useDraggable';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { useStore } from '../../store/useStore';
+import { useInlineOverlay } from './InlineOverlay';
 
 export interface PopoverProps {
   title: string;
@@ -36,20 +37,25 @@ export function Popover({ title, onClose, onCancel, width = 440, minHeight, pers
     initialPos: savedPos,
     onDragEnd: persistKey ? onDragEnd : undefined,
   });
-  useClickOutside(ref, true, onClose);
+  const inline = useInlineOverlay();
+  useClickOutside(ref, !inline, onClose);
 
   useEffect(() => {
+    if (inline) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') (onCancel ?? onClose)(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel, onClose]);
+  }, [onCancel, onClose, inline]);
 
   return (
     <div
       ref={ref}
       data-ignore-click-outside=""
-      className="fixed bg-(--color-surface) border border-(--color-border) rounded-xl shadow-lg"
-      style={{ zIndex: Z.DROPDOWN, width, minHeight, top: '50%', left: '50%', transform: 'translate(-50%, -50%)', display: 'flex', flexDirection: 'column', fontSize: 13, ...dragStyle }}
+      className={`${inline ? 'relative' : 'fixed'} bg-(--color-surface) border border-(--color-border) rounded-xl shadow-lg`}
+      style={inline
+        // Inline (dev gallery): in place, not centred / draggable
+        ? { width, minHeight, display: 'flex', flexDirection: 'column', fontSize: 13 }
+        : { zIndex: Z.DROPDOWN, width, minHeight, top: '50%', left: '50%', transform: 'translate(-50%, -50%)', display: 'flex', flexDirection: 'column', fontSize: 13, ...dragStyle }}
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
     >
@@ -63,7 +69,7 @@ export function Popover({ title, onClose, onCancel, width = 440, minHeight, pers
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             width: 22, height: 22, borderRadius: RADIUS.MD,
             border: 'none', background: 'transparent', cursor: 'pointer',
-            color: 'var(--color-text-muted)',
+            color: 'var(--color-text)',
             flexShrink: 0,
           }}
         >

@@ -410,7 +410,7 @@ export function DatabaseTab() {
             {progress.status === 'running' && (
               <button
                 onClick={handleCancel}
-                className="text-[11px] text-(--color-text-muted) hover:text-(--color-error) transition-colors"
+                className="text-[11px] text-(--color-text) hover:text-(--color-error) transition-colors"
                 style={{ marginTop: 8 }}
               >
                 Cancel
@@ -426,7 +426,7 @@ export function DatabaseTab() {
             <button
               onClick={refreshKaggle}
               disabled={kaggleLoading || kaggleBusy !== null}
-              className="text-[11px] text-(--color-text-muted) hover:text-white transition-colors disabled:opacity-50"
+              className="text-[11px] text-(--color-text) hover:text-white transition-colors disabled:opacity-50"
             >
               {kaggleLoading ? 'Checking…' : 'Refresh'}
             </button>
@@ -624,7 +624,7 @@ export function DatabaseTab() {
               <button
                 onClick={handleKaggleDiscard}
                 disabled={kaggleBusy !== null}
-                className="text-sm font-medium rounded-lg text-(--color-text-muted) hover:text-(--color-error) transition-all disabled:opacity-50"
+                className="text-sm font-medium rounded-lg text-(--color-text) hover:text-(--color-error) transition-all disabled:opacity-50"
                 style={{ padding: '7px 14px' }}
               >
                 {kaggleBusy === 'discard' ? 'Discarding…' : 'Discard'}

@@ -156,7 +156,7 @@ export function MonitorPanel({ anchorRef: _anchorRef, onClose }: Props) {
               </button>
               <button
                 onClick={handleClose}
-                className="transition-colors cursor-pointer text-(--color-text-dim) hover:text-(--color-text-bright) active:opacity-75"
+                className="transition-colors cursor-pointer text-(--color-text) hover:text-(--color-text-bright) active:opacity-75"
                 style={{
                   fontSize: FONT_SIZE.XXL,
                   lineHeight: 1,

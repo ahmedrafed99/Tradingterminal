@@ -71,4 +71,4 @@ All changes go through here: the store is updated, then the account (fire-and-fo
 - The tables are created with `CREATE TABLE IF NOT EXISTS` on startup. Nothing existing is altered, and the SQL is plain enough to move to Postgres.
 
 ### UI: `frontend/src/components/layoutTemplates/`
-`LayoutTemplatesMenu` (button, menu, shortcuts), `OpenLayoutModal`, `LayoutNameModal`, `UnsavedChangesModal`, `SharedLayoutPrompt` (mounted in `App.tsx`). CSV export: `layoutTemplates/downloadChartData.ts` (reads `sharedBarsCache`).
+`LayoutTemplatesMenu` (button, menu, shortcuts), `OpenLayoutModal`, `shared/NameModal` (name prompt, also used by watchlists), `UnsavedChangesModal`, `SharedLayoutPrompt` (mounted in `App.tsx`). CSV export: `layoutTemplates/downloadChartData.ts` (reads `sharedBarsCache`).

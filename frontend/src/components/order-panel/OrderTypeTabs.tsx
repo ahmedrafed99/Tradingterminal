@@ -40,8 +40,8 @@ export function OrderTypeTabs() {
           onClick={() => setOrderType('market')}
           className={`flex-1 relative text-xs py-2 transition-colors cursor-pointer ${
             orderType === 'market'
-              ? 'text-(--color-text)'
-              : 'text-(--color-text-muted) hover:text-(--color-text)'
+              ? 'text-(--color-text-bright)'
+              : 'text-(--color-text) hover:text-(--color-text-bright)'
           }`}
         >
           Market
@@ -53,8 +53,8 @@ export function OrderTypeTabs() {
           onClick={handleSwitchToLimit}
           className={`flex-1 relative text-xs py-2 transition-colors cursor-pointer ${
             orderType === 'limit'
-              ? 'text-(--color-text)'
-              : 'text-(--color-text-muted) hover:text-(--color-text)'
+              ? 'text-(--color-text-bright)'
+              : 'text-(--color-text) hover:text-(--color-text-bright)'
           }`}
         >
           Limit

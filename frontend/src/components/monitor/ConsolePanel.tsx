@@ -148,7 +148,7 @@ export function ConsolePanel({ onClose, activeTab, onTabChange }: Props) {
         </button>
         <button
           onClick={onClose}
-          className="text-(--color-text-dim) hover:text-(--color-text) transition-colors cursor-pointer"
+          className="text-(--color-text) hover:text-(--color-text-bright) transition-colors cursor-pointer"
           style={{
             background: 'none',
             border: 'none',

@@ -21,11 +21,13 @@ import { LayoutTemplatesMenu } from '../layoutTemplates/LayoutTemplatesMenu';
 import { useLayoutTemplatesAvailable } from '../../hooks/useLayoutTemplatesAvailable';
 import { selectActivePane,selectActiveTimeframe, selectVisibleChartCount } from '../../store/chartSelectors';
 import type { Timeframe } from '../../store/useStore';
+import { SearchInput } from '../shared/SearchInput';
 
 const SnapshotPreview = lazy(() => import('./screenshot/SnapshotPreview').then(m => ({ default: m.SnapshotPreview })));
 
 
-function IndicatorsPopover() {
+/** Indicators button + popup. `defaultOpen` is for the dev dialog gallery. */
+export function IndicatorsPopover({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
   // Indicators apply to the selected chart
   const domEnabled = useStore((s) => selectActivePane(s).dom.enabled);
   const domColor = useStore((s) => selectActivePane(s).dom.color);
@@ -39,7 +41,7 @@ function IndicatorsPopover() {
     s.setChartBidAsk(s.selectedChart, enabled);
   };
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [domSettingsOpen, setDomSettingsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -90,22 +92,7 @@ function IndicatorsPopover() {
         <Popover title="Indicators" onClose={() => setOpen(false)} width={460}>
           {/* Search input */}
           <div style={{ padding: '12px 16px 8px' }}>
-            <div
-              className="flex items-center gap-2 bg-(--color-input) border border-(--color-border) transition-colors focus-within:border-(--color-text-dim)"
-              style={{ padding: '8px 12px', borderRadius: RADIUS.XL }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-muted)" strokeWidth="2">
-                <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
-              </svg>
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search indicators..."
-                className="bg-transparent border-none text-[13px] text-(--color-text) flex-1 focus:outline-none placeholder-(--color-text-muted)"
-              />
-            </div>
+            <SearchInput ref={searchInputRef} value={query} onChange={setQuery} placeholder="Search indicators..." />
           </div>
 
           {/* Indicator list */}
@@ -135,7 +122,7 @@ function IndicatorsPopover() {
                 {ind.hasSettings && (
                   <button
                     onClick={(e) => { e.stopPropagation(); setOpen(false); setDomSettingsOpen(true); }}
-                    className="text-(--color-text-muted) hover:text-(--color-text) transition-colors"
+                    className="text-(--color-text) hover:text-(--color-text-bright) transition-colors"
                     title="Settings"
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

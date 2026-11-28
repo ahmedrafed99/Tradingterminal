@@ -235,7 +235,7 @@ export function LockoutButton() {
             {step !== 'menu' && (
               <button
                 onClick={() => { setStep('menu'); setPending(null); }}
-                className="text-(--color-text-muted) hover:text-white transition-colors"
+                className="text-(--color-text) hover:text-white transition-colors"
                 style={{ display: 'flex', alignItems: 'center', marginRight: 2 }}
               >
                 <ChevronLeftIcon />

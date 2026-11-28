@@ -210,7 +210,7 @@ export function TradingTab() {
 
                       {/* Scope dropdown trigger */}
                       <button
-                        className="flex items-center gap-1.5 flex-1 rounded-md border border-(--color-border) bg-(--color-input) text-[11px] text-(--color-text-muted) hover:text-(--color-text) hover:border-(--color-border-bright) transition-colors"
+                        className="flex items-center gap-1.5 flex-1 rounded-md border border-(--color-border) bg-(--color-input) text-[11px] text-(--color-text) hover:text-(--color-text-bright) hover:border-(--color-border-bright) transition-colors"
                         style={{ padding: '4px 8px', justifyContent: 'space-between' }}
                         onClick={() => setOpenScopeSym(isOpen ? null : sym)}
                       >
@@ -287,7 +287,7 @@ export function TradingTab() {
 
               <button
                 onClick={handleClearAll}
-                className="text-[11px] text-(--color-text-muted) hover:text-(--color-error) transition-colors text-right self-end"
+                className="text-[11px] text-(--color-text) hover:text-(--color-error) transition-colors text-right self-end"
                 style={{ marginTop: 6 }}
               >
                 Clear all

@@ -15,7 +15,7 @@ import { DownloadIcon } from '../icons/DownloadIcon';
 import { FolderIcon } from '../icons/FolderIcon';
 import { LinkIcon } from '../icons/LinkIcon';
 import { RefreshIcon } from '../icons/RefreshIcon';
-import { SECTION_LABEL } from '../../constants/styles';
+import { SECTION_LABEL, SELECTED_TEXT } from '../../constants/styles';
 import { formatKeyCombo, getEffectiveShortcuts, matchesShortcut } from '../../constants/shortcuts';
 import { captureSnapshot, snapshotsEqual, summarizeSnapshot } from '../../layoutTemplates/snapshot';
 import {
@@ -23,7 +23,8 @@ import {
   saveAsNewTemplate, shareTemplate, shareUrl, unshareTemplate,
 } from '../../layoutTemplates/templateActions';
 import { downloadChartData } from '../../layoutTemplates/downloadChartData';
-import { LayoutNameModal } from './LayoutNameModal';
+import { NameModal } from '../shared/NameModal';
+import { isTyping } from '../../utils/dom';
 import { OpenLayoutModal } from './OpenLayoutModal';
 import { UnsavedChangesModal } from './UnsavedChangesModal';
 
@@ -45,11 +46,6 @@ function useActiveModified(): boolean {
     () => !!parts.active && !snapshotsEqual(captureSnapshot(parts), parts.active.snapshot),
     [parts],
   );
-}
-
-function isTyping(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 }
 
 /** Toolbar button + menu for saved layout templates (next to the layout picker). */
@@ -184,7 +180,7 @@ export function LayoutTemplatesMenu() {
               <div className={SECTION_LABEL} style={{ fontSize: 11, padding: '6px 16px 4px' }}>Recently used</div>
               {recent.map((t) => (
                 <MenuItem key={t.id} onClick={() => { if (t.id !== activeId) leaveCurrent(() => openTemplate(t.id)); else setOpen(false); }}>
-                  <div className={t.id === activeId ? 'text-(--color-accent)' : ''}>{t.name}</div>
+                  <div className={t.id === activeId ? SELECTED_TEXT : ''}>{t.name}</div>
                   <div className="text-(--color-text-muted) font-normal truncate" style={{ fontSize: 12, maxWidth: 300 }}>{summarizeSnapshot(t.snapshot)}</div>
                 </MenuItem>
               ))}
@@ -199,7 +195,8 @@ export function LayoutTemplatesMenu() {
       )}
 
       {nameDialog && (
-        <LayoutNameModal
+        <NameModal
+          placeholder="Layout name"
           title={{ new: 'Create new layout', copy: 'Make a copy', saveAs: 'Save layout', rename: 'Rename layout' }[nameDialog.kind]}
           confirmLabel={nameDialog.kind === 'rename' ? 'Rename' : nameDialog.kind === 'new' ? 'Create' : 'Save'}
           initialName={

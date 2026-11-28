@@ -174,7 +174,7 @@ export function AuthModal() {
           <button
             onClick={closeAuthModal}
             aria-label="Close"
-            className="flex items-center justify-center rounded-md text-(--color-text-muted) hover:text-(--color-text) hover:bg-(--color-hover-row) transition-colors"
+            className="flex items-center justify-center rounded-md text-(--color-text) hover:text-(--color-text-bright) hover:bg-(--color-hover-row) transition-colors"
             style={{ width: 28, height: 28, border: 'none', background: 'transparent', cursor: 'pointer' }}
           >
             <XIcon size={12} />

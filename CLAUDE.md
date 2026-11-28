@@ -23,7 +23,11 @@ always look for modularity, nothing is to be harcoded.
 
 ### Buttons
 never create a raw `<button>` or a new button file. use `shared/Button.tsx`.
-- variants: `ghost` | `filled` | `toolbar` | `tab` (with `active` prop)
+- variants: `ghost` | `filled` | `secondary` | `toolbar` | `tab` (with `active` prop)
+- dialogs: main action = `filled` (solid light), other action (Cancel…) = `secondary`
+- a clickable button never uses muted/grey text — only disabled buttons look faded
+- adding a row to a list (targets, rules…): `shared/AddRowButton.tsx` (round + under the last row, label on hover) — not a "+ Add" link in the section header
+- delete-row actions use a bin icon (`icons/TrashIcon`), not an X
 - tones: `default` | `danger`
 
 ### Modals
@@ -37,6 +41,13 @@ icon shape: `{ size?: number; className?: string }` — `stroke="currentColor"`,
 
 ### Form controls
 use `shared/Checkbox.tsx` and `shared/Toggle.tsx` — never `<input type="checkbox">` or a hand-rolled toggle div.
+### Dialog gallery (dev only)
+`http://localhost:5173/?dev=dialogs` renders every dialog and popup side by side with sample data (no sign-in or broker needed) — use it to check visual consistency. When adding a new Modal/Popover, add it to `frontend/src/dev/DialogGallery.tsx`. Modal and Popover render in place there via `InlineOverlayContext`.
+
+### Selected options
+selected item in a list / picker / menu / set of choices = grey row + orange text: `SELECTED_TEXT` / `SELECTED_COLOR` from `constants/styles.ts`. Only exception: the timeframe selector (white bg, dark text; `CustomSelect selectedStyle="inverted"`).
+
+search fields: use `shared/SearchInput.tsx` (magnifier icon, neutral fill, grey focus border). other dialog text boxes: `INPUT_SURFACE` from `constants/styles.ts`.
 
 ### Hover state
 use CSS / Tailwind `hover:` classes. never `onMouseEnter`/`onMouseLeave` to swap inline styles.

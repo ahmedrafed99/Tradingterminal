@@ -8,6 +8,7 @@ import { LayoutIcon } from '../../icons/LayoutIcon';
 import { LAYOUT_GROUPS, getLayout } from '../../../constants/chartLayouts';
 import { SECTION_LABEL } from '../../../constants/styles';
 import type { LayoutSync } from '../../../store/slices/chartPanesSlice';
+import { SELECTED_COLOR } from '../../../constants/styles';
 
 const SYNC_OPTIONS: { key: keyof LayoutSync; label: string; hint: string }[] = [
   { key: 'symbol', label: 'Symbol', hint: 'Changing the instrument on one chart changes it on every chart' },
@@ -70,7 +71,7 @@ export function LayoutPicker() {
                           border: 'none',
                           padding: 6,
                           borderRadius: 6,
-                          color: active ? 'var(--color-text)' : undefined,
+                          color: active ? SELECTED_COLOR : undefined,
                           background: active ? 'var(--color-border)' : undefined,
                         }}
                       >

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { RADIUS, SHADOW, Z } from '../../constants/layout';
 import { ChevronDown } from '../icons/ChevronDown';
+import { SELECTED_COLOR } from '../../constants/styles';
 
 export interface SelectOption {
   value: string;
@@ -34,6 +35,8 @@ interface CustomSelectProps {
   renderItem?: (option: SelectOption, ctx: { active: boolean; close: () => void }) => React.ReactNode | null;
   /** Element rendered below the option list, separated by a divider. */
   footer?: React.ReactNode;
+  /** Selected row look: 'orange' (app default) or 'inverted' (white bg, dark text — timeframe selector only). */
+  selectedStyle?: 'orange' | 'inverted';
 }
 
 export function CustomSelect({
@@ -53,6 +56,7 @@ export function CustomSelect({
   renderItemAction,
   renderItem,
   footer,
+  selectedStyle = 'orange',
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -141,8 +145,8 @@ export function CustomSelect({
             const active = o.value === value;
             const override = renderItem?.(o, { active, close });
             const rowStyle: React.CSSProperties = {
-              background: active ? 'var(--color-text)' : 'transparent',
-              color: active ? dropdownBg : 'var(--color-text)',
+              background: active ? (selectedStyle === 'inverted' ? 'var(--color-text)' : 'var(--color-hover-row)') : 'transparent',
+              color: active ? (selectedStyle === 'inverted' ? dropdownBg : SELECTED_COLOR) : 'var(--color-text)',
               fontWeight: active ? 600 : 400,
             };
             if (override != null) {

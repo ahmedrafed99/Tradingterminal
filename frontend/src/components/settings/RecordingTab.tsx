@@ -58,7 +58,7 @@ export function RecordingTab() {
             {folderName && (
               <button
                 onClick={handleClearFolder}
-                className="text-xs text-(--color-text-muted) hover:text-(--color-error) transition-colors"
+                className="text-xs text-(--color-text) hover:text-(--color-error) transition-colors"
                 style={{ padding: '10px 6px' }}
                 title="Clear folder selection"
               >

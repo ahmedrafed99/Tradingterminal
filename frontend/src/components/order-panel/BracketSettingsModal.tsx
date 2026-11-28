@@ -15,6 +15,9 @@ import type {
   ConditionAction,
 } from '../../types/bracket';
 import { DEFAULT_BRACKET_CONFIG, MAX_TP_LEVELS } from '../../types/bracket';
+import { SELECTED_TEXT } from '../../constants/styles';
+import { TrashIcon } from '../icons/TrashIcon';
+import { AddRowButton } from '../shared/AddRowButton';
 
 // ---------------------------------------------------------------------------
 // Unit mode
@@ -77,10 +80,10 @@ function UnitToggle({ value, onChange, canUsePct }: {
             className={[
               'text-[11px] rounded-md transition-all',
               isActive
-                ? 'text-white'
+                ? SELECTED_TEXT
                 : isDisabled
                   ? 'text-(--color-text-dim) cursor-not-allowed'
-                  : 'text-(--color-text-muted) hover:text-(--color-text) cursor-pointer',
+                  : 'text-(--color-text) hover:text-(--color-text-bright) cursor-pointer',
             ].join(' ')}
             style={{
               padding: '4px 10px',
@@ -100,7 +103,7 @@ function UnitToggle({ value, onChange, canUsePct }: {
 // Shared styles
 // ---------------------------------------------------------------------------
 
-const INPUT_CLS = 'w-full bg-(--color-input) border border-(--color-border) rounded-lg text-xs text-(--color-text-bright) focus:outline-none focus:border-(--color-accent)/50 transition-all [&::-webkit-inner-spin-button]:appearance-none';
+const INPUT_CLS = 'w-full bg-(--color-input) border border-(--color-border) rounded-lg text-xs text-(--color-text-bright) focus:outline-none focus:border-(--color-text-dim) transition-all [&::-webkit-inner-spin-button]:appearance-none';
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -233,20 +236,7 @@ export function BracketSettingsModal() {
 
             {/* Take Profits */}
             <section>
-              <div className="flex items-center justify-between" style={{ marginBottom: '12px' }}>
-                <div className="text-[11px] text-(--color-text-muted) uppercase tracking-wider">Take Profits</div>
-                {draft.takeProfits.length < MAX_TP_LEVELS && (
-                  <button
-                    onClick={() => setDraft((d) => ({
-                      ...d,
-                      takeProfits: [...d.takeProfits, { id: crypto.randomUUID(), points: 10, size: 1 }],
-                    }))}
-                    className="text-[11px] text-(--color-text-muted) hover:text-white transition-colors uppercase tracking-wider"
-                  >
-                    + Add Target
-                  </button>
-                )}
-              </div>
+              <div className="text-[11px] text-(--color-text-muted) uppercase tracking-wider" style={{ marginBottom: '12px' }}>Take Profits</div>
               <TakeProfitList
                 tps={draft.takeProfits}
                 onChange={(tps) => setDraft((d) => ({ ...d, takeProfits: tps }))}
@@ -254,14 +244,31 @@ export function BracketSettingsModal() {
                 tpp={tpp}
                 refPrice={refPrice}
               />
+              {draft.takeProfits.length < MAX_TP_LEVELS && (
+                <AddRowButton
+                  label="Add target"
+                  onClick={() => setDraft((d) => ({
+                    ...d,
+                    takeProfits: [...d.takeProfits, { id: crypto.randomUUID(), points: 10, size: 1 }],
+                  }))}
+                />
+              )}
             </section>
 
             {/* Automation */}
             <section>
-              <div className="flex items-center justify-between" style={{ marginBottom: '12px' }}>
-                <div className="text-[11px] text-(--color-text-muted) uppercase tracking-wider">Automation</div>
-                <button
-                  onClick={() => setDraft((d) => ({
+              <div className="text-[11px] text-(--color-text-muted) uppercase tracking-wider" style={{ marginBottom: '12px' }}>Automation</div>
+              <ConditionList
+                conditions={draft.conditions}
+                tpCount={draft.takeProfits.length}
+                onChange={(conditions) => setDraft((d) => ({ ...d, conditions }))}
+                unitMode={unitMode}
+                tpp={tpp}
+                refPrice={refPrice}
+              />
+              <AddRowButton
+                label="Add rule"
+                onClick={() => setDraft((d) => ({
                     ...d,
                     conditions: [
                       ...d.conditions,
@@ -273,19 +280,7 @@ export function BracketSettingsModal() {
                         action: { kind: 'moveSLToBreakeven' as const },
                       },
                     ],
-                  }))}
-                  className="text-[11px] text-(--color-text-muted) hover:text-white transition-colors uppercase tracking-wider"
-                >
-                  + New Rule
-                </button>
-              </div>
-              <ConditionList
-                conditions={draft.conditions}
-                tpCount={draft.takeProfits.length}
-                onChange={(conditions) => setDraft((d) => ({ ...d, conditions }))}
-                unitMode={unitMode}
-                tpp={tpp}
-                refPrice={refPrice}
+                }))}
               />
             </section>
           </div>
@@ -321,17 +316,12 @@ export function BracketSettingsModal() {
             )}
           </div>
           <div className="flex items-center" style={{ gap: '10px' }}>
-            <Button variant="ghost" style={{ border: 'none', padding: '8px 16px' }} onClick={() => setEditingPresetId(null)}>
+            <Button variant="secondary" onClick={() => setEditingPresetId(null)}>
               Discard
             </Button>
-            <button
-              onClick={handleSave}
-              disabled={errors.length > 0}
-              className="text-xs rounded-lg bg-(--color-accent)/20 text-(--color-accent-text) hover:bg-(--color-accent)/30 transition-all disabled:opacity-50"
-              style={{ padding: '8px 24px' }}
-            >
+            <Button variant="filled" onClick={handleSave} disabled={errors.length > 0}>
               Save Preset
-            </button>
+            </Button>
           </div>
         </div>
     </Modal>
@@ -497,13 +487,10 @@ function TakeProfitRow({
           <span className="text-xs text-(--color-text)">Quantity</span>
           <button
             onClick={onRemove}
-            className="text-(--color-text-dim) hover:text-(--color-error) transition-colors cursor-pointer"
-            title="Remove"
+            className="text-(--color-text) hover:text-(--color-error) transition-colors cursor-pointer"
+            title="Delete"
           >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
+            <TrashIcon size={13} />
           </button>
         </div>
         <SpinnerInput
@@ -688,14 +675,11 @@ function ConditionRow({
         </div>
         <button
           onClick={onRemove}
-          className="text-(--color-text-dim) hover:text-(--color-error) transition-colors shrink-0"
+          className="text-(--color-text) hover:text-(--color-error) transition-colors shrink-0"
           style={{ padding: '4px' }}
-          title="Remove"
+          title="Delete"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
+          <TrashIcon size={15} />
         </button>
       </div>
 

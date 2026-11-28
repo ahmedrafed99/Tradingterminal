@@ -7,7 +7,7 @@ import { getLayout } from '../../constants/chartLayouts';
 import { layoutTemplateService } from '../../services/layoutTemplateService';
 import { isRollingContract, summarizeSnapshot, upgradeSnapshot, type LayoutSnapshot } from '../../layoutTemplates/snapshot';
 import { copySharedSnapshot, viewSharedSnapshot } from '../../layoutTemplates/templateActions';
-import { LAYOUT_MODAL_CLASS } from './LayoutNameModal';
+import { DIALOG_PANEL_CLASS as LAYOUT_MODAL_CLASS } from '../shared/NameModal';
 
 const PARAM = 'layout';
 /** Holds the token while a guest signs in (survives the refresh a Google sign-in does). */

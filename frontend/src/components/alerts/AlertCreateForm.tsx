@@ -151,7 +151,7 @@ export function AlertCreateForm({
       </Field>
 
       <div className="flex justify-end" style={{ gap: 6 }}>
-        <Button type="button" variant="ghost" onClick={onDone}>Cancel</Button>
+        <Button type="button" variant="secondary" onClick={onDone}>Cancel</Button>
         <Button type="submit" variant="filled" disabled={!priceValid || saving}>
           {saving ? 'Creating…' : 'Create'}
         </Button>

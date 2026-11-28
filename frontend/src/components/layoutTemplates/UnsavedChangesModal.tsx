@@ -1,6 +1,6 @@
 import { Modal } from '../shared/Modal';
 import { Button } from '../shared/Button';
-import { LAYOUT_MODAL_CLASS } from './LayoutNameModal';
+import { DIALOG_PANEL_CLASS as LAYOUT_MODAL_CLASS } from '../shared/NameModal';
 
 interface Props {
   name: string;
@@ -18,8 +18,8 @@ export function UnsavedChangesModal({ name, onSave, onDiscard, onCancel }: Props
           Save the changes to <b>{name}</b> before switching?
         </p>
         <div className="flex justify-end" style={{ gap: 8, marginTop: 20 }}>
-          <Button variant="ghost" onClick={onCancel}>Cancel</Button>
-          <Button variant="ghost" onClick={onDiscard}>Don't save</Button>
+          <Button variant="secondary" onClick={onCancel}>Cancel</Button>
+          <Button variant="secondary" onClick={onDiscard}>Don't save</Button>
           <Button variant="filled" onClick={onSave}>Save</Button>
         </div>
       </div>
