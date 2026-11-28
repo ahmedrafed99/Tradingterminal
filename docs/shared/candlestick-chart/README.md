@@ -323,6 +323,16 @@ Contract ID format: `CON.F.US.<PRODUCT>.<MONTH><YY>` (e.g. `CON.F.US.ENQ.M26`).
   back to their default positions during drag.
 - **Go to date/time** (time scale right-click → "Go to…"): `ChartTimeScaleContextMenu` opens `GoToModal` (date picker + time input in NY timezone). On confirm, `goToTime()` in `CandlestickChart` re-enables `autoScale` on the right price scale, then calls `ts.setVisibleRange()` centered on the target timestamp (±half the current visible window). Re-enabling `autoScale` first is required — after initial bar load `autoScale` is disabled so users can drag vertically immediately, but without re-enabling it `setVisibleRange` only moves horizontally and the candles are off-screen. A `GoToMarkerPrimitive` renders a marker at the target time and is dismissed on the next chart click.
 - **Timeframe-switch position preservation**: When switching timeframes on the same instrument, the chart preserves both the vertical (price scale) and horizontal (scroll) position set by the user. Before loading new bars, `useChartBars` snapshots `timeScale().scrollPosition()` (bars from the last bar to the right edge) and skips the `autoScale: true` reset that is only needed for new instruments. After `series.setData()`, `scrollToPosition(savedScrollPos, false)` restores horizontal position; vertical stays fixed automatically because `autoScale` remained `false`. New-instrument loads retain the existing reset behavior (autoScale → default 100-bar range → autoScale off). Drill-down (right-click → zoom into candle) overrides both cases and always sets the target logical range.
+- **Saved chart history (across days)**: `persistentBarsCache.ts` keeps closed
+  bars per contract+timeframe in IndexedDB (`ChartHistory` db; `bars` store holds
+  the arrays, `meta` holds LRU records). Saved after each load, after each
+  older-history fetch, and when a chart switches away. On load, `useHistoricalBars`
+  uses the in-memory snapshot, else the saved bars, and fetches only from 2 periods
+  before the last saved bar to now, then merges. If the gap is wider than one
+  request (20000 bars) it falls back to the fetched bars alone. The last (possibly
+  forming) bar is never saved; tick charts are never saved. Limits: 60 series
+  (least recently used dropped first), 200k bars each. Nothing is saved when
+  IndexedDB is unavailable (private mode); the chart then loads as before.
 - **Background-tab candle backfill**: When the browser tab is backgrounded,
   `requestAnimationFrame` is throttled (≤1 fps) or paused entirely.
   `handleQuote()` now synchronously flushes the previous `pendingBar` to the

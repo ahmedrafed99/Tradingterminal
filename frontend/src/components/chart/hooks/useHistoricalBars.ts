@@ -22,6 +22,7 @@ import { buildVolumeAtPrice } from '../drawings/frvpRangeVolume';
 import { earliestTimeOfDrawings } from '../drawings/drawingTimes';
 import { expandWindowStart, initialWindowStart, nextChartFrame, windowCandles } from '../barWindow';
 import { barsCacheKey, getLiveBars, getSnapshot, hasCachedBars, registerLiveBars, setSnapshot } from '../sharedBarsCache';
+import { loadPersistedBars, persistBars } from '../persistentBarsCache';
 import type { BacktestConfig } from '../CandlestickChart';
 import { getSchedule, isTimestampInCMETradingSession, getCurrentSessionStartSec } from '../../../utils/marketHours';
 
@@ -293,6 +294,7 @@ export function useHistoricalBars(
         // bar, so the window now starts at the oldest fetched bar.
         refs.windowStartSec.current = Math.floor(new Date(filtered[0].t).getTime() / 1000);
         refs.series.current!.setData(windowCandles(allBars, refs.windowStartSec.current));
+        persistBars(tfKey, allBars);
 
         if (visibleRange) {
           chart.timeScale().setVisibleRange(visibleRange);
@@ -331,26 +333,30 @@ export function useHistoricalBars(
           bars = liveCopy;
         } else {
           const periodSec = getCandlePeriodSeconds(timeframe);
-          const cacheEntry = getSnapshot(tfKey);
+          // In-memory snapshot first; otherwise history saved in the browser on an
+          // earlier visit (persistentBarsCache), so a reload only fetches the gap.
+          let cacheEntry = getSnapshot(tfKey);
+          if (!cacheEntry && periodSec > 0 && !isReconnect) {
+            const persisted = await loadPersistedBars(tfKey);
+            if (cancelled) return;
+            if (persisted) cacheEntry = { bars: persisted.bars, cachedAt: persisted.savedAt };
+          }
           const cachedBars = cacheEntry?.bars ?? null;
           const lastCached = cachedBars && cachedBars.length > 0
             ? cachedBars[cachedBars.length - 1]
             : null;
-          // Use incremental fetch when: bars are cached, TF is time-based, and
-          // the cache was written less than 12 h ago (keyed on write-time, not last
-          // bar time — last bar can be days old during weekends/overnight closures).
-          const cacheAgeMs = cacheEntry
-            ? Date.now() - cacheEntry.cachedAt
-            : Infinity;
 
-          if (lastCached && periodSec > 0 && cacheAgeMs < 12 * 3_600_000) {
-            // Fetch only the bars we missed since leaving this TF.
+          if (lastCached && periodSec > 0) {
+            // Fetch only the bars we missed since the cache was written.
             // Go back 2 periods so the previously-partial bar is refreshed with its
             // final closed OHLC rather than the stale snapshot we left with.
             // Scale the limit to cover the full gap: API returns newest-first so a
             // fixed 500 would truncate the oldest end and leave a hole in the merge.
+            // If the gap is wider than one request can hold, gapDetected below falls
+            // back to the fetched bars alone (same as a fresh load).
             const fromMs = new Date(lastCached.t).getTime() - 2 * periodSec * 1000;
-            const requiredBars = Math.ceil(cacheAgeMs / 1000 / periodSec) + 50;
+            const gapMs = Math.max(Date.now() - cacheEntry!.cachedAt, Date.now() - fromMs);
+            const requiredBars = Math.ceil(gapMs / 1000 / periodSec) + 50;
             const fetchLimit = Math.min(Math.max(500, requiredBars), 20000);
             const deltaBars = await marketDataService.retrieveBars({
               contractId: contract!.id,
@@ -584,6 +590,8 @@ export function useHistoricalBars(
 
         // Publish this chart's live bars so other panes on the same contract+TF reuse them.
         unregisterLive = registerLiveBars(tfKey, () => refs.bars.current);
+        // Save to the browser now: a page close/refresh never runs the cleanup below.
+        persistBars(tfKey, refs.bars.current);
 
         if (refs.lastBar.current) {
           useStore.getState().setLastBarTime(refs.lastBar.current.time as number);
@@ -708,6 +716,7 @@ export function useHistoricalBars(
         unregisterLive = null;
         // Leave a snapshot so switching back (or reopening a pane) only needs a delta fetch.
         setSnapshot(tfKey, refs.bars.current);
+        persistBars(tfKey, refs.bars.current);
       }
       rangeUnsub?.();
       rangeUnsub = null;

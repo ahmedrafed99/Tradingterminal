@@ -1,5 +1,6 @@
 import type { Bar } from '../../services/marketDataService';
 import type { Timeframe } from '../../store/useStore';
+import { hasPersistedBars } from './persistentBarsCache';
 
 /**
  * App-wide bar cache shared by every chart pane.
@@ -10,6 +11,7 @@ import type { Timeframe } from '../../store/useStore';
  *    contract+TF copies it and renders instantly, with no network request.
  *  - snapshots: bars left behind when a chart switches TF/contract or unmounts.
  *    Reused via a small incremental fetch instead of a full history request.
+ * A third layer, persistentBarsCache, keeps closed bars in IndexedDB across days.
  */
 
 export interface BarsSnapshot { bars: Bar[]; cachedAt: number }
@@ -69,7 +71,7 @@ export function getSnapshot(key: string): BarsSnapshot | null {
   return snapshots.get(key) ?? null;
 }
 
-/** True if bars for this key are available from any pane or a snapshot. */
+/** True if bars for this key are available from any pane, a snapshot, or browser storage. */
 export function hasCachedBars(key: string): boolean {
-  return liveSources.has(key) || snapshots.has(key);
+  return liveSources.has(key) || snapshots.has(key) || hasPersistedBars(key);
 }

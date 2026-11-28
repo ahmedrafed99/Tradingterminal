@@ -26,6 +26,7 @@
         "frontend/src/components/chart/ChartArea.tsx",
         "frontend/src/components/chart/hooks/useLayoutChartSync.ts",
         "frontend/src/components/chart/sharedBarsCache.ts",
+        "frontend/src/components/chart/persistentBarsCache.ts",
         "frontend/src/components/chart/barWindow.ts",
         "frontend/src/components/chart/toolbar/LayoutPicker.tsx",
         "frontend/src/components/icons/LayoutIcon.tsx",
@@ -45,7 +46,7 @@
         { "event": "mousedown", "element": "chart container", "purpose": "setSelectedChart(index)" },
         { "event": "mouseenter / mouseleave", "element": "chart panel", "purpose": "decides which chart drives crosshair/time sync" }
       ],
-      "notes": "Layouts are split trees in LAYOUT_GROUPS (add one line to add a layout). Per-chart state (instrument, timeframe, dom settings, footprint) lives in chartPanes[index]; the 'selected chart' drives toolbar, order panel, alerts, watchlist, positions filter. Old contract/timeframe/dualChart/second* settings are migrated by migrateLegacyChartSettings. chartId is number | 'backtest'. Bars are shared across panes via sharedBarsCache (same contract+TF → instant copy, no fetch). See docs/shared/chart-layout/."
+      "notes": "Layouts are split trees in LAYOUT_GROUPS (add one line to add a layout). Per-chart state (instrument, timeframe, dom settings, footprint) lives in chartPanes[index]; the 'selected chart' drives toolbar, order panel, alerts, watchlist, positions filter. Old contract/timeframe/dualChart/second* settings are migrated by migrateLegacyChartSettings. chartId is number | 'backtest'. Bars are shared across panes via sharedBarsCache (same contract+TF → instant copy, no fetch). Closed bars are also saved in IndexedDB (persistentBarsCache, keys: history cache, saved chart history) so a later visit only fetches the gap since the last saved bar. See docs/shared/chart-layout/ and docs/shared/candlestick-chart/ (Saved chart history)."
     },
     {
       "name": "LayoutTemplates",
