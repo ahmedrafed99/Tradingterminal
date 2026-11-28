@@ -464,7 +464,8 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       )}
       <div ref={containerRef} className="w-full h-full" />
       {contract && (
-        <div className="absolute top-2 left-2 pointer-events-none select-none flex items-center gap-2" style={{ zIndex: Z.HEADER, fontFamily: FONT_FAMILY, maxWidth: 'calc(100% - 90px)' }}>
+        <div className="absolute top-2 left-2 pointer-events-none select-none flex flex-col items-start gap-1" style={{ zIndex: Z.HEADER, fontFamily: FONT_FAMILY, maxWidth: 'calc(100% - 90px)' }}>
+         <div className="flex items-center gap-2 max-w-full min-w-0">
           <div
             ref={instrumentLabelRef}
             className="text-(--color-text) text-xs font-medium leading-tight whitespace-nowrap shrink-0 inline-flex items-center gap-1"
@@ -483,7 +484,6 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
             )}
           </div>
           <MarketStatusBadge contract={contract} />
-          {chartId !== 'backtest' && <AnalysisLabel chartIndex={chartId} contract={contract} analysisId={analysisId} />}
           <div
             ref={ohlcRef}
             className="text-xs font-medium leading-tight overflow-hidden whitespace-nowrap min-w-0"
@@ -500,6 +500,9 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
               ))}
             </span>
           )}
+         </div>
+          {/* Analysis name, under the instrument */}
+          {chartId !== 'backtest' && <AnalysisLabel chartIndex={chartId} contract={contract} analysisId={analysisId} />}
         </div>
       )}
       {priceLimitBlocked && chartId !== 'backtest' && (

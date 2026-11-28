@@ -135,7 +135,7 @@ A clickable mockup was reviewed and approved: `.claude/tmp/analyses-mockup.html`
 - **Analyses panel** (right rail, under Alerts): `[Symbol] [All]` tabs, **+ New**, and click to show an analysis on the selected chart. Hover a row for Rename / Delete (Default has neither).
   - Under "All", clicking an analysis of another instrument switches the selected chart to that instrument first. Futures go to the current front month.
   - Guests: + New opens sign-in. Hidden in the demo build.
-- **Chart label** after the symbol: the analysis name. It only appears once that instrument has an analysis besides Default, so charts look unchanged for people who don't use analyses. Clicking it selects the chart and opens the panel.
+- **Chart label** under the symbol line: the analysis name. It only appears once that instrument has an analysis besides Default, so charts look unchanged for people who don't use analyses. Clicking it selects the chart and opens the panel.
 - **Drawing toolbar "Clear All Drawings"** clears the selected chart's analysis only. A bot `clear-chart` only clears Default drawings.
 - **Edit toolbar, news markers and undo** work inside the chart's analysis.
 - **Futures roll fix:** drawings now carry over to the next contract month.
