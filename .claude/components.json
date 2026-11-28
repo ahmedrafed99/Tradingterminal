@@ -140,6 +140,9 @@
         "backend/src/routes/alertRoutes.ts",
         "backend/src/services/alertEngine.ts",
         "backend/src/services/alertStore.ts",
+        "backend/src/services/livePriceHub.ts",
+        "backend/src/publicMarket/streams/WsFeed.ts",
+        "backend/src/publicMarket/streams/feedSpecs.ts",
         "backend/src/services/marketBarSource.ts",
         "backend/src/services/triggerConditions.ts"
       ],

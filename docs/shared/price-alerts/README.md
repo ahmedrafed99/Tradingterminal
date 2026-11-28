@@ -32,18 +32,22 @@ A triggered or expired alert can be re-armed with `resume`.
 
 ## How it works
 
-1. `alertEngine` wakes every `ALERT_POLL_MS` (default 5000 ms)
-2. Expires alerts past `expiresAt`
-3. For each instrument with cross alerts: reads the last two 1m bars. The live price is the last close; the high/low reached since the previous reading comes from the bars' highs/lows that moved since then (new bars count in full). So a spike that touches the level and comes back between two polls still fires. The fired price reported is that high (cross above) or low (cross below).
+1. `alertEngine` wakes every `ALERT_EVAL_MS` (default 1000 ms)
+2. Expires alerts past `expiresAt` (checked every `ALERT_POLL_MS`, default 5000 ms)
+3. For each instrument with cross alerts: takes the price window since the previous look — last price plus the low/high traded in between — so a spike that touches the level and comes back between two looks still fires. The fired price reported is that high (cross above) or low (cross below).
+   - **Live stream first** (`livePriceHub`): the server follows each instrument that has cross alerts on a trade stream — the exchange's public websocket for view-only instruments (one socket per exchange + market, shared by all instruments on it), the broker market hub for broker contracts. Following starts and stops automatically as alerts are created, fire, pause or are deleted.
+   - **REST fallback**: while the stream is down or hasn't delivered a trade yet, it reads the last two 1m bars at most every `ALERT_POLL_MS`. The high/low comes from the bars' highs/lows that moved since the previous reading (new bars count in full). A dropped socket clears the stream's price, so the next look re-seeds from REST instead of trusting a gap.
+   - Broker contracts are only checked while one of the alerts' owners has their own broker connection (stream and REST alike).
+   - A window where nothing traded beyond the previous price is skipped without looking at the alerts.
 4. For each instrument + timeframe with close alerts: reads the newest **finished** bar, using the exchange's own bar times (weekly bars start Monday; futures days are 23h sessions). A bar counts as finished once it ended at least `ALERT_BAR_SETTLE_MS` (default 2000 ms) ago. Each bar is evaluated once.
    - Next look: shortly before the next bar's expected end (1/12 of a period early, for sessions that end early), then every period/60 (between `ALERT_POLL_MS` and `ALERT_CLOSE_RETRY_MAX_MS`, default 60 s) until a new finished bar shows up. Market closed (weekends) → keeps retrying at that pace.
 5. Fired alerts are pushed over SSE and on the in-process `alertEvents` emitter
 
-Market data (`backend/src/services/marketBarSource.ts`):
-- view-only instruments (`pub:<exchange>:<market>:<symbol>`) → the exchange's public REST API, no login needed
-- broker contracts → the connected exchange adapter (skipped while not connected)
+Market data:
+- live prices: `backend/src/services/livePriceHub.ts` (streams, see above)
+- bars (REST fallback, close alerts): `backend/src/services/marketBarSource.ts` — view-only instruments → the exchange's public REST API, no login needed; broker contracts → one of the owners' broker connections
 
-Cost: one small request per instrument per poll (cross alerts) plus one per bar per instrument + timeframe (close alerts), no matter how many alerts share them.
+Cost: grows with the number of **instruments** watched, not alerts. Cross alerts: one stream subscription per instrument, no REST requests while the stream is up. Close alerts: one request per finished bar per instrument + timeframe. Checking is in memory: thousands of alerts on one instrument cost a loop over them only when the price moved.
 
 ## Ownership and limits
 
@@ -120,7 +124,13 @@ Right-edge side panel, opened from the alarm-clock button on the right rail (bel
 
 ## Storage
 
-`backend/data/alerts.json` — in-memory list, debounced writes (500 ms), atomic temp-file rename, flushed on shutdown.
+`alerts` table in the identity database (`backend/data/identity.db`; plain SQL, moves to Postgres with the other tables). One row per alert, deleted with the account.
+
+- Every change is written straight to the database (no batching, nothing to flush on shutdown).
+- Only **active** alerts are also held in memory, indexed by instrument, for the engine. Lists, counts and lookups for the API read the database, so memory grows with what is watched, not with alert history.
+- Upgrade: an old `backend/data/alerts.json` is imported once on startup (guest and deleted-account alerts skipped) and renamed to `alerts.json.migrated`.
+
+Settings (environment): `ALERT_EVAL_MS` (1000), `ALERT_POLL_MS` (5000), `ALERT_BAR_SETTLE_MS` (2000), `ALERT_CLOSE_RETRY_MAX_MS` (60000), `ALERT_MAX_PER_USER` (100).
 
 ## Files
 
@@ -128,9 +138,11 @@ Right-edge side panel, opened from the alarm-clock button on the right rail (bel
 |------|---------|
 | `backend/src/services/triggerConditions.ts` | Shared conditions + timeframe parsing (also used by conditional orders) |
 | `backend/src/types/alert.ts` | Schemas + types |
-| `backend/src/services/alertStore.ts` | Persistence |
-| `backend/src/services/marketBarSource.ts` | Bars for any instrument (public exchange or broker) |
-| `backend/src/services/alertEngine.ts` | Poll loop, evaluation, SSE + event emitter |
+| `backend/src/services/alertStore.ts` | `alerts` table + in-memory index of active alerts |
+| `backend/src/services/livePriceHub.ts` | Live price windows from trade streams (public websockets / broker market hub) |
+| `backend/src/publicMarket/streams/` | Server copy of the public trade-stream client (`WsFeed.ts`) and per-exchange protocols (`feedSpecs.ts`) |
+| `backend/src/services/marketBarSource.ts` | Bars for any instrument (public exchange or broker) — REST fallback and close alerts |
+| `backend/src/services/alertEngine.ts` | Check loop, evaluation, stream follow/unfollow, SSE + event emitter |
 | `backend/src/routes/alertRoutes.ts` | REST + SSE |
 | `frontend/vite.config.ts` | `/alerts` dev proxy |
 | `frontend/src/services/alertNotifier.ts` | Toast / chime / desktop notification, settings, permission |

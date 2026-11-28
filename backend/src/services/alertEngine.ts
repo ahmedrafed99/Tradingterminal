@@ -1,13 +1,16 @@
 /**
  * Price Alert Engine — runs continuously on the server, independent of the browser.
  *
- * Every POLL_MS it:
- *   1. expires alerts past their `expiresAt`
- *   2. fetches the live price once per instrument with cross alerts and fires
- *      any `crosses_above` / `crosses_below` whose level was crossed since the
- *      previous poll
+ * Every EVAL_MS it:
+ *   1. expires alerts past their `expiresAt` (every POLL_MS)
+ *   2. per instrument with cross alerts, reads the price window since the last look —
+ *      from the live trade stream (livePriceHub), or, while the stream is down or
+ *      hasn't seen a trade yet, from a REST poll at most every POLL_MS — and fires any
+ *      `crosses_above` / `crosses_below` whose level was crossed in that window
  *   3. once per completed bar (per instrument + timeframe with close alerts)
  *      fetches the finished bar and fires any `closes_above` / `closes_below`
+ *
+ * Work and exchange traffic grow with the number of instruments watched, not alerts.
  *
  * Condition semantics live in triggerConditions.ts (shared with conditional orders).
  *
@@ -22,7 +25,10 @@
 import { EventEmitter } from 'events';
 import type { Response } from 'express';
 import * as store from './alertStore';
+import * as livePrices from './livePriceHub';
 import { fetchRecentBars, SourceUnavailableError, type SourceBar } from './marketBarSource';
+import { getMarketDataAdapter } from '../adapters/registry';
+import { parseContractId } from '../publicMarket/symbolService';
 import {
   barStartSec,
   isCloseCondition,
@@ -34,7 +40,9 @@ import {
 } from './triggerConditions';
 import type { Alert, AlertFiredEvent } from '../types/alert';
 
-/** Poll cadence for live price (cross alerts) and bar-close checks. */
+/** How often cross alerts are checked against the live stream. */
+const EVAL_MS = Number(process.env.ALERT_EVAL_MS) || 1_000;
+/** REST fallback cadence (stream down / no trade yet), expiry checks, and the fastest bar-close retry. */
 const POLL_MS = Number(process.env.ALERT_POLL_MS) || 5_000;
 /** Wait this long after a bar boundary before reading the finished bar (lets the exchange finalise it). */
 const BAR_SETTLE_MS = Number(process.env.ALERT_BAR_SETTLE_MS) || 2_000;
@@ -94,7 +102,10 @@ function fire(alert: Alert, price: number, barSec: number): void {
     lastTriggerPrice: price,
     lastFiredBarSec: barSec,
   });
-  if (!updated) return;
+  if (!updated) {
+    store.evict(alert); // row is gone (account deleted) — stop evaluating it
+    return;
+  }
   console.log(`[alertEngine] FIRED ${alert.id}: ${alert.contractId} ${alert.conditionType} ${alert.triggerPrice} @ ${price} (${alert.timeframe}, ${alert.repeat})`);
   const event: AlertFiredEvent = { alert: updated, price, firedAt };
   emit('fired', updated, event);
@@ -109,21 +120,28 @@ function alreadyFiredThisBar(alert: Alert, barSec: number): boolean {
 // Cross alerts — live price vs previous observation
 // ---------------------------------------------------------------------------
 
-/** Last live observation per instrument: price + the 1m bars' highs/lows seen so far. */
+/**
+ * Last observation per instrument: price, plus — when it came from a REST poll —
+ * the 1m bars' highs/lows seen so far (empty when it came from the stream).
+ */
 interface PriceObservation {
   price: number;
   bars: Map<number, { h: number; l: number }>;
 }
 const lastObservation = new Map<string, PriceObservation>();
+/** When each instrument was last polled over REST (fallback path only). */
+const lastPollMs = new Map<string, number>();
 
 /**
  * Extremes reached since the previous observation. A bar seen before only counts
  * if its high/low moved since then; a new bar counts in full. This catches spikes
  * between polls without re-using highs/lows from before the previous poll.
+ * After a stream observation there are no bars to compare, so only the price counts.
  */
 function reachedSince(prev: PriceObservation, bars: SourceBar[], price: number): { low: number; high: number } {
   let low = price;
   let high = price;
+  if (prev.bars.size === 0) return { low, high };
   for (const b of bars) {
     const seen = prev.bars.get(b.startSec);
     if (!seen || b.h > seen.h) high = Math.max(high, b.h);
@@ -132,25 +150,52 @@ function reachedSince(prev: PriceObservation, bars: SourceBar[], price: number):
   return { low, high };
 }
 
-/** Broker prices for these alerts may only come through their owners' own connections. */
-function ownersOf(alerts: Alert[]): number[] {
-  return [...new Set(alerts.map((a) => a.userId))];
+function ownersOf(alerts: Iterable<Alert>): number[] {
+  const out = new Set<number>();
+  for (const a of alerts) out.add(a.userId);
+  return [...out];
+}
+
+/** Broker prices for these alerts may only come through one of their owners' own connections. */
+function mayUseBrokerData(contractId: string, alerts: Iterable<Alert>): boolean {
+  return parseContractId(contractId) != null || getMarketDataAdapter(ownersOf(alerts)) != null;
+}
+
+/** Price window since the previous look — stream first, REST poll (throttled) as the fallback. */
+async function observe(
+  contractId: string,
+  alerts: Alert[],
+  now: number,
+): Promise<{ price: number; low: number; high: number; bars: PriceObservation['bars'] } | null> {
+  if (!mayUseBrokerData(contractId, alerts)) throw new SourceUnavailableError('Not connected to exchange');
+
+  const streamed = livePrices.take(contractId);
+  if (streamed) return { ...streamed, bars: new Map() };
+
+  if (now - (lastPollMs.get(contractId) ?? 0) < POLL_MS) return null;
+  lastPollMs.set(contractId, now);
+  const bars = await fetchRecentBars(contractId, LIVE_PRICE_TF, 2, true, ownersOf(alerts));
+  const price = bars[bars.length - 1]?.c;
+  if (price == null) return null;
+  const prev = lastObservation.get(contractId);
+  const { low, high } = prev ? reachedSince(prev, bars, price) : { low: price, high: price };
+  return { price, low, high, bars: new Map(bars.map((b) => [b.startSec, { h: b.h, l: b.l }])) };
 }
 
 async function checkCrosses(contractId: string, alerts: Alert[]): Promise<void> {
-  const bars = await fetchRecentBars(contractId, LIVE_PRICE_TF, 2, true, ownersOf(alerts));
-  const price = bars[bars.length - 1]?.c;
-  if (price == null) return;
+  const now = Date.now();
+  const obs = await observe(contractId, alerts, now);
+  if (!obs) return;
 
   const prev = lastObservation.get(contractId);
-  lastObservation.set(contractId, {
-    price,
-    bars: new Map(bars.map((b) => [b.startSec, { h: b.h, l: b.l }])),
-  });
+  lastObservation.set(contractId, { price: obs.price, bars: obs.bars });
   if (!prev) return; // first observation — nothing to compare against yet
 
-  const { low, high } = reachedSince(prev, bars, price);
-  const nowMs = Date.now();
+  const { low, high } = obs;
+  // Nothing traded beyond the previous price — no level can have been crossed.
+  if (high <= prev.price && low >= prev.price) return;
+
+  const nowMs = now;
   for (const alert of alerts) {
     if (!isCrossCondition(alert.conditionType)) continue;
     const tf = parseTimeframe(alert.timeframe);
@@ -229,25 +274,22 @@ async function checkCloses(contractId: string, timeframe: string, alerts: Alert[
 // Main loop
 // ---------------------------------------------------------------------------
 
-function expireDue(): void {
-  const now = Date.now();
-  for (const a of store.getActive()) {
-    if (a.expiresAt && new Date(a.expiresAt).getTime() <= now) {
-      const updated = store.update(a.id, { status: 'expired' });
-      if (updated) emit('updated', updated);
+let lastExpiryCheckMs = 0;
+
+function expireDue(now: number): void {
+  if (now - lastExpiryCheckMs < POLL_MS) return;
+  lastExpiryCheckMs = now;
+  const due: Alert[] = [];
+  for (const alerts of store.getActiveByContract().values()) {
+    for (const a of alerts.values()) {
+      if (a.expiresAt && new Date(a.expiresAt).getTime() <= now) due.push(a);
     }
   }
-}
-
-function groupBy<T>(items: T[], key: (t: T) => string): Map<string, T[]> {
-  const out = new Map<string, T[]>();
-  for (const item of items) {
-    const k = key(item);
-    const list = out.get(k);
-    if (list) list.push(item);
-    else out.set(k, [item]);
+  // Collected first: updating removes the alert from the index being iterated.
+  for (const a of due) {
+    const updated = store.update(a.id, { status: 'expired' });
+    if (updated) emit('updated', updated);
   }
-  return out;
 }
 
 function logError(scope: string, err: unknown): void {
@@ -255,32 +297,62 @@ function logError(scope: string, err: unknown): void {
   console.error(`[alertEngine] ${scope}:`, err instanceof Error ? err.message : err);
 }
 
+/** Live-stream subscriptions held for instruments with active cross alerts. */
+const streamReleases = new Map<string, () => void>();
+
+/** Follow exactly the instruments that have active cross alerts. */
+function syncStreams(crossContracts: Set<string>): void {
+  for (const id of crossContracts) {
+    if (!streamReleases.has(id)) streamReleases.set(id, livePrices.watch(id));
+  }
+  for (const [id, release] of streamReleases) {
+    if (!crossContracts.has(id)) {
+      release();
+      streamReleases.delete(id);
+    }
+  }
+}
+
 async function tick(): Promise<void> {
-  expireDue();
-  const active = store.getActive();
+  const now = Date.now();
+  expireDue(now);
 
-  const crossAlerts = active.filter((a) => isCrossCondition(a.conditionType));
-  const closeAlerts = active.filter((a) => isCloseCondition(a.conditionType));
   const tasks: Promise<void>[] = [];
+  const crossContracts = new Set<string>();
+  const closeKeys = new Set<string>();
 
-  for (const [contractId, alerts] of groupBy(crossAlerts, (a) => a.contractId)) {
-    tasks.push(checkCrosses(contractId, alerts).catch((err) => logError(`price ${contractId}`, err)));
+  for (const [contractId, byId] of store.getActiveByContract()) {
+    const crosses: Alert[] = [];
+    const closesByTf = new Map<string, Alert[]>();
+    for (const a of byId.values()) {
+      if (isCrossCondition(a.conditionType)) crosses.push(a);
+      else if (isCloseCondition(a.conditionType)) {
+        const list = closesByTf.get(a.timeframe);
+        if (list) list.push(a);
+        else closesByTf.set(a.timeframe, [a]);
+      }
+    }
+    if (crosses.length) {
+      crossContracts.add(contractId);
+      tasks.push(checkCrosses(contractId, crosses).catch((err) => logError(`price ${contractId}`, err)));
+    }
+    for (const [timeframe, alerts] of closesByTf) {
+      const key = `${contractId}|${timeframe}`;
+      closeKeys.add(key);
+      tasks.push(checkCloses(contractId, timeframe, alerts).catch((err) => logError(`bar ${key}`, err)));
+    }
   }
-  for (const [key, alerts] of groupBy(closeAlerts, (a) => `${a.contractId}|${a.timeframe}`)) {
-    const [contractId, timeframe] = [alerts[0].contractId, alerts[0].timeframe];
-    tasks.push(checkCloses(contractId, timeframe, alerts).catch((err) => logError(`bar ${key}`, err)));
-  }
+
+  syncStreams(crossContracts);
   await Promise.all(tasks);
-
-  pruneState(active);
+  pruneState(crossContracts, closeKeys);
 }
 
 /** Drop cached state for instruments that no longer have active alerts. */
-function pruneState(active: Alert[]): void {
-  const contracts = new Set(active.filter((a) => isCrossCondition(a.conditionType)).map((a) => a.contractId));
-  for (const k of lastObservation.keys()) if (!contracts.has(k)) lastObservation.delete(k);
-  const keys = new Set(active.map((a) => `${a.contractId}|${a.timeframe}`));
-  for (const k of closeCursors.keys()) if (!keys.has(k)) closeCursors.delete(k);
+function pruneState(crossContracts: Set<string>, closeKeys: Set<string>): void {
+  for (const k of lastObservation.keys()) if (!crossContracts.has(k)) lastObservation.delete(k);
+  for (const k of lastPollMs.keys()) if (!crossContracts.has(k)) lastPollMs.delete(k);
+  for (const k of closeCursors.keys()) if (!closeKeys.has(k)) closeCursors.delete(k);
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -295,20 +367,20 @@ function scheduleNext(): void {
       logError('tick', err);
     }
     scheduleNext();
-  }, POLL_MS);
+  }, EVAL_MS);
 }
 
 export function start(): void {
   if (running) return;
   running = true;
   scheduleNext();
-  console.log(`[alertEngine] Started (poll every ${POLL_MS}ms, ${store.getActive().length} active alert(s))`);
+  console.log(`[alertEngine] Started (check every ${EVAL_MS}ms, REST fallback every ${POLL_MS}ms, ${store.countActive()} active alert(s))`);
 }
 
 export function stop(): void {
   running = false;
   if (timer) clearTimeout(timer);
   timer = null;
-  store.flushSync();
+  syncStreams(new Set());
   console.log('[alertEngine] Stopped');
 }

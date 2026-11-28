@@ -84,7 +84,7 @@ Bid/ask follow the last trade (a trade stream has no book), so the bid/ask footp
 
 1. `backend/src/publicMarket/providers/<id>.ts` implementing `PublicProvider`.
 2. Add it to `registry.ts`.
-3. Add its trade-stream entry to `frontend/src/adapters/public/feedSpecs.ts`.
+3. Add its trade-stream entry to `frontend/src/adapters/public/feedSpecs.ts` **and** to the server copy `backend/src/publicMarket/streams/feedSpecs.ts` (used by price alerts; the backend is built on its own, so it can't import frontend code).
 4. Check candles and a live trade with a quick script before shipping.
 
 ## Watchlist
