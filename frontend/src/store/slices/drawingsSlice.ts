@@ -1,4 +1,15 @@
 import type { Drawing, DrawingTool, FibLevel, HLineTemplate, LineStyle, RectExtendMode } from '../../types/drawing';
+import { canAddTo, canEditDrawing, drawingAnalysisId, type SharedAnalysis } from '../../analyses/analysisScope';
+
+// ---------------------------------------------------------------------------
+// Shared-analysis locks (docs/shared/analyses/ → Editing mode). Local edits to a drawing the
+// person may not change are ignored here, so every tool, key and menu respects them.
+// ---------------------------------------------------------------------------
+type AccessView = { sharedAnalyses?: SharedAnalysis[]; user?: { id: number } | null };
+const accessOf = (s: unknown) => ({ sharedAnalyses: (s as AccessView).sharedAnalyses ?? [] });
+const myId = (s: unknown) => (s as AccessView).user?.id ?? null;
+const editable = (s: unknown, d: Drawing) => canEditDrawing(d, accessOf(s), myId(s));
+const addable = (s: unknown, d: Drawing) => canAddTo(drawingAnalysisId(d), accessOf(s));
 
 // ---------------------------------------------------------------------------
 // Drawings
@@ -114,12 +125,14 @@ export const createDrawingsSlice = (set: Set): DrawingsSlice => ({
   setDrawingToolbarOpen: (drawingToolbarOpen) => set({ drawingToolbarOpen }),
   setSelectedDrawingIds: (selectedDrawingIds) => set({ selectedDrawingIds }),
   addDrawing: (drawing) =>
-    set((s) => ({
+    set((s) => (addable(s, drawing) ? {
       drawings: [...s.drawings, drawing],
       drawingUndoStack: [...s.drawingUndoStack, { type: 'add' as const, drawingId: drawing.id }].slice(-50),
-    })),
+    } : {})),
   updateDrawing: (id, patch, skipUndo) =>
     set((s) => {
+      const target = s.drawings.find((d) => d.id === id);
+      if (target && !editable(s, target)) return {};
       const result: Partial<DrawingsSlice> = {
         drawings: s.drawings.map((d) => (d.id === id ? { ...d, ...patch } as Drawing : d)),
       };
@@ -237,6 +250,7 @@ export const createDrawingsSlice = (set: Set): DrawingsSlice => ({
   removeDrawing: (id) =>
     set((s) => {
       const drawing = s.drawings.find((d) => d.id === id);
+      if (drawing && !editable(s, drawing)) return {};
       return {
         drawings: s.drawings.filter((d) => d.id !== id),
         selectedDrawingIds: s.selectedDrawingIds.filter((sid) => sid !== id),
@@ -247,9 +261,9 @@ export const createDrawingsSlice = (set: Set): DrawingsSlice => ({
     }),
   removeDrawings: (ids) =>
     set((s) => {
-      const idSet = new Set(ids);
-      const removed = s.drawings.filter((d) => idSet.has(d.id));
+      const removed = s.drawings.filter((d) => ids.includes(d.id) && editable(s, d));
       if (removed.length === 0) return s;
+      const idSet = new Set(removed.map((d) => d.id));
       return {
         drawings: s.drawings.filter((d) => !idSet.has(d.id)),
         selectedDrawingIds: [],
@@ -261,6 +275,12 @@ export const createDrawingsSlice = (set: Set): DrawingsSlice => ({
       if (s.drawingUndoStack.length === 0) return s;
       const stack = [...s.drawingUndoStack];
       const entry = stack.pop()!;
+      // Skip entries this person may no longer apply (locked drawing, or now a viewer)
+      const touched = entry.type === 'add' || entry.type === 'update'
+        ? s.drawings.filter((d) => d.id === entry.drawingId)
+        : [];
+      const restored = entry.type === 'remove' ? [entry.drawing] : entry.type === 'clear' || entry.type === 'bulkRemove' ? entry.drawings : [];
+      if (touched.some((d) => !editable(s, d)) || restored.some((d) => !addable(s, d))) return { drawingUndoStack: stack };
       switch (entry.type) {
         case 'add':
           return {
@@ -296,9 +316,10 @@ export const createDrawingsSlice = (set: Set): DrawingsSlice => ({
     }),
   clearAllDrawings: (which) =>
     set((s) => {
-      const removed = which ? s.drawings.filter(which) : s.drawings;
+      const removed = s.drawings.filter((d) => (!which || which(d)) && editable(s, d));
       if (removed.length === 0) return s;
-      const kept = which ? s.drawings.filter((d) => !which(d)) : [];
+      const gone = new Set(removed.map((d) => d.id));
+      const kept = s.drawings.filter((d) => !gone.has(d.id));
       return {
         drawings: kept,
         selectedDrawingIds: [],

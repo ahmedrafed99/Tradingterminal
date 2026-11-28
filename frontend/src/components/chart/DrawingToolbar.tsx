@@ -193,7 +193,7 @@ export function DrawingToolbar() {
   const setOpen = useStore((s) => s.setDrawingToolbarOpen);
   const setTool = useStore((s) => s.setActiveTool);
   // "Clear all" acts on the selected chart's analysis only
-  const selectedAnalysisId = useStore((s) => paneAnalysisId(s.chartPanes[s.selectedChart], s.analyses));
+  const selectedAnalysisId = useStore((s) => paneAnalysisId(s.chartPanes[s.selectedChart], s));
   const drawings = useStore((s) => s.drawings).filter((d) => drawingAnalysisId(d) === selectedAnalysisId);
   const clearAll = useStore((s) => s.clearAllDrawings);
   const clearAllDrawings = () => clearAll((d) => drawingAnalysisId(d) === selectedAnalysisId);

@@ -1,6 +1,6 @@
 # Feature: Analyses (separate analyses per instrument, each shareable)
 
-**Status**: Phase 1 (private analyses) built, not yet tested by the user. Phases 2–4 planned.
+**Status**: Phase 1 (private analyses) built and tested. Phase 2 (sharing and live editing) built; the server rules pass an automated test, but it hasn't been tried in the browser yet. Phases 3–4 planned.
 
 **In one line:** you can keep several separate analyses of one instrument, and any of them can be shared with other people to view or edit together, live.
 
@@ -77,11 +77,44 @@ Each chart's header shows a small label with the analysis name, and colored dots
 ### Share window
 - **Add people by email**, with a role (Editor or Viewer).
 - **Member list**, where the Owner can change a role or remove someone.
+- **Editors can change:** (•) Everyone's drawings, which is the default; ( ) Only their own, which applies to the Owner too.
 - **Anyone with the link:** off by default. Choose Viewer or Editor. People must be signed in.
 - **Copy link.**
 
+```
+┌─ Share "NQ – Team" ───────────────────────── ✕ ┐
+│ Add people [ email            ] [Editor ▾] [+] │
+│ ● You    Owner                                 │
+│ ● Sara   Editor ▾                              │
+│ ● John   Viewer ▾                              │
+│                                                │
+│ Editors can change                             │
+│  (•) Everyone's drawings                       │
+│  ( ) Only their own (applies to you too)       │
+│                                                │
+│ Anyone with the link  [off]  [Viewer ▾]        │
+└────────────────────────────────────────────────┘
+```
+
 ### Colors
-In a shared analysis, each person's drawings get that person's color, and the selection handles use it too. In a private analysis, drawings keep their own colors.
+Drawings keep the colors their author picked, so the analysis stays readable. Each person has a color, used for their dot in the People list, the selection handles, and the author tag on hover.
+
+### History (phase 3)
+A **History** tab next to People in the Analyses panel, for shared analyses:
+
+```
+┌─ NQ – Team ───────────────────────┐
+│ [People]  [History]               │
+│ Today                             │
+│ ● Sara  moved   21,500 line  2m   │
+│ ● John  deleted VWAP line    15m  │  [Restore]
+│ ● You   added   Opening range 1h  │
+└───────────────────────────────────┘
+```
+
+- Each entry shows who, what, which drawing, and when. Clicking an entry highlights that drawing on the chart.
+- **Deleted drawings can be restored** by anyone allowed to change them under the current editing mode.
+- Entries are kept for 30 days (placeholder). Rewinding the whole analysis to a past moment comes later.
 
 A clickable mockup was reviewed and approved: `.claude/tmp/analyses-mockup.html` (local only).
 
@@ -93,12 +126,18 @@ A clickable mockup was reviewed and approved: `.claude/tmp/analyses-mockup.html`
 
 | Action | Viewer | Editor | Owner |
 |---|:-:|:-:|:-:|
-| See the analysis, hide or show people | ✓ | ✓ | ✓ |
+| See the analysis, hide or show people, see history | ✓ | ✓ | ✓ |
 | Add drawings, edit and delete **their own** | | ✓ | ✓ |
-| Edit or delete **anyone's** drawings | | *open question* | ✓ |
+| Edit or delete **anyone's** drawings | | ✓ in "Everyone's" mode | ✓ in "Everyone's" mode |
 | Rename | | ✓ | ✓ |
+| Choose the editing mode | | | ✓ |
 | Invite, change roles, remove people, link settings | | | ✓ |
 | Delete the analysis, transfer ownership | | | ✓ |
+
+### Editing mode (set by the Owner)
+- **Everyone's drawings** (default): any Editor, the Owner included, can move, restyle or delete any drawing.
+- **Only their own:** each person's drawings are locked to everyone else, **the Owner included**. Others can see them and hide them, but not change them. A locked drawing shows a small lock and its author on hover. The Owner can still remove people or delete the whole analysis.
+- Switching mode applies right away to everyone who has it open.
 
 ### Behaviour
 1. **Instrument lock:** an analysis belongs to one instrument for good. Futures use the root symbol (NQ, not NQZ25), so it survives the contract roll. *This also fixes today's bug where futures drawings vanish after the roll.*
@@ -116,7 +155,6 @@ A clickable mockup was reviewed and approved: `.claude/tmp/analyses-mockup.html`
 13. **Bot drawings** (`docs/futures/bot-trading/`): they go into a separate "Bot" analysis per instrument. Low priority.
 
 ### Open questions
-- **Editors and others' drawings:** can an Editor edit or delete other people's drawings, or only their own? Leaning towards: only their own, and the Owner can do anything.
 - **Limits:** analyses per instrument, drawings per analysis, people per analysis. Free vs Pro? See `docs/shared/access-tiers/`.
 
 ---
@@ -124,15 +162,39 @@ A clickable mockup was reviewed and approved: `.claude/tmp/analyses-mockup.html`
 ## 4. Phases
 
 1. **Private analyses.** The Analyses panel, chart label, create, rename, delete and switch, Default migration, the futures-roll fix, layouts remembering analyses. No sharing yet.
-2. **Sharing and live editing.** The share window, roles, email invites, "Shared with me", live updates, per-person show/hide.
-3. **Links and polish.** "Anyone with the link", author name on hover, ownership transfer, notices.
-4. **Later.** Who's online and live cursors, version history, shared layouts that bring their analyses along.
+2. **Sharing and live editing.** The share window, roles, the editing mode, email invites, "Shared with me", live updates, per-person show/hide, locks.
+3. **Links, history and polish.** "Anyone with the link", the History tab with restore, ownership transfer, notices.
+4. **Later.** Who's online and live cursors, rewinding a whole analysis, shared layouts that bring their analyses along.
+
+### Sharing several things (decided)
+
+| You want | Use |
+|---|---|
+| Share one analysis | Share button on the analysis |
+| Share several, once | **Multi-select → Share**: one window, one invite listing them all |
+| An ongoing stream, where new analyses go to the same people automatically | **Shared folder** (later, only if needed) |
+| A list of instruments with their drawings, where new symbols join automatically | **Share the watchlist** |
+
+- A **new** analysis is never shared automatically. It stays private until you share it. Only a shared folder, or a shared watchlist's new symbols, add things on their own, because that's what you chose them for.
+- Build order: **A** multi-select, then **B** watchlist sharing, then **C** shared folders (only once they're wanted).
+
+**A. Multi-select (built)**
+- Hovering a row's coin logo turns it into a checkbox. Once one is ticked, every row shows a box and clicking ticks or unticks it. Ctrl-click adds a row, Shift-click selects a range, and Esc or ✕ ends selecting. Default can't be ticked.
+- While selecting, the header becomes a bar: **"N selected · Share · Delete · ✕"**. A line under it explains mixed selections, e.g. "Share applies to your 2. Delete removes your 2 and leaves 1 shared with you."
+- **Share** opens one window: email plus role, applied to every selected analysis you own. Private ones are shared first. The other person gets **one** notice and **one** email: "X shared 10 analyses with you."
+- **Delete** asks once, listing what gets deleted and what gets left. If every selected analysis is private, the "Don't ask again" setting applies.
+- **"Shared with me"** is grouped by who shared, e.g. "From sara@… (10)".
+- **People** (header button): everyone you share with, how many of your analyses each person has and their role, plus **Remove from all**.
+
+**B. Watchlist sharing (planned):** "Share with drawings…" from the Watchlist ⋯ menu. Choose the drawings to include (a copy of each Default, per symbol, or none) and whether others can edit the list. Copies are made, so your own drawings stay private.
+
+**C. Shared folders (later):** a folder with one access list. Analyses created inside it are shared automatically.
 
 ---
 
 ## 5. What phase 1 built
 
-- **Analyses panel** (right rail, under Alerts): `[Symbol] [All]` tabs, **+ New**, and click to show an analysis on the selected chart. Hover a row for Rename / Delete (Default has neither).
+- **Analyses panel** (right rail, under Alerts): `[Symbol] [All]` tabs, **+ New**, and click to show an analysis on the selected chart. Hovering a row shows **Duplicate**, **Share** and **⋯** (Rename, Delete or Leave), and the text shortens to make room. On the row already shown on the chart, **one click on the name renames it** in place (text cursor). Clicking that row elsewhere does nothing (arrow cursor, no tooltip). Default only gets Duplicate. Deleting a private analysis asks first, with a **"Don't ask again"** box. Settings → Alerts → Analyses → "Ask before deleting an analysis" turns the question back on. Deleting or leaving a shared analysis always asks.
   - Under "All", clicking an analysis of another instrument switches the selected chart to that instrument first. Futures go to the current front month.
   - Guests: + New opens sign-in. Hidden in the demo build.
 - **Chart label** under the symbol line: the analysis name. It only appears once that instrument has an analysis besides Default, so charts look unchanged for people who don't use analyses. Clicking it selects the chart and opens the panel.
@@ -153,3 +215,84 @@ A clickable mockup was reviewed and approved: `.claude/tmp/analyses-mockup.html`
 - **Conflicts:** last change wins per drawing, ordered by the server. No document merging is needed.
 - **UI pieces:** `SidePanelShell` plus a `RightRail` item (like `AlertsPanel`), `shared/` Button, Toggle, Modal, Popover.
 - **Related docs:** `docs/shared/drawing-tools/`, `docs/shared/layout-templates/`, `docs/shared/settings-persistence/`.
+
+---
+
+## 7. What phase 2 built
+
+- **Sharing:** "Share…" on a private analysis (Analyses panel, bottom section) uploads it, and you become the Owner. The **Share window** has an email invite with a role, the member list (change role, remove), pending invites (cancel), and "Editors can change": Everyone's / Only their own.
+- **Shared with me** section in the panel. Row subtitles: Private / Shared · N people / by owner · role. Hovering a shared row gives Delete (Owner, deletes for everyone) or Leave (others).
+- **People list** for the selected chart's shared analysis, with a show/hide switch per person (personal, remembered).
+- **Live editing:** drawings sync both ways as they change. A refused change shows a notice and snaps back. Reconnects reload everything.
+- **Locks:** a Viewer or a locked drawing can be selected, and the edit bar shows "View only" or "Locked · drawn by …" instead of tools. Moves, deletes, clear-all and undo skip it.
+- **Chart label:** colored people dots, and "view only" for Viewers.
+- **Invites:** in-app notice. Email via the mailer, which can be turned off in Settings → Alerts → Shared Analyses. Invites to an email without an account wait until that person signs up and confirms their email.
+- **Duplicate** (copy icon on hover, any analysis, Default included): a new private analysis holding a copy of its drawings.
+- **Your Default** analysis isn't shared directly. The bottom section offers **"Share a copy…"**, which names a copy, makes it the chart's analysis, shares it, and opens the Share window. Default keeps its own drawings.
+- **Known limits:** your own changes made in a second tab of the same account don't show live in the first tab (they do after a refresh). Ownership transfer and "anyone with the link" are phase 3.
+- **Code:**
+  - Server: `backend/src/routes/analysisRoutes.ts`, `backend/src/analyses/` (`analysisAccess.ts` rules, `analysisEvents.ts` live stream), tables in `identity/db.ts`.
+  - App: `analyses/sharedSync.ts` (diff, send, apply), `hooks/useSharedAnalysesSync.ts`, `services/analysisService.ts`, `analyses/personalDrawings.ts` (keeps shared drawings out of personal saves), `components/analyses/ShareAnalysisModal.tsx`, locks in `store/slices/drawingsSlice.ts`.
+
+## 8. Implementation plan: Phase 2 (sharing and live editing)
+
+### How it works, in one picture
+```
+ Your browser                          Server                         Sara's browser
+ draw / move / delete ──► store ──► sync ──PUT/DELETE──► check access ──► save row
+                                                          │
+                          ◄──────── live stream ◄─────────┴─────────► live stream ──► store ──► chart
+```
+Chart code is unchanged: drawings of a shared analysis sit in the same drawings list. A **sync layer** watches that list, sends changes to the server, and applies changes coming from others.
+
+### Server (`backend/`)
+- **Tables** (`identity/db.ts`, `CREATE TABLE IF NOT EXISTS`):
+  - `analyses`: id, owner, instrument key, name, contract, editing mode (`all` | `own`), link token and link role (phase 3), timestamps.
+  - `analysis_members`: analysis, user, role (`owner` | `editor` | `viewer`), added at.
+  - `analysis_invites`: analysis, email, role. For emails without an account yet, these turn into memberships when that person signs up.
+  - `analysis_drawings`: id, analysis, author, data (JSON), version, updated by, updated at, deleted at. Deletes are soft, which is ready for history and restore.
+- **Access rules in one place** (`analysisAccess.ts`): `canView`, `canManage`, `canEditDrawing(member, drawing, mode)`. Every route and the live stream use them.
+- **Routes** `/analyses` (signed in only):
+  - `GET /`: shared analyses I'm in, with members and my role.
+  - `POST /:id/share`: turns a private analysis into a shared one by uploading it and its drawings. The sharer becomes Owner.
+  - `PATCH /:id`: name (Editors and Owner), editing mode (Owner).
+  - `DELETE /:id` (Owner), `POST /:id/leave` (others).
+  - Members: `POST /:id/members` {email, role}, `PATCH /:id/members/:userId`, `DELETE /:id/members/:userId` (Owner).
+  - Drawings: `GET /:id/drawings`, `PUT /:id/drawings/:drawingId` (create or change), `DELETE /:id/drawings/:drawingId`.
+  - `GET /events`: one live stream per signed-in user, carrying every shared analysis they're in. It uses the same pattern as `/alerts/events`.
+- **Live events:** `drawing.upserted`, `drawing.deleted`, `analysis.updated` (name or mode), `members.changed`, `access.removed`, `invited`.
+- **Invite email** through `identity/mailer.ts`, skipped if the person turned invite emails off.
+- **Limits** (placeholders until decided): 500 drawings per analysis, 20 people per analysis, and a rate limit on drawing changes.
+
+### Browser (`frontend/`)
+- **Store:** `sharedAnalyses` (from the server: members, my role, mode). Not saved in the personal settings document. Shared drawings live in `drawings` but are **left out** of browser storage and settings saves. The server is their source of truth.
+- **Sync hook** `useSharedAnalysesSync`: loads the list and drawings, opens the live stream, and diffs `drawings` for shared analyses to send PUT or DELETE. Incoming events are applied without being echoed back.
+  - **Refused change** (access lost): reload that analysis from the server, which snaps the drawing back, and show a notice.
+  - **Reconnect** (sleep or network): reload all shared analyses.
+- **Authors:** new drawings in a shared analysis get `authorId`.
+- **Locks:** one helper `canEditDrawing(drawing)` is checked by drag, resize, the edit toolbar, delete and clear-all. A Viewer, or a locked drawing, can be selected but not changed, and shows a lock.
+- **Undo:** skips entries for drawings that someone else has changed since, or that are now locked.
+- **Analyses panel:**
+  - A "Shared with me" section.
+  - For the selected chart's shared analysis: a **People** list with role and a show/hide toggle per person. Hidden people are personal and remembered.
+  - **Share…** opens the Share window. **Leave** is for non-owners.
+- **Share window** (`shared/Modal`, Button, Toggle, `SELECTED_TEXT` styles), added to the dev dialog gallery.
+- **Chart label:** 👥 and members' color dots when shared.
+- **Removed from an analysis:** the chart falls back to Default and a notice says why.
+
+### Order of work
+1. Server: tables, access rules, routes, live stream.
+2. Browser: store, sync hook, sharing a private analysis, "Shared with me".
+3. Share window and People list, editing mode, locks.
+4. Invite emails, notices, Settings switch for invite emails.
+5. Docs plus the test list below.
+
+### Test list
+1. Share "Team" with a second account as Editor. It appears in their "Shared with me". Both draw, and the lines appear live on both sides.
+2. "Only their own": neither person, the Owner included, can move the other's line. The lock shows.
+3. Change the second account to Viewer while it's open: its next change is refused and snaps back, with a notice.
+4. Remove them: the analysis disappears for them and the chart goes back to Default.
+5. Hide a person: their lines disappear only for you.
+6. Go offline, make changes on the other account, come back: everything catches up.
+7. Your private analyses and Default never reach the server tables.
+

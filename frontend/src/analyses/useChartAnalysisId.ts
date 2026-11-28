@@ -7,5 +7,5 @@ import { defaultAnalysisId, instrumentKeyOf, paneAnalysisId } from './analysisSc
 export function useChartAnalysisId(chartId: ChartId, contract: Contract | null): string | null {
   return useStore((s) => (chartId === 'backtest'
     ? (contract ? defaultAnalysisId(instrumentKeyOf(String(contract.id))) : null)
-    : paneAnalysisId(s.chartPanes[chartId], s.analyses)));
+    : paneAnalysisId(s.chartPanes[chartId], s)));
 }

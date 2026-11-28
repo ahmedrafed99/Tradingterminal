@@ -56,6 +56,7 @@ export default defineConfig({
       '/trades':  { target: BACKEND, changeOrigin: true },
       '/settings':{ target: BACKEND, changeOrigin: true },
       '/layouts': { target: BACKEND, changeOrigin: true },
+      '/analyses': { target: BACKEND, changeOrigin: true },
       '/credentials':{ target: BACKEND, changeOrigin: true },
       '/health':  { target: BACKEND, changeOrigin: true },
       '/news':    { target: BACKEND, changeOrigin: true },

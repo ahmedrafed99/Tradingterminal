@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { personalDrawings } from '../analyses/personalDrawings';
 import { useStore } from '../store/useStore';
 import { persistenceService } from '../services/persistenceService';
 import { migrateLegacyChartSettings, normalizePanes } from '../store/slices/chartPanesSlice';
@@ -29,7 +30,10 @@ function getPersistedState() {
     orderSize: store.orderSize,
     bracketPresets: store.bracketPresets,
     activePresetId: store.activePresetId,
-    drawings: store.drawings,
+    drawings: personalDrawings(store),
+    hiddenAuthors: store.hiddenAuthors,
+    analysisInviteEmails: store.analysisInviteEmails,
+    confirmAnalysisDelete: store.confirmAnalysisDelete,
     analyses: store.analyses,
     analysesPanelOpen: store.analysesPanelOpen,
     analysesListScope: store.analysesListScope,
@@ -91,6 +95,12 @@ export function useSettingsSync() {
             if (JSON.stringify(current[k]) !== JSON.stringify(savedValue)) {
               patch[k] = savedValue;
             }
+          }
+          // Settings hold personal drawings only — keep the shared analyses' drawings already loaded
+          if (Array.isArray(patch.drawings)) {
+            const st = useStore.getState();
+            const personal = new Set(personalDrawings(st));
+            patch.drawings = [...patch.drawings, ...st.drawings.filter((d) => !personal.has(d))];
           }
           if (Object.keys(patch).length > 0) {
             useStore.setState(patch);

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Toggle } from '../shared/Toggle';
+import { useStore } from '../../store/useStore';
 import { Button } from '../shared/Button';
 import {
   alertNotifier,
@@ -21,6 +22,11 @@ const PERMISSION_HINT: Record<DesktopPermission, string | null> = {
 export function AlertsTab() {
   const [settings, setSettings] = useState(alertNotifier.getSettings);
   const [permission, setPermission] = useState<DesktopPermission>(getDesktopPermission);
+  const signedIn = useStore((s) => s.user != null);
+  const inviteEmails = useStore((s) => s.analysisInviteEmails);
+  const setInviteEmails = useStore((s) => s.setAnalysisInviteEmails);
+  const confirmDelete = useStore((s) => s.confirmAnalysisDelete);
+  const setConfirmDelete = useStore((s) => s.setConfirmAnalysisDelete);
 
   useEffect(() => alertNotifier.onChange(() => setSettings(alertNotifier.getSettings())), []);
 
@@ -66,6 +72,22 @@ export function AlertsTab() {
           </p>
         </div>
       </div>
+
+      {signedIn && (
+        <>
+          <div className={SECTION_TITLE} style={{ margin: '28px 0 12px' }}>Analyses</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div>
+              <Toggle value={inviteEmails} onChange={setInviteEmails} label="Email me when someone shares an analysis with me" />
+              <p className={HINT} style={{ marginTop: 4 }}>A message always appears in the app as well.</p>
+            </div>
+            <div>
+              <Toggle value={confirmDelete} onChange={setConfirmDelete} label="Ask before deleting an analysis" />
+              <p className={HINT} style={{ marginTop: 4 }}>Deleting or leaving a shared analysis always asks.</p>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { selectActiveContract, selectPane } from './store/chartSelectors';
 import type { Contract } from './services/marketDataService';
 import { useSettingsSync } from './hooks/useSettingsSync';
 import { useLayoutTemplatesSync } from './hooks/useLayoutTemplatesSync';
+import { useSharedAnalysesSync } from './hooks/useSharedAnalysesSync';
 import { SharedLayoutPrompt } from './components/layoutTemplates/SharedLayoutPrompt';
 import { useRemoteDrawings } from './hooks/useRemoteDrawings';
 import { getCmeSessionStart, getDateRange } from './utils/cmeSession';
@@ -80,6 +81,9 @@ export default function App() {
 
   // Saved layout templates: load, first-run template, default on startup, autosave
   useLayoutTemplatesSync();
+
+  // Shared analyses: load, live drawing sync, invites
+  useSharedAnalysesSync();
 
   // Poll backend for Claude-pushed drawings
   useRemoteDrawings();

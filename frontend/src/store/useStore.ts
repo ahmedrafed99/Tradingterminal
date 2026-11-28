@@ -7,6 +7,7 @@ import { createInstrumentSlice } from './slices/instrumentSlice';
 import { createTradingSlice } from './slices/tradingSlice';
 import { createDrawingsSlice } from './slices/drawingsSlice';
 import { createAnalysesSlice } from './slices/analysesSlice';
+import { personalDrawings } from '../analyses/personalDrawings';
 import type { AnalysesSlice } from './slices/analysesSlice';
 import { createLayoutSlice } from './slices/layoutSlice';
 import { createConditionsSlice } from './slices/conditionsSlice';
@@ -57,7 +58,7 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 32;
+const STORE_VERSION = 33;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
   & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice & LayoutTemplatesSlice & AnalysesSlice & WatchlistsSlice;
@@ -144,7 +145,10 @@ export const useStore = create<Store>()(
         orderSize: s.orderSize,
         bracketPresets: s.bracketPresets,
         activePresetId: s.activePresetId,
-        drawings: s.drawings,
+        drawings: personalDrawings(s),
+        hiddenAuthors: s.hiddenAuthors,
+        analysisInviteEmails: s.analysisInviteEmails,
+        confirmAnalysisDelete: s.confirmAnalysisDelete,
         drawingToolbarOpen: s.drawingToolbarOpen,
         drawingDefaults: s.drawingDefaults,
         hlineTemplates: s.hlineTemplates,

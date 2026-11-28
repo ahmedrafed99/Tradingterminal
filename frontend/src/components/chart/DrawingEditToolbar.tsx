@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { useStore } from '../../store/useStore';
 import { RADIUS, SHADOW, Z } from '../../constants/layout';
 import type { Drawing, HLineTemplate, LineStyle, RectDrawing, FRVPDrawing, FibDrawing } from '../../types/drawing';
-import { drawingAnalysisId } from '../../analyses/analysisScope';
+import { canEditDrawing, drawingAnalysisId, findShared } from '../../analyses/analysisScope';
+import { LockIcon } from '../icons/LockIcon';
 import { ColorPopover } from './ColorPopover';
 import { TextPopover } from './toolbar/TextPopover';
 import { StrokePopover } from './toolbar/StrokePopover';
@@ -162,6 +163,18 @@ function DrawingEditToolbarInner({
     setShowFibSettings(false);
   }, []);
 
+  // Shared analyses: a drawing this person may not change gets a "locked" note instead of edit tools
+  const sharedAnalyses = useStore((s) => s.sharedAnalyses);
+  const myUserId = useStore((s) => s.user?.id ?? null);
+  const lockedNote = drawing && !canEditDrawing(drawing, { sharedAnalyses }, myUserId)
+    ? (() => {
+      const a = findShared(drawingAnalysisId(drawing), { sharedAnalyses });
+      if (a?.myRole === 'viewer') return 'View only';
+      const author = a?.members.find((m) => m.userId === drawing.authorId)?.email;
+      return `Locked · drawn by ${author ?? 'someone else'}`;
+    })()
+    : null;
+
   if (!drawing && !isMulti) return null;
   if (isMulti && multiDrawings.length === 0) return null;
 
@@ -231,6 +244,26 @@ function DrawingEditToolbarInner({
   }
 
   if (!drawing) return null;
+
+  if (lockedNote) {
+    return createPortal(
+      <div
+        ref={toolbarRef}
+        className="flex items-center pointer-events-auto animate-toolbar-in"
+        style={toolbarBaseStyle}
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={onMouseDownToolbar}
+      >
+        {gripHandle}
+        <Divider />
+        <span className="flex items-center text-xs text-(--color-text-muted)" style={{ padding: '0 8px', gap: 6 }}>
+          <LockIcon size={13} />
+          {lockedNote}
+        </span>
+      </div>,
+      document.body,
+    );
+  }
 
   return createPortal(
     <div

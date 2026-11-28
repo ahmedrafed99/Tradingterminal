@@ -1,20 +1,41 @@
-import type { Analysis } from '../../analyses/analysisScope';
+import type { Analysis, SharedAnalysis } from '../../analyses/analysisScope';
 import { drawingAnalysisId, instrumentKeyOf } from '../../analyses/analysisScope';
 import type { Contract } from '../../services/marketDataService';
 import type { Drawing } from '../../types/drawing';
 import type { ChartPane } from './chartPanesSlice';
 
 /**
- * Private analyses (docs/shared/analyses/). The Default analysis of each instrument is derived,
- * not stored, so only the extra ones live here.
+ * Analyses (docs/shared/analyses/). The Default analysis of each instrument is derived, not stored.
+ * - `analyses`: private ones, saved with the account's settings.
+ * - `sharedAnalyses`: shared ones, loaded from the server (never saved in settings).
+ *   Their drawings live in `drawings` too, but are left out of browser storage and settings saves.
  */
 export interface AnalysesSlice {
   analyses: Analysis[];
-  /** Creates an analysis on the contract's instrument and returns its id. */
+  sharedAnalyses: SharedAnalysis[];
+  /** Per shared analysis: authors whose drawings this person has hidden (personal). */
+  hiddenAuthors: Record<string, number[]>;
+  /** Creates a private analysis on the contract's instrument and returns its id. */
   createAnalysis: (contract: Contract, name: string) => string;
+  /** New private analysis with a copy of another one's drawings (Default included); returns its id. */
+  duplicateAnalysis: (sourceId: string, contract: Contract, name: string) => string;
   renameAnalysis: (id: string, name: string) => void;
-  /** Deletes an analysis with its drawings; charts showing it go back to Default. */
+  /** Deletes a private analysis with its drawings; charts showing it go back to Default. */
   deleteAnalysis: (id: string) => void;
+  setSharedAnalyses: (list: SharedAnalysis[]) => void;
+  /** Adds or refreshes one shared analysis; a private one with the same id becomes shared. */
+  upsertSharedAnalysis: (a: SharedAnalysis) => void;
+  /** Forgets a shared analysis locally (access removed, left, deleted): its drawings go too. */
+  dropSharedAnalysis: (id: string) => void;
+  /** Replaces the drawings of one analysis (server load). */
+  replaceAnalysisDrawings: (analysisId: string, drawings: Drawing[]) => void;
+  toggleHiddenAuthor: (analysisId: string, userId: number) => void;
+  /** Email me when someone shares an analysis with me (the server reads it from the settings document). */
+  analysisInviteEmails: boolean;
+  setAnalysisInviteEmails: (on: boolean) => void;
+  /** Ask before deleting a private analysis (turned off by "Don't ask again"; back on in Settings). */
+  confirmAnalysisDelete: boolean;
+  setConfirmAnalysisDelete: (on: boolean) => void;
 }
 
 /** The slice reads drawings and charts too, so its setter sees the whole store. */
@@ -24,8 +45,28 @@ type Set = {
   (fn: (s: Root) => Partial<Root>): void;
 };
 
+/** State without an analysis' drawings and without charts pointing at it. */
+function withoutAnalysis(s: Root, id: string): Partial<Root> {
+  const removed = new Set(s.drawings.filter((d) => drawingAnalysisId(d) === id).map((d) => d.id));
+  return {
+    drawings: s.drawings.filter((d) => !removed.has(d.id)),
+    selectedDrawingIds: s.selectedDrawingIds.filter((x) => !removed.has(x)),
+    chartPanes: s.chartPanes.map((p) => {
+      if (p.analysisId !== id) return p;
+      const { analysisId: _drop, ...rest } = p;
+      return rest;
+    }),
+  };
+}
+
 export const createAnalysesSlice = (set: Set): AnalysesSlice => ({
   analyses: [],
+  sharedAnalyses: [],
+  hiddenAuthors: {},
+  analysisInviteEmails: true,
+  setAnalysisInviteEmails: (analysisInviteEmails) => set({ analysisInviteEmails }),
+  confirmAnalysisDelete: true,
+  setConfirmAnalysisDelete: (confirmAnalysisDelete) => set({ confirmAnalysisDelete }),
 
   createAnalysis: (contract, name) => {
     const id = crypto.randomUUID();
@@ -34,21 +75,64 @@ export const createAnalysesSlice = (set: Set): AnalysesSlice => ({
     return id;
   },
 
+  duplicateAnalysis: (sourceId, contract, name) => {
+    const id = crypto.randomUUID();
+    const instrumentKey = instrumentKeyOf(String(contract.id));
+    set((s) => {
+      const copies = s.drawings
+        .filter((d) => drawingAnalysisId(d) === sourceId)
+        .map((d) => {
+          const { authorId: _author, ...rest } = d;
+          return { ...rest, id: crypto.randomUUID(), analysisId: id } as Drawing;
+        });
+      return {
+        analyses: [...s.analyses, { id, instrumentKey, name, createdAt: Date.now(), contract }],
+        drawings: [...s.drawings, ...copies],
+      };
+    });
+    return id;
+  },
+
   renameAnalysis: (id, name) =>
     set((s) => ({ analyses: s.analyses.map((a) => (a.id === id ? { ...a, name } : a)) })),
 
   deleteAnalysis: (id) =>
+    set((s) => ({ ...withoutAnalysis(s, id), analyses: s.analyses.filter((a) => a.id !== id) })),
+
+  setSharedAnalyses: (sharedAnalyses) =>
     set((s) => {
-      const removed = new Set(s.drawings.filter((d) => drawingAnalysisId(d) === id).map((d) => d.id));
+      const ids = new Set(sharedAnalyses.map((a) => a.id));
+      return { sharedAnalyses, analyses: s.analyses.filter((a) => !ids.has(a.id)) };
+    }),
+
+  upsertSharedAnalysis: (a) =>
+    set((s) => ({
+      sharedAnalyses: s.sharedAnalyses.some((x) => x.id === a.id)
+        ? s.sharedAnalyses.map((x) => (x.id === a.id ? a : x))
+        : [...s.sharedAnalyses, a],
+      analyses: s.analyses.filter((x) => x.id !== a.id),
+    })),
+
+  dropSharedAnalysis: (id) =>
+    set((s) => {
+      const { [id]: _hidden, ...hiddenAuthors } = s.hiddenAuthors;
+      return { ...withoutAnalysis(s, id), sharedAnalyses: s.sharedAnalyses.filter((a) => a.id !== id), hiddenAuthors };
+    }),
+
+  replaceAnalysisDrawings: (analysisId, drawings) =>
+    set((s) => {
+      const keep = s.drawings.filter((d) => drawingAnalysisId(d) !== analysisId);
+      const ids = new Set(drawings.map((d) => d.id));
       return {
-        analyses: s.analyses.filter((a) => a.id !== id),
-        drawings: s.drawings.filter((d) => !removed.has(d.id)),
-        selectedDrawingIds: s.selectedDrawingIds.filter((x) => !removed.has(x)),
-        chartPanes: s.chartPanes.map((p) => {
-          if (p.analysisId !== id) return p;
-          const { analysisId: _drop, ...rest } = p;
-          return rest;
-        }),
+        drawings: [...keep, ...drawings],
+        selectedDrawingIds: s.selectedDrawingIds.filter((x) => ids.has(x) || keep.some((d) => d.id === x)),
       };
+    }),
+
+  toggleHiddenAuthor: (analysisId, userId) =>
+    set((s) => {
+      const cur = s.hiddenAuthors[analysisId] ?? [];
+      const next = cur.includes(userId) ? cur.filter((x) => x !== userId) : [...cur, userId];
+      return { hiddenAuthors: { ...s.hiddenAuthors, [analysisId]: next } };
     }),
 });

@@ -14,6 +14,8 @@ import { OpenLayoutModal } from '../components/layoutTemplates/OpenLayoutModal';
 import { UnsavedChangesModal } from '../components/layoutTemplates/UnsavedChangesModal';
 import { ConfirmModal } from '../components/shared/ConfirmModal';
 import { NameModal } from '../components/shared/NameModal';
+import { ShareAnalysisModal } from '../components/analyses/ShareAnalysisModal';
+import type { SharedAnalysis } from '../analyses/analysisScope';
 import { DatePickerModal } from '../components/shared/DatePickerModal';
 import { GoToModal } from '../components/chart/GoToModal';
 import { SymbolPickerModal } from '../components/shared/SymbolPickerModal';
@@ -86,6 +88,19 @@ function useOpenStoreDialogs() {
     s.setEditingPresetId(s.bracketPresets[0]?.id ?? 'new');
   }, []);
 }
+
+
+const SAMPLE_SHARED_ANALYSIS: SharedAnalysis = {
+  id: 'sample', instrumentKey: 'F:NQ', name: 'NQ – Team', createdAt: 0, updatedAt: 0,
+  contract: { id: 'CON.F.US.NQ.Z26', name: 'NQZ26', description: 'Nasdaq 100', tickSize: 0.25, tickValue: 5, activeContract: true },
+  ownerId: 1, editMode: 'all', myRole: 'owner',
+  members: [
+    { userId: 1, email: 'you@example.com', role: 'owner', addedAt: 0 },
+    { userId: 2, email: 'sara@example.com', role: 'editor', addedAt: 0 },
+    { userId: 3, email: 'john@example.com', role: 'viewer', addedAt: 0 },
+  ],
+  invites: [{ email: 'mike@example.com', role: 'editor' }],
+};
 
 export function DialogGallery() {
   useOpenStoreDialogs();
@@ -160,6 +175,7 @@ export function DialogGallery() {
           <Card name="Open layout" how='Layout menu or "." (signed-in only)'><OpenLayoutModal onOpen={noop} onRename={noop} onClose={noop} /></Card>
           <Card name="Unsaved changes" how="Switching layouts with autosave off"><UnsavedChangesModal name="My layout" onSave={noop} onDiscard={noop} onCancel={noop} /></Card>
           <Card name="Confirm" how="Clear / delete a list"><ConfirmModal title="Delete list" message={<>Delete <b>scalp</b> and its 3 symbols?</>} confirmLabel="Delete" danger onConfirm={noop} onClose={noop} /></Card>
+          <Card name="Share analysis" how="Analyses panel → Share… (shared analysis owner)"><ShareAnalysisModal analysisId="sample" sample={SAMPLE_SHARED_ANALYSIS} onClose={noop} /></Card>
           <Card name="Name prompt" how="New / rename / copy (watchlists, layouts)"><NameModal title="Create new list" confirmLabel="Create" placeholder="List name" initialName="Untitled list" onSubmit={noop} onClose={noop} /></Card>
           <Card name="Go to date" how="Right-click time axis → Go to"><GoToModal onClose={noop} onGoTo={noop} /></Card>
           <Card name="Date picker (single)" how="Shared calendar">

@@ -54,12 +54,12 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null, cha
 
     // Sync drawings from store on every render
     const storeState = useStore.getState();
-    primitive.setDrawings(drawingsOfAnalysis(storeState.drawings, analysisId), storeState.selectedDrawingIds);
+    primitive.setDrawings(drawingsOfAnalysis(storeState.drawings, analysisId, analysisId ? storeState.hiddenAuthors[analysisId] : undefined), storeState.selectedDrawingIds);
 
     // Subscribe to store changes for live sync
     const unsub = useStore.subscribe((storeState, prev) => {
-      if (storeState.drawings !== prev.drawings || storeState.selectedDrawingIds !== prev.selectedDrawingIds) {
-        primitive.setDrawings(drawingsOfAnalysis(storeState.drawings, analysisId), storeState.selectedDrawingIds);
+      if (storeState.drawings !== prev.drawings || storeState.selectedDrawingIds !== prev.selectedDrawingIds || storeState.hiddenAuthors !== prev.hiddenAuthors) {
+        primitive.setDrawings(drawingsOfAnalysis(storeState.drawings, analysisId, analysisId ? storeState.hiddenAuthors[analysisId] : undefined), storeState.selectedDrawingIds);
       }
     });
 

@@ -39,6 +39,8 @@ interface DrawingBase {
   contractId: string;     // contract it was drawn on (instrument scope comes from analyses/analysisScope.ts)
   /** Analysis it belongs to; missing = the instrument's Default analysis. See docs/shared/analyses/. */
   analysisId?: string;
+  /** Who drew it (shared analyses only; set by the server). */
+  authorId?: number;
 }
 
 // ---------------------------------------------------------------------------

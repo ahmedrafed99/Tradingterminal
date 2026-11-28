@@ -47,6 +47,8 @@ use `shared/Checkbox.tsx` and `shared/Toggle.tsx` — never `<input type="checkb
 ### Selected options
 selected item in a list / picker / menu / set of choices = grey row + orange text: `SELECTED_TEXT` / `SELECTED_COLOR` from `constants/styles.ts`. Only exception: the timeframe selector (white bg, dark text; `CustomSelect selectedStyle="inverted"`).
 
+already-selected item that a click can't unselect (not a toggle): clicking it does nothing, so it gets the normal arrow cursor (`cursor-default`), no hover tooltip, and no click handler. Only the real actions inside it (buttons) show the hand cursor. Items that *can* be toggled off keep the hand cursor.
+
 search fields: use `shared/SearchInput.tsx` (magnifier icon, neutral fill, grey focus border). other dialog text boxes: `INPUT_SURFACE` from `constants/styles.ts`.
 
 ### Cursor (hard rule)

@@ -750,7 +750,7 @@
     },
     {
       "name": "Analyses",
-      "keywords": ["analysis", "analyses", "separate analysis", "drawing groups", "default analysis", "analyses panel", "chart analysis label", "share analysis", "instrument key", "futures roll drawings"],
+      "keywords": ["analysis", "analyses", "separate analysis", "drawing groups", "default analysis", "analyses panel", "chart analysis label", "share analysis", "instrument key", "futures roll drawings", "shared with me", "invite", "editor", "viewer", "owner", "lock", "live sync", "people", "multi-select", "select several", "bulk share", "bulk delete", "remove from all", "duplicate", "rename inline"],
       "files": [
         "frontend/src/analyses/analysisScope.ts",
         "frontend/src/analyses/useChartAnalysisId.ts",
@@ -758,7 +758,21 @@
         "frontend/src/components/analyses/AnalysesPanel.tsx",
         "frontend/src/components/analyses/AnalysisLabel.tsx",
         "frontend/src/components/analyses/analysisActions.ts",
-        "frontend/src/components/icons/AnalysesIcon.tsx"
+        "frontend/src/components/icons/AnalysesIcon.tsx",
+        "frontend/src/components/analyses/ShareAnalysisModal.tsx",
+        "frontend/src/components/analyses/AnalysisRow.tsx",
+        "frontend/src/components/analyses/BulkShareModal.tsx",
+        "frontend/src/components/analyses/PeopleModal.tsx",
+        "frontend/src/components/icons/DuplicateIcon.tsx",
+        "frontend/src/components/icons/ShareIcon.tsx",
+        "frontend/src/analyses/sharedSync.ts",
+        "frontend/src/analyses/personalDrawings.ts",
+        "frontend/src/hooks/useSharedAnalysesSync.ts",
+        "frontend/src/services/analysisService.ts",
+        "frontend/src/components/icons/LockIcon.tsx",
+        "backend/src/routes/analysisRoutes.ts",
+        "backend/src/analyses/analysisAccess.ts",
+        "backend/src/analyses/analysisEvents.ts"
       ],
       "dependencies": [
         "chartPanesSlice (ChartPane.analysisId, setChartAnalysis)",
@@ -767,7 +781,7 @@
         "side-panel/SidePanelShell, RightRail; shared/NameModal, ConfirmModal, Button",
         "layoutTemplates/snapshot (resolveFrontMonths)"
       ],
-      "notes": "Separate analyses per instrument (docs/shared/analyses/). Default analysis per instrument is derived (id default:<instrumentKey>), never stored; drawings without analysisId belong to it. Charts filter drawings with drawingsOfAnalysis(); new drawings take ctx.scope. instrumentKeyOf() maps futures to the symbol root so drawings survive the roll. Phase 1 = private only; sharing is phase 2."
+      "notes": "Separate analyses per instrument (docs/shared/analyses/). Default analysis per instrument is derived (id default:<instrumentKey>), never stored; drawings without analysisId belong to it. Charts filter drawings with drawingsOfAnalysis(); new drawings take ctx.scope. instrumentKeyOf() maps futures to the symbol root so drawings survive the roll. Shared analyses (phase 2): server tables + /analyses routes, rules in analysisAccess.ts (roles owner/editor/viewer, editMode all|own); one SSE stream per user; sharedSync.ts diffs store drawings of shared analyses and PUT/DELETEs them, applies remote events; shared drawings are excluded from personal saves (personalDrawings); locks enforced in drawingsSlice (canEditDrawing/canAddTo)."
     },
     {
       "name": "DialogGallery (dev)",
