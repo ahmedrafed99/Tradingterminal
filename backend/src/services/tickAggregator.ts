@@ -1,12 +1,15 @@
 /**
  * Tick Aggregator — builds candles from live quote ticks forwarded by the frontend.
  *
- * When the frontend is connected (local mode), it pushes quote ticks over a
- * WebSocket. This aggregator maintains one in-progress candle per
- * (contractId, timeframe) pair. When the clock rolls into a new candle period,
- * the previous candle's close is sent to evaluateBar() — zero delay.
+ * Each signed-in user's browser pushes quote ticks over a WebSocket. Ticks from a
+ * user only ever build candles for, and evaluate, that user's own conditions — so
+ * one user can't feed fake prices into someone else's conditions.
  *
- * Falls back to REST polling (barAggregator) when no frontend is connected.
+ * One in-progress candle is kept per (user, contractId, timeframe). When the clock
+ * rolls into a new candle period, the previous candle's close is sent to
+ * evaluateBar() — zero delay.
+ *
+ * Falls back to REST polling (barAggregator) for users with no browser connected.
  *
  * Boundary timers: in addition to detecting bar close from the first new-period
  * tick, we schedule a setTimeout aligned to the candle boundary (+ 250ms buffer).
@@ -32,7 +35,7 @@ interface Candle {
   periodStart: number; // candle start (epoch seconds)
 }
 
-// Key: `${contractId}|${timeframe}`, Value: current building candle
+// Key: `${userId}|${contractId}|${timeframe}`, Value: current building candle
 const candles = new Map<string, Candle>();
 
 // Last completed candle close per key — saved when a candle rolls over so the
@@ -40,19 +43,15 @@ const candles = new Map<string, Candle>();
 const prevCompleted = new Map<string, { close: number; periodStart: number }>();
 
 // Dedup: tracks the periodStart (seconds) of the last evaluated candle per key.
-// Prevents double-fire when both the tick path and the boundary timer trigger
-// evaluateBar for the same candle close.
 const lastEvaluated = new Map<string, number>();
 
 // Active boundary timers per key
 const boundaryTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-// Set of connected frontend WebSocket clients
-const clients = new Set<WebSocket>();
+// Connected frontend WebSocket clients → the user each belongs to
+const clients = new Map<WebSocket, number>();
 
 // How long after candle boundary to fire evaluation (ms).
-// Covers in-flight tick latency (~20–100ms RTT) while staying far faster than
-// the 3s REST poll buffer.
 const EVAL_BUFFER_MS = 250;
 
 // Timeframe → period in seconds (mirrors barAggregator's TIMEFRAME_MAP)
@@ -67,6 +66,10 @@ const PERIOD_SEC: Record<string, number> = {
   'D': 86400,
 };
 
+function keyOf(userId: number, contractId: string, tf: string): string {
+  return `${userId}|${contractId}|${tf}`;
+}
+
 // ---------------------------------------------------------------------------
 // Core logic
 // ---------------------------------------------------------------------------
@@ -76,21 +79,16 @@ function floorToPeriod(timestampSec: number, periodSec: number): number {
 }
 
 /**
- * Process a single quote tick.
- * Called for every GatewayQuote the frontend sends.
+ * Process a single quote tick from one user's browser.
  */
-export function processTick(contractId: string, price: number, timestampMs: number): void {
-  const armed = store.getArmed();
-  if (armed.length === 0) return;
-
-  // Find all timeframes that have armed conditions for this contract
+export function processTick(userId: number, contractId: string, price: number, timestampMs: number): void {
+  // Timeframes with armed conditions of this user on this contract
   const timeframes = new Set<string>();
-  for (const c of armed) {
-    if (c.contractId === contractId && PERIOD_SEC[c.timeframe]) {
+  for (const c of store.getArmed()) {
+    if (c.userId === userId && c.contractId === contractId && PERIOD_SEC[c.timeframe]) {
       timeframes.add(c.timeframe);
     }
   }
-
   if (timeframes.size === 0) return;
 
   const tickSec = timestampMs / 1000;
@@ -98,17 +96,15 @@ export function processTick(contractId: string, price: number, timestampMs: numb
   for (const tf of timeframes) {
     const periodSec = PERIOD_SEC[tf];
     const periodStart = floorToPeriod(tickSec, periodSec);
-    const key = `${contractId}|${tf}`;
+    const key = keyOf(userId, contractId, tf);
     const existing = candles.get(key);
 
     if (!existing) {
-      // First tick for this pair — start a new candle
       candles.set(key, { open: price, high: price, low: price, close: price, periodStart });
       continue;
     }
 
     if (existing.periodStart === periodStart) {
-      // Same candle — update OHLC
       existing.high = Math.max(existing.high, price);
       existing.low = Math.min(existing.low, price);
       existing.close = price;
@@ -117,16 +113,11 @@ export function processTick(contractId: string, price: number, timestampMs: numb
       const closedClose = existing.close;
       const closedPeriodStart = existing.periodStart;
 
-      // Save previous close before replacing — boundary timer may need it if
-      // the candle is already replaced by the time the timer fires.
       prevCompleted.set(key, { close: closedClose, periodStart: closedPeriodStart });
-
-      // Replace with new candle
       candles.set(key, { open: price, high: price, low: price, close: price, periodStart });
 
       // Dedup: skip if boundary timer already evaluated this candle
-      const alreadyEval = lastEvaluated.get(key);
-      if (alreadyEval === closedPeriodStart) {
+      if (lastEvaluated.get(key) === closedPeriodStart) {
         console.log(`[tickAggregator] Tick path: candle already evaluated by boundary timer ${contractId} ${tf}`);
         continue;
       }
@@ -134,7 +125,7 @@ export function processTick(contractId: string, price: number, timestampMs: numb
 
       const barCloseIso = new Date((closedPeriodStart + periodSec) * 1000).toISOString();
       console.log(`[tickAggregator] Tick close: ${contractId} ${tf} close=${closedClose} @ period ${new Date(closedPeriodStart * 1000).toISOString()}`);
-      evaluateBar(contractId, tf, closedClose, barCloseIso).catch((err) => {
+      evaluateBar(userId, contractId, tf, closedClose, barCloseIso).catch((err) => {
         console.error(`[tickAggregator] evaluateBar error:`, err instanceof Error ? err.message : err);
       });
     }
@@ -145,18 +136,9 @@ export function processTick(contractId: string, price: number, timestampMs: numb
 // Boundary timers — Date.now() aligned, mirrors CountdownPrimitive math
 // ---------------------------------------------------------------------------
 
-/**
- * Schedule a timer that fires EVAL_BUFFER_MS after the next candle boundary
- * for a specific (contractId, timeframe) pair.
- *
- * Uses the same Math.ceil(nowMs / periodMs) * periodMs math as CountdownPrimitive
- * so it fires at the same moment the countdown resets, plus a small buffer for
- * in-flight ticks to arrive.
- */
-function scheduleBoundaryTimer(contractId: string, tf: string, periodSec: number): void {
-  const key = `${contractId}|${tf}`;
+function scheduleBoundaryTimer(userId: number, contractId: string, tf: string, periodSec: number): void {
+  const key = keyOf(userId, contractId, tf);
 
-  // Clear any existing timer for this pair
   const existing = boundaryTimers.get(key);
   if (existing) clearTimeout(existing);
 
@@ -172,16 +154,13 @@ function scheduleBoundaryTimer(contractId: string, tf: string, periodSec: number
   const timer = setTimeout(() => {
     boundaryTimers.delete(key);
 
-    // Only evaluate if a frontend is still connected
-    if (clients.size === 0) return;
+    // Only evaluate while this user's browser is still connected
+    if (!hasLiveClients(userId)) return;
 
-    // Dedup: if tick path already evaluated this candle, skip
-    const alreadyEval = lastEvaluated.get(key);
-    if (alreadyEval === closingPeriodStartSec) {
+    if (lastEvaluated.get(key) === closingPeriodStartSec) {
       console.log(`[tickAggregator] Boundary timer: already evaluated by tick path ${contractId} ${tf}`);
     } else {
-      // Resolve the close price: prefer current candle if still same period,
-      // otherwise fall back to prevCompleted (candle already replaced by new tick)
+      // Prefer current candle if still same period, otherwise the just-completed one
       const candle = candles.get(key);
       let closePrice: number | null = null;
 
@@ -189,16 +168,14 @@ function scheduleBoundaryTimer(contractId: string, tf: string, periodSec: number
         closePrice = candle.close;
       } else {
         const prev = prevCompleted.get(key);
-        if (prev && prev.periodStart === closingPeriodStartSec) {
-          closePrice = prev.close;
-        }
+        if (prev && prev.periodStart === closingPeriodStartSec) closePrice = prev.close;
       }
 
       if (closePrice !== null) {
         lastEvaluated.set(key, closingPeriodStartSec);
         const barCloseIso = new Date(nextBoundaryMs).toISOString();
         console.log(`[tickAggregator] Boundary eval: ${contractId} ${tf} close=${closePrice} (${EVAL_BUFFER_MS}ms after boundary)`);
-        evaluateBar(contractId, tf, closePrice, barCloseIso).catch((err) => {
+        evaluateBar(userId, contractId, tf, closePrice, barCloseIso).catch((err) => {
           console.error(`[tickAggregator] boundary evaluateBar error:`, err instanceof Error ? err.message : err);
         });
       } else {
@@ -207,47 +184,34 @@ function scheduleBoundaryTimer(contractId: string, tf: string, periodSec: number
     }
 
     // Chain: schedule the next boundary
-    if (clients.size > 0) {
-      scheduleBoundaryTimer(contractId, tf, periodSec);
-    }
+    if (hasLiveClients(userId)) scheduleBoundaryTimer(userId, contractId, tf, periodSec);
   }, delay);
 
   boundaryTimers.set(key, timer);
 }
 
 /**
- * Start or refresh boundary timers for all armed (contractId, timeframe) pairs.
- * Call when a frontend connects or when new conditions are armed.
+ * Start or refresh boundary timers for every armed (user, contractId, timeframe)
+ * whose user has a browser connected. Call when a browser connects or conditions change.
  */
 export function refreshBoundaryTimers(): void {
-  if (clients.size === 0) return;
-
-  const armed = store.getArmed();
   const activeKeys = new Set<string>();
 
-  for (const c of armed) {
+  for (const c of store.getArmed()) {
     const periodSec = PERIOD_SEC[c.timeframe];
-    if (!periodSec) continue;
-    const key = `${c.contractId}|${c.timeframe}`;
+    if (!periodSec || c.userId == null || !hasLiveClients(c.userId)) continue;
+    const key = keyOf(c.userId, c.contractId, c.timeframe);
     activeKeys.add(key);
-    // Only schedule if no timer already running for this pair
-    if (!boundaryTimers.has(key)) {
-      scheduleBoundaryTimer(c.contractId, c.timeframe, periodSec);
-    }
+    if (!boundaryTimers.has(key)) scheduleBoundaryTimer(c.userId, c.contractId, c.timeframe, periodSec);
   }
 
-  // Cancel timers for pairs that are no longer armed
+  // Cancel timers for pairs that are no longer armed or whose user left
   for (const [key, timer] of boundaryTimers) {
     if (!activeKeys.has(key)) {
       clearTimeout(timer);
       boundaryTimers.delete(key);
     }
   }
-}
-
-function clearBoundaryTimers(): void {
-  for (const timer of boundaryTimers.values()) clearTimeout(timer);
-  boundaryTimers.clear();
 }
 
 // ---------------------------------------------------------------------------
@@ -257,19 +221,27 @@ function clearBoundaryTimers(): void {
 // Prune stale candle entries every 5 minutes
 setInterval(() => pruneStale(), 5 * 60 * 1000).unref();
 
-export function addClient(ws: WebSocket): void {
-  clients.add(ws);
+/** Most ticks accepted per client per second — a flood is dropped, not processed. */
+const MAX_TICKS_PER_SEC = 200;
+
+export function addClient(ws: WebSocket, userId: number): void {
+  clients.set(ws, userId);
   console.log(`[tickAggregator] Frontend connected (${clients.size} client(s))`);
 
-  // Start boundary timers now that a live client is present
   refreshBoundaryTimers();
 
+  let windowStart = Date.now();
+  let count = 0;
+
   ws.on('message', (data) => {
+    const now = Date.now();
+    if (now - windowStart >= 1000) { windowStart = now; count = 0; }
+    if (++count > MAX_TICKS_PER_SEC) return;
     try {
       const msg = JSON.parse(data.toString());
       // Expected format: { contractId: string, price: number, timestamp: number }
-      if (msg.contractId && typeof msg.price === 'number' && msg.timestamp) {
-        processTick(msg.contractId, msg.price, msg.timestamp);
+      if (typeof msg.contractId === 'string' && Number.isFinite(msg.price) && Number.isFinite(msg.timestamp)) {
+        processTick(userId, msg.contractId, msg.price, msg.timestamp);
       }
     } catch {
       // Ignore malformed messages
@@ -279,41 +251,32 @@ export function addClient(ws: WebSocket): void {
   ws.on('close', () => {
     clients.delete(ws);
     console.log(`[tickAggregator] Frontend disconnected (${clients.size} client(s))`);
-    if (clients.size === 0) {
-      clearBoundaryTimers();
-    }
+    refreshBoundaryTimers(); // drops this user's timers if it was their last browser
   });
 }
 
-/** Whether any frontend is forwarding ticks (used by barAggregator to skip polling) */
-export function hasLiveClients(): boolean {
-  return clients.size > 0;
+/** Whether this user's browser is forwarding ticks (barAggregator skips polling for them). */
+export function hasLiveClients(userId: number): boolean {
+  for (const uid of clients.values()) if (uid === userId) return true;
+  return false;
 }
 
-/** Clear all candle state (e.g. on disconnect) */
+/** Clear all candle state */
 export function clear(): void {
   candles.clear();
   prevCompleted.clear();
   lastEvaluated.clear();
-  clearBoundaryTimers();
+  for (const timer of boundaryTimers.values()) clearTimeout(timer);
+  boundaryTimers.clear();
 }
 
-/** Remove candle entries for contracts/timeframes no longer armed */
+/** Remove candle entries for conditions no longer armed */
 export function pruneStale(): void {
-  const armed = store.getArmed();
   const activeKeys = new Set<string>();
-  for (const c of armed) {
-    if (PERIOD_SEC[c.timeframe]) {
-      activeKeys.add(`${c.contractId}|${c.timeframe}`);
-    }
+  for (const c of store.getArmed()) {
+    if (PERIOD_SEC[c.timeframe] && c.userId != null) activeKeys.add(keyOf(c.userId, c.contractId, c.timeframe));
   }
-  for (const key of candles.keys()) {
-    if (!activeKeys.has(key)) candles.delete(key);
-  }
-  for (const key of prevCompleted.keys()) {
-    if (!activeKeys.has(key)) prevCompleted.delete(key);
-  }
-  for (const key of lastEvaluated.keys()) {
-    if (!activeKeys.has(key)) lastEvaluated.delete(key);
+  for (const map of [candles, prevCompleted, lastEvaluated] as Map<string, unknown>[]) {
+    for (const key of map.keys()) if (!activeKeys.has(key)) map.delete(key);
   }
 }

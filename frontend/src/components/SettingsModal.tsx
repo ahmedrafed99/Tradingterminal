@@ -8,6 +8,7 @@ import type { CredentialProfile } from '../services/credentialService';
 import { useStore } from '../store/useStore';
 import type { ConnectionProfile } from '../store/slices/connectionSlice';
 import { DatabaseTab } from './settings/DatabaseTab';
+import { useIsAdmin } from '../hooks/useIsAdmin';
 import { SoundTab } from './settings/SoundTab';
 import { AlertsTab } from './settings/AlertsTab';
 import { ShortcutsTab } from './settings/ShortcutsTab';
@@ -36,7 +37,11 @@ const TABS: { id: SettingsTab; label: string }[] = [
 
 const INPUT_CLS = 'w-full bg-(--color-input) border border-(--color-border) rounded-lg text-sm text-(--color-text-bright) placeholder-(--color-text-dim) focus:outline-none focus:border-(--color-accent)/50 transition-all disabled:opacity-50';
 
+/** Server-wide tools only the app admin can use. */
+const ADMIN_TABS = new Set<SettingsTab>(['database']);
+
 export function SettingsModal() {
+  const isAdmin = useIsAdmin();
   const {
     settingsOpen, setSettingsOpen, settingsInitialTab, setSettingsInitialTab,
     connections, addConnection, removeConnection, updateConnection,
@@ -182,7 +187,7 @@ export function SettingsModal() {
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
         <div className="border-r border-(--color-border)/30 shrink-0 overflow-y-auto" style={{ width: 180, padding: '12px 8px' }}>
-          {TABS.map((t) => (
+          {TABS.filter((t) => isAdmin || !ADMIN_TABS.has(t.id)).map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
@@ -367,12 +372,12 @@ export function SettingsModal() {
                         value={condUrl}
                         onChange={(e) => setCondUrl(e.target.value)}
                         onBlur={() => setConditionServerUrl(condUrl.trim())}
-                        placeholder="http://localhost:3001"
+                        placeholder={window.location.origin}
                         className={INPUT_CLS}
                         style={{ padding: '10px 14px' }}
                       />
                     </label>
-                    <span className="block text-[11px] text-(--color-text-muted)" style={{ marginTop: 6 }}>Defaults to localhost:3001. Set a remote URL for server mode.</span>
+                    <span className="block text-[11px] text-(--color-text-muted)" style={{ marginTop: 6 }}>Defaults to this site's server. Set another URL only to use a separate condition server.</span>
                   </div>
 
                 </div>
@@ -381,7 +386,7 @@ export function SettingsModal() {
 
             {tab !== 'datafeed' && (
               <div style={{ maxWidth: 720, padding: '24px 32px' }}>
-                {tab === 'database' && <DatabaseTab />}
+                {tab === 'database' && isAdmin && <DatabaseTab />}
                 {tab === 'sound' && <SoundTab />}
                 {tab === 'alerts' && <AlertsTab />}
                 {tab === 'shortcuts' && <ShortcutsTab />}

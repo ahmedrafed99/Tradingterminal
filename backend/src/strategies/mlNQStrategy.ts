@@ -2,7 +2,7 @@ import axios from 'axios';
 import fs from 'fs';
 import path from 'path';
 import { spawn, ChildProcess } from 'child_process';
-import { getAdapter, isConnected } from '../adapters/registry';
+import { getAdapterForAccount, isConnected } from '../adapters/registry';
 import type { ILiveStrategy, LiveStrategyConfig, LiveStrategyInfo, StrategyState } from './ILiveStrategy';
 import { shellMarketMulti } from '../services/shellOrders';
 import { debugLog } from '../utils/debugLog';
@@ -58,6 +58,12 @@ export class MLNQStrategy implements ILiveStrategy {
 
   private state: StrategyState = 'stopped';
   private config: LiveStrategyConfig | null = null;
+
+  /** The broker connection of the user who started the strategy — never anyone else's. */
+  private _adapter() {
+    if (!this.config) throw new Error('No strategy config');
+    return getAdapterForAccount(this.config.userId, this.config.accountId);
+  }
   private startedAt: string | null = null;
   private error: string | null = null;
   private lastSignal: MLSignal = 'flat';
@@ -225,7 +231,7 @@ export class MLNQStrategy implements ILiveStrategy {
 
     debugLog.log('[ml-nq]', `fetching ${WARMUP_BARS} warm-up bars`);
 
-    const adapter = getAdapter();
+    const adapter = this._adapter();
     const result = await adapter.marketData.retrieveBars({
       contractId,
       unit: TF_UNIT,
@@ -284,7 +290,7 @@ export class MLNQStrategy implements ILiveStrategy {
     const { contractId, accountId, tickSize } = this.config;
 
     try {
-      if (!isConnected()) {
+      if (!isConnected(this.config.userId)) {
         debugLog.log('[ml-nq]', 'not connected, skipping poll');
         this._schedulePoll();
         return;
@@ -292,7 +298,7 @@ export class MLNQStrategy implements ILiveStrategy {
 
       const endTime = new Date().toISOString();
       const startTime = new Date(Date.now() - LIVE_LOOKBACK_MS).toISOString();
-      const adapter = getAdapter();
+      const adapter = this._adapter();
       const result = await adapter.marketData.retrieveBars({
         contractId,
         unit: TF_UNIT,
@@ -357,7 +363,7 @@ export class MLNQStrategy implements ILiveStrategy {
     _tickSize: number,
     _barClose: number,
   ): Promise<void> {
-    const adapter = getAdapter();
+    const adapter = this._adapter();
 
     const posResult = await adapter.positions.searchOpen(accountId) as
       Array<{ contractId: string; size: number }> |
@@ -425,7 +431,7 @@ export class MLNQStrategy implements ILiveStrategy {
     const exitTime = new Date().toISOString();
 
     try {
-      const adapter = getAdapter();
+      const adapter = this._adapter();
       const fillsRaw = await adapter.trades.search({
         accountId,
         startTimestamp: trade.entryTime,

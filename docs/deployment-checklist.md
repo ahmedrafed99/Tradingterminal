@@ -27,7 +27,25 @@ Why Postgres now: accounts are the only thing stored today and there are no user
 - [ ] Backend + frontend run as one container
 - [ ] Health-check URL for the host to ping
 - [ ] Remove dev-only helpers: the email link shown in the sign-in window, the local email folder
-- [ ] Backend CORS / allowed origin set to the real domain (currently `localhost:5173`)
+- [ ] `APP_URL` set to the real https address (also the allowed origin); `CORS_ORIGINS` only if the frontend is served from another domain
+- [x] Every broker feature requires sign-in; each user has their own broker connections, saved logins, conditions, blacklist and live feeds (see Security model below)
+
+## Security model (multi-user)
+
+| Area | Who can use it |
+|------|----------------|
+| Sign-in, guest charts (`/public`), news, holidays | Everyone |
+| Broker connect, accounts, orders, positions, trades, lockout, market data | Signed-in user — only their **own** broker connections |
+| Saved broker logins | Owner only; encrypted with `CREDENTIALS_KEY` |
+| Conditions, blacklist, remote drawings, alerts, layouts, analyses | Owner only |
+| Live feeds (`/ws/*`) | Signed-in; account events only reach their owner; broker prices only to users with their own broker connection |
+| Candle database, Strategy Lab / backtests, live strategies | Admins only (`ADMIN_EMAILS`, verified email) |
+| Debug log sink (`/log`) | Off in production |
+| Env auto-connect, Telegram bot | Act for the owner admin only (first verified `ADMIN_EMAILS` account) |
+
+Data saved before accounts existed (local saved logins file, conditions, blacklist) moves to the owner admin automatically.
+
+Required env in production: `NODE_ENV=production`, `APP_URL`, `ADMIN_EMAILS`, `CREDENTIALS_KEY` (server refuses to start without it), and `TRUST_PROXY` when behind a proxy / Cloudflare.
 
 ## 3. Email deliverability
 - [ ] Verify the domain in Resend
@@ -41,7 +59,10 @@ Why Postgres now: accounts are the only thing stored today and there are no user
 ## 5. Security
 - [ ] HTTPS only; session cookie secure (automatic when `NODE_ENV=production`)
 - [ ] Rate limits on sign-in endpoints kept on
-- [ ] Topstep keys encrypted; the encryption key stored outside the database
+- [x] Topstep keys encrypted per user; the key (`CREDENTIALS_KEY`) lives outside the database
+- [ ] Generate a long random `CREDENTIALS_KEY` and keep a copy in the password manager — losing it means users re-enter their API keys
+- [ ] `TRUST_PROXY` set so rate limits see real visitor IPs
+- [ ] `TELEGRAM_ALLOWED_CHAT_ID` set if the bot is used (without it the bot ignores all commands)
 - [ ] No secrets in git; rotate anything ever exposed
 - [ ] Automatic dependency updates
 

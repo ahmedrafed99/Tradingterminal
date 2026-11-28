@@ -12,7 +12,7 @@
  *     entryOrderPlacedAt, entrySide, entrySize, config, contract, callbacks });
  */
 
-import { getAdapter } from '../adapters/registry';
+import { getAdapterForAccount } from '../adapters/registry';
 import { realtimeService, type RealtimeOrder } from './realtimeService';
 import { OrderType, OrderSide } from '../types/enums';
 import type {
@@ -47,6 +47,8 @@ type SessionPhase = 'awaitingFill' | 'monitoring';
 
 interface ActiveSession {
   sessionId: string;
+  /** App user whose broker connection this session trades through. */
+  userId: number;
   accountId: string;
   contractId: string;
   entrySide: OrderSide;
@@ -75,11 +77,16 @@ interface ActiveSession {
 
 class BracketEngine {
   private sessions = new Map<string, ActiveSession>();
+
+  /** Only ever the session owner's own connection. */
+  private _adapter(session: ActiveSession) {
+    return getAdapterForAccount(session.userId, session.accountId);
+  }
   private orderHandler: ((order: RealtimeOrder, action: number) => void) | null = null;
 
   trackEntry(params: TrackEntryParams): string {
     const {
-      sessionId, accountId, contractId, entryOrderId, entryOrderPlacedAt,
+      sessionId, userId, accountId, contractId, entryOrderId, entryOrderPlacedAt,
       entrySide, entrySize, config, contract,
       callbacks = {},
       maxEntryWaitMs = 90_000,
@@ -94,6 +101,7 @@ class BracketEngine {
 
     const session: ActiveSession = {
       sessionId,
+      userId,
       accountId,
       contractId,
       entrySide,
@@ -226,7 +234,7 @@ class BracketEngine {
           if (session.slOrderId !== null && remaining > 0) {
             const slId = session.slOrderId;
             retryAsync(
-              () => getAdapter().orders.modify({ accountId: session.accountId, orderId: slId, size: remaining }) as Promise<unknown>,
+              () => this._adapter(session).orders.modify({ accountId: session.accountId, orderId: slId, size: remaining }) as Promise<unknown>,
               {
                 maxAttempts: 2, baseDelay: 300,
                 onExhausted: (err) => {
@@ -298,7 +306,7 @@ class BracketEngine {
 
       try {
         const result = await retryAsync(
-          () => getAdapter().orders.place({
+          () => this._adapter(session).orders.place({
             accountId,
             contractId,
             type:      slType,
@@ -338,7 +346,7 @@ class BracketEngine {
       );
 
       return retryAsync(
-        () => getAdapter().orders.place({
+        () => this._adapter(session).orders.place({
           accountId,
           contractId,
           type: OrderType.Limit,
@@ -378,7 +386,7 @@ class BracketEngine {
     try {
       switch (action.kind) {
         case 'moveSLToBreakeven': {
-          await getAdapter().orders.modify({
+          await this._adapter(session).orders.modify({
             accountId, orderId: slOrderId!,
             stopPrice: roundToTick(entryPrice, contract.tickSize),
           });
@@ -392,7 +400,7 @@ class BracketEngine {
             entrySide === OrderSide.Buy ? entryPrice + offset : entryPrice - offset,
             contract.tickSize,
           );
-          await getAdapter().orders.modify({ accountId, orderId: slOrderId!, stopPrice: newStop });
+          await this._adapter(session).orders.modify({ accountId, orderId: slOrderId!, stopPrice: newStop });
           break;
         }
         case 'moveSLToPrice':
@@ -402,7 +410,7 @@ class BracketEngine {
             entrySide === OrderSide.Buy ? entryPrice + offset : entryPrice - offset,
             contract.tickSize,
           );
-          await getAdapter().orders.modify({ accountId, orderId: slOrderId!, stopPrice: newStop });
+          await this._adapter(session).orders.modify({ accountId, orderId: slOrderId!, stopPrice: newStop });
           break;
         }
         case 'cancelRemainingTPs': {
@@ -442,7 +450,7 @@ class BracketEngine {
     for (const [tpIdx, orderId] of tpOrderIds) {
       if (filledTPs.has(tpIdx)) continue;
       cancels.push(
-        (getAdapter().orders.cancel({ accountId, orderId }) as Promise<unknown>)
+        (this._adapter(session).orders.cancel({ accountId, orderId }) as Promise<unknown>)
           .then(() => {})
           .catch((err: unknown) => {
             debugLog.log('bracketEngine:cancelTPFailed', { sessionId: session.sessionId, tpIdx, error: String(err) });
@@ -458,7 +466,7 @@ class BracketEngine {
 
     if (slOrderId !== null) {
       cancels.push(
-        (getAdapter().orders.cancel({ accountId, orderId: slOrderId }) as Promise<unknown>)
+        (this._adapter(session).orders.cancel({ accountId, orderId: slOrderId }) as Promise<unknown>)
           .then(() => {})
           .catch((err: unknown) => {
             debugLog.log('bracketEngine:cancelSLFailed', { sessionId: session.sessionId, error: String(err) });
@@ -469,7 +477,7 @@ class BracketEngine {
     for (const [tpIdx, orderId] of tpOrderIds) {
       if (filledTPs.has(tpIdx)) continue;
       cancels.push(
-        (getAdapter().orders.cancel({ accountId, orderId }) as Promise<unknown>)
+        (this._adapter(session).orders.cancel({ accountId, orderId }) as Promise<unknown>)
           .then(() => {})
           .catch((err: unknown) => {
             debugLog.log('bracketEngine:cancelTPFailed', { sessionId: session.sessionId, tpIdx, error: String(err) });

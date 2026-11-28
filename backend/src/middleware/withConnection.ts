@@ -1,33 +1,34 @@
 import type { Request, Response, RequestHandler } from 'express';
 import { isConnected, getAdapter, getAdapterForAccount } from '../adapters/registry';
+import { userIdOf } from '../identity/session';
 
 /**
- * Resolve the exchange adapter for a request.
- * Priority: accountId → explicit exchange/connectionId → default.
+ * Resolve the signed-in user's exchange adapter for a request.
+ * Priority: accountId → explicit exchange/connectionId → the user's default.
+ * Only ever looks at the caller's own connections. Must run behind `requireUser`.
  */
 export function resolveAdapter(req: Request) {
-  // 1. Route by accountId (present in most order/trade/position requests)
+  const userId = userIdOf(req);
   const accountId =
     (req.body?.accountId as string | undefined) ??
     (req.query['accountId'] as string | undefined);
-  if (accountId) return getAdapterForAccount(accountId);
+  if (accountId) return getAdapterForAccount(userId, String(accountId));
 
-  // 2. Fall back to explicit exchange/connectionId or default
   const exchangeId =
     (req.query['exchange'] as string | undefined) ??
     (req.body?.exchange as string | undefined);
-  return getAdapter(exchangeId);
+  return getAdapter(userId, exchangeId);
 }
 
 /**
- * Middleware wrapper that checks any exchange connection and provides
- * consistent error handling for route handlers.
+ * Middleware wrapper that checks the signed-in user has a broker connection and
+ * provides consistent error handling for route handlers. Must run behind `requireUser`.
  */
 export function withConnection(
   handler: (req: Request, res: Response) => Promise<void>,
 ): RequestHandler {
   return async (req: Request, res: Response) => {
-    if (!isConnected()) {
+    if (!isConnected(userIdOf(req))) {
       res.status(401).json({ success: false, errorMessage: 'Not connected' });
       return;
     }
@@ -40,5 +41,3 @@ export function withConnection(
     }
   };
 }
-
-export { getAdapter };

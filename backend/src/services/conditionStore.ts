@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { Condition, CreateConditionInput, PatchConditionInput } from '../types/condition';
+import { getOwnerUserId } from '../identity/admin';
 
 // ---------------------------------------------------------------------------
 // Persistence paths
@@ -34,10 +35,27 @@ function loadFromDisk(): void {
   try {
     const raw = fs.readFileSync(FILE, 'utf-8');
     conditions = JSON.parse(raw) as Condition[];
+    claimLegacy();
   } catch {
     console.warn('[conditionStore] corrupt conditions.json — starting empty');
     conditions = [];
   }
+}
+
+/**
+ * Conditions saved before accounts existed have no owner. They go to the owner admin
+ * (ADMIN_EMAILS); until that account exists they stay unowned and never fire.
+ */
+export function claimLegacy(): void {
+  if (!conditions.some((c) => c.userId == null)) return;
+  let owner: number | null = null;
+  try { owner = getOwnerUserId(); } catch { /* identity DB not ready */ }
+  if (owner == null) {
+    console.warn('[conditionStore] conditions without an owner are on hold until an ADMIN_EMAILS account signs up');
+    return;
+  }
+  for (const c of conditions) if (c.userId == null) c.userId = owner;
+  scheduleSave();
 }
 
 function scheduleSave(): void {
@@ -78,14 +96,30 @@ export function getById(id: string): Condition | undefined {
   return conditions.find((c) => c.id === id);
 }
 
-export function getArmed(): Condition[] {
-  return conditions.filter((c) => c.status === 'armed');
+export function getForUser(userId: number): Condition[] {
+  return conditions.filter((c) => c.userId === userId);
 }
 
-export function create(input: CreateConditionInput): Condition {
+/** The user's condition, or undefined when it doesn't exist or belongs to someone else. */
+export function getOwned(id: string, userId: number): Condition | undefined {
+  const c = getById(id);
+  return c && c.userId === userId ? c : undefined;
+}
+
+export function countForUser(userId: number): number {
+  return conditions.reduce((n, c) => n + (c.userId === userId ? 1 : 0), 0);
+}
+
+/** Armed conditions that have an owner (unowned legacy ones never fire). */
+export function getArmed(): Condition[] {
+  return conditions.filter((c) => c.status === 'armed' && c.userId != null);
+}
+
+export function create(input: CreateConditionInput, userId: number): Condition {
   const now = new Date().toISOString();
   const condition: Condition = {
     ...input,
+    userId,
     id: nextId(),
     status: 'armed',
     createdAt: now,

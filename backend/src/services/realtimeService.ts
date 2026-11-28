@@ -13,6 +13,7 @@ import * as signalR from '@microsoft/signalr';
 import { EventEmitter } from 'events';
 import type WebSocket from 'ws';
 import { debugLog } from '../utils/debugLog';
+import { userIdOfConnectionKey } from '../adapters/registry';
 
 // ---------------------------------------------------------------------------
 // Minimal realtime types (mirrors frontend/src/adapters/types.ts)
@@ -97,8 +98,11 @@ class BackendRealtimeService extends EventEmitter {
   private subscribedAccounts = new Set<string>();         // accountIds pending/active subscription
   private accountToConnection = new Map<string, string>(); // accountId → connectionId (within service)
 
-  // Connected frontend WS clients
-  private clients = new Set<WebSocket>();
+  // Connected frontend WS clients → the app user each belongs to.
+  // Market data goes to every client; account events only to the account's owner.
+  private clients = new Map<WebSocket, number>();
+  // What each client subscribed to, so it can only release its own subscriptions
+  private clientSubs = new Map<WebSocket, { quotes: Set<string>; depth: Set<string> }>();
 
   // ── Public connection lifecycle ────────────────────────────────────────────
 
@@ -214,41 +218,79 @@ class BackendRealtimeService extends EventEmitter {
 
   // ── Frontend WebSocket client management ──────────────────────────────────
 
-  registerClient(ws: WebSocket): void {
-    this.clients.add(ws);
+  registerClient(ws: WebSocket, userId: number): void {
+    this.clients.set(ws, userId);
+    const subs = { quotes: new Set<string>(), depth: new Set<string>() };
+    this.clientSubs.set(ws, subs);
     const marketState = this.marketHub?.state ?? 'disconnected';
     this._sendToClient(ws, { event: 'hubState', hub: 'market', state: this._mapState(marketState) });
-    // Report user hub state as connected if any user hub is up
-    const anyUserConnected = [...this.userHubs.values()].some(
-      (h) => h.state === signalR.HubConnectionState.Connected,
-    );
-    this._sendToClient(ws, { event: 'hubState', hub: 'user', state: anyUserConnected ? 'connected' : 'disconnected' });
+    // Report user hub state as connected if any of this user's hubs is up
+    this._sendToClient(ws, { event: 'hubState', hub: 'user', state: this._userHubUp(userId) ? 'connected' : 'disconnected' });
 
     ws.on('message', (raw) => {
       try {
         const msg = JSON.parse(String(raw)) as Record<string, unknown>;
-        this._handleClientCommand(ws, msg);
+        this._handleClientCommand(ws, userId, msg);
       } catch {
         // ignore malformed messages
       }
     });
 
-    ws.on('close', () => this.clients.delete(ws));
+    ws.on('close', () => {
+      // Release whatever this client still held
+      for (const c of subs.quotes) this.unsubscribeQuotes(c);
+      for (const c of subs.depth) this.unsubscribeDepth(c);
+      this.clients.delete(ws);
+      this.clientSubs.delete(ws);
+    });
     debugLog.log('realtimeService:clientConnected', { totalClients: this.clients.size });
   }
 
-  private _handleClientCommand(ws: WebSocket, msg: Record<string, unknown>): void {
+  /** Whether the user has a live broker connection on this service (needed for market data). */
+  private _userHasConnection(userId: number): boolean {
+    for (const key of this.connectionTokens.keys()) if (userIdOfConnectionKey(key) === userId) return true;
+    return false;
+  }
+
+  private _userHubUp(userId: number, except?: signalR.HubConnection): boolean {
+    for (const [key, hub] of this.userHubs) {
+      if (hub !== except && userIdOfConnectionKey(key) === userId && hub.state === signalR.HubConnectionState.Connected) return true;
+    }
+    return false;
+  }
+
+  private _handleClientCommand(ws: WebSocket, userId: number, msg: Record<string, unknown>): void {
     const cmd        = msg['cmd'] as string | undefined;
-    const contractId = msg['contractId'] as string | undefined;
-    const accountId  = msg['accountId']  as string | undefined;
+    const contractId = typeof msg['contractId'] === 'string' ? msg['contractId'] as string : undefined;
+    const accountId  = msg['accountId'] != null ? String(msg['accountId']) : undefined;
+    const subs = this.clientSubs.get(ws);
+    if (!subs) return;
 
     switch (cmd) {
-      case 'subscribeQuotes':   if (contractId) this.subscribeQuotes(contractId);   break;
-      case 'unsubscribeQuotes': if (contractId) this.unsubscribeQuotes(contractId); break;
-      case 'subscribeDepth':    if (contractId) this.subscribeDepth(contractId);    break;
-      case 'unsubscribeDepth':  if (contractId) this.unsubscribeDepth(contractId);  break;
-      case 'subscribeUser':     if (accountId)  this.subscribeUserEvents(accountId); break;
-      case 'unsubscribeUser':   if (accountId)  this.unsubscribeUserEvents(accountId); break;
+      case 'subscribeQuotes':
+        if (contractId && !subs.quotes.has(contractId)) {
+          subs.quotes.add(contractId);
+          this.subscribeQuotes(contractId);
+        }
+        break;
+      case 'unsubscribeQuotes':
+        if (contractId && subs.quotes.delete(contractId)) this.unsubscribeQuotes(contractId);
+        break;
+      case 'subscribeDepth':
+        if (contractId && !subs.depth.has(contractId)) {
+          subs.depth.add(contractId);
+          this.subscribeDepth(contractId);
+        }
+        break;
+      case 'unsubscribeDepth':
+        if (contractId && subs.depth.delete(contractId)) this.unsubscribeDepth(contractId);
+        break;
+      case 'subscribeUser':
+        if (accountId && this._accountOwnedBy(accountId, userId)) this.subscribeUserEvents(accountId);
+        break;
+      case 'unsubscribeUser':
+        // ProjectX can't unsubscribe user-hub events; ignore so no one drops another user's subscription
+        break;
       case 'ping':
         this._sendToClient(ws, { event: 'pong', id: msg['id'] });
         break;
@@ -325,13 +367,36 @@ class BackendRealtimeService extends EventEmitter {
     }
   }
 
+  /**
+   * Market data / market hub state → clients whose user has their own broker connection
+   * (the shared market hub runs on a broker login, so its data isn't for everyone).
+   */
   private _broadcast(payload: unknown): void {
     const json = JSON.stringify(payload);
-    for (const ws of this.clients) {
-      if (ws.readyState === 1) {
-        try { ws.send(json); } catch { /* ignore */ }
-      }
+    const allowed = new Map<number, boolean>();
+    for (const [ws, userId] of this.clients) {
+      if (ws.readyState !== 1) continue;
+      let ok = allowed.get(userId);
+      if (ok === undefined) { ok = this._userHasConnection(userId); allowed.set(userId, ok); }
+      if (!ok) continue;
+      try { ws.send(json); } catch { /* ignore */ }
     }
+  }
+
+  /** Account events → only that user's own browser tabs. */
+  private _sendToUser(userId: number | null, payload: unknown): void {
+    if (userId == null) return;
+    const json = JSON.stringify(payload);
+    for (const [ws, uid] of this.clients) {
+      if (uid !== userId || ws.readyState !== 1) continue;
+      try { ws.send(json); } catch { /* ignore */ }
+    }
+  }
+
+  /** True when the account isn't mapped yet or belongs to one of this user's connections. */
+  private _accountOwnedBy(accountId: string, userId: number): boolean {
+    const key = this.accountToConnection.get(accountId);
+    return key == null || userIdOfConnectionKey(key) === userId;
   }
 
   private _mapState(state: signalR.HubConnectionState | string): string {
@@ -439,10 +504,11 @@ class BackendRealtimeService extends EventEmitter {
       .configureLogging(signalR.LogLevel.Warning)
       .build();
 
+    const owner = userIdOfConnectionKey(connectionId);
     this._wireUserHubEvents(hub, connectionId);
     this.userHubs.set(connectionId, hub);
     await hub.start();
-    this._broadcast({ event: 'hubState', hub: 'user', state: 'connected' });
+    this._sendToUser(owner, { event: 'hubState', hub: 'user', state: 'connected' });
 
     // Flush pending subscriptions for accounts belonging to this connection
     for (const accountId of this.subscribedAccounts) {
@@ -455,11 +521,12 @@ class BackendRealtimeService extends EventEmitter {
   }
 
   private _wireUserHubEvents(hub: signalR.HubConnection, connectionId: string): void {
+    const owner = userIdOfConnectionKey(connectionId);
     hub.on('GatewayUserOrder', (...args: unknown[]) => {
       for (const item of normalizeUserHubArgs<RealtimeOrder>(args)) {
         const data = item.data;
         const order: RealtimeOrder = { ...data, id: String(data.id), accountId: String(data.accountId) };
-        this._broadcast({ event: 'GatewayUserOrder', action: item.action, data: order });
+        this._sendToUser(owner, { event: 'GatewayUserOrder', action: item.action, data: order });
         this.emit('order', order, item.action);
       }
     });
@@ -468,7 +535,7 @@ class BackendRealtimeService extends EventEmitter {
       for (const item of normalizeUserHubArgs<RealtimePosition>(args)) {
         const data = item.data;
         const pos: RealtimePosition = { ...data, id: String(data.id), accountId: String(data.accountId) };
-        this._broadcast({ event: 'GatewayUserPosition', action: item.action, data: pos });
+        this._sendToUser(owner, { event: 'GatewayUserPosition', action: item.action, data: pos });
         this.emit('position', pos, item.action);
       }
     });
@@ -477,7 +544,7 @@ class BackendRealtimeService extends EventEmitter {
       for (const item of normalizeUserHubArgs<RealtimeAccount>(args)) {
         const data = item.data;
         const acct: RealtimeAccount = { ...data, id: String(data.id) };
-        this._broadcast({ event: 'GatewayUserAccount', action: item.action, data: acct });
+        this._sendToUser(owner, { event: 'GatewayUserAccount', action: item.action, data: acct });
         this.emit('account', acct, item.action);
       }
     });
@@ -491,7 +558,7 @@ class BackendRealtimeService extends EventEmitter {
           accountId: String(data.accountId),
           orderId:   String(data.orderId),
         };
-        this._broadcast({ event: 'GatewayUserTrade', action: item.action, data: trade });
+        this._sendToUser(owner, { event: 'GatewayUserTrade', action: item.action, data: trade });
         this.emit('trade', trade, item.action);
       }
     });
@@ -501,7 +568,7 @@ class BackendRealtimeService extends EventEmitter {
     });
 
     hub.onreconnecting(() => {
-      this._broadcast({ event: 'hubState', hub: 'user', state: 'reconnecting' });
+      this._sendToUser(owner, { event: 'hubState', hub: 'user', state: 'reconnecting' });
       debugLog.log('realtimeService:user:reconnecting', { connectionId });
     });
 
@@ -512,17 +579,14 @@ class BackendRealtimeService extends EventEmitter {
           this._flushAccountSubscription(accountId, hub);
         }
       }
-      this._broadcast({ event: 'hubState', hub: 'user', state: 'connected' });
+      this._sendToUser(owner, { event: 'hubState', hub: 'user', state: 'connected' });
       debugLog.log('realtimeService:user:reconnected', { connectionId });
     });
 
     hub.onclose(() => {
-      // Only broadcast "disconnected" when ALL user hubs are gone
-      const anyUp = [...this.userHubs.values()].some(
-        (h) => h !== hub && h.state === signalR.HubConnectionState.Connected,
-      );
-      if (!anyUp) {
-        this._broadcast({ event: 'hubState', hub: 'user', state: 'disconnected' });
+      // Only report "disconnected" when all of this user's hubs are gone
+      if (owner != null && !this._userHubUp(owner, hub)) {
+        this._sendToUser(owner, { event: 'hubState', hub: 'user', state: 'disconnected' });
       }
       debugLog.log('realtimeService:user:closed', { connectionId });
     });

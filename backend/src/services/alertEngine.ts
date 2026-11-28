@@ -132,8 +132,13 @@ function reachedSince(prev: PriceObservation, bars: SourceBar[], price: number):
   return { low, high };
 }
 
+/** Broker prices for these alerts may only come through their owners' own connections. */
+function ownersOf(alerts: Alert[]): number[] {
+  return [...new Set(alerts.map((a) => a.userId))];
+}
+
 async function checkCrosses(contractId: string, alerts: Alert[]): Promise<void> {
-  const bars = await fetchRecentBars(contractId, LIVE_PRICE_TF, 2, true);
+  const bars = await fetchRecentBars(contractId, LIVE_PRICE_TF, 2, true, ownersOf(alerts));
   const price = bars[bars.length - 1]?.c;
   if (price == null) return;
 
@@ -195,7 +200,7 @@ async function checkCloses(contractId: string, timeframe: string, alerts: Alert[
   const cursor = closeCursors.get(key);
   if (cursor && now < cursor.nextCheckMs) return;
 
-  const bars = await fetchRecentBars(contractId, tf, 3, false);
+  const bars = await fetchRecentBars(contractId, tf, 3, false, ownersOf(alerts));
   // A bar that ended moments ago may not be final at the exchange yet — wait out the settle time.
   const settledBefore = (now - BAR_SETTLE_MS) / 1000;
   const bar = bars.filter((b) => b.startSec + tf.periodSec <= settledBefore).at(-1);

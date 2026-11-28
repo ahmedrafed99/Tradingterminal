@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import axios from 'axios';
 import { validateBody, validateQuery } from '../validate';
-import { withConnection, resolveAdapter, getAdapter } from '../middleware/withConnection';
+import { withConnection, resolveAdapter } from '../middleware/withConnection';
 
 const router = Router();
 
@@ -158,7 +158,7 @@ router.get('/chartapi-test', (req, res, next) => {
   const { symbol, resolution, from, to, countback, live } = req.query as Record<string, string>;
 
   try {
-    const token = getAdapter().auth.getRealtimeCredentials?.()?.token;
+    const token = resolveAdapter(req).auth.getRealtimeCredentials?.()?.token;
     if (!token) {
       res.status(401).json({ success: false, error: 'Not connected to ProjectX — no auth token' });
       return;

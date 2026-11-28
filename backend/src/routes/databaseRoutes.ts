@@ -5,7 +5,6 @@ import os from 'os';
 import { spawn } from 'child_process';
 import { z } from 'zod';
 import { validateBody, validateQuery } from '../validate';
-import { isConnected } from '../adapters/registry';
 import * as databaseService from '../services/databaseService';
 import * as backfillService from '../services/backfillService';
 
@@ -53,7 +52,7 @@ function requireConnection(
   res: import('express').Response,
   next: import('express').NextFunction,
 ) {
-  if (!isConnected()) {
+  if (!backfillService.ownerConnected()) {
     res.status(401).json({ success: false, errorMessage: 'Not connected' });
     return;
   }

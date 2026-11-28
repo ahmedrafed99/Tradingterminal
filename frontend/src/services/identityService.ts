@@ -6,6 +6,8 @@ export interface IdentityUser {
   email: string;
   emailVerified: boolean;
   hasPassword: boolean;
+  /** App admin — may use the server-wide tools (database, Strategy Lab, live strategies). */
+  isAdmin?: boolean;
 }
 
 export interface IdentityConfig {

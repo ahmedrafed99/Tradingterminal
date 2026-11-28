@@ -95,64 +95,68 @@ export default function App() {
   // Live list of server-side price alerts (chart alert lines) + fired notifications
   useAlertsSync();
 
-  // On mount: restore backend-connected adapters + auto-connect saved profiles
+  // Broker connections belong to the signed-in user. Once we know who that is: restore the
+  // connections already live on the server + auto-connect their saved profiles. Signed out → none.
+  const identityLoaded = useStore((s) => s.identityLoaded);
+  const userId = useStore((s) => s.user?.id ?? null);
   useEffect(() => {
+    if (!IS_DEMO && !identityLoaded) return;
     const store = useStore.getState();
+
+    if (!IS_DEMO && userId == null) {
+      // Signed out (or a different user signed out): drop any broker state left in this tab
+      if (store.connections.length > 0) {
+        realtimeService.disconnect().catch(() => {});
+        store.connections.forEach((c) => store.removeConnection(c.id));
+        store.setAccounts([]);
+      }
+      setStartupDone(true);
+      return;
+    }
+
+    const connectProfile = (p: { id: string; userName: string; label?: string; apiKey: string; baseUrl?: string }) => {
+      store.addConnection({ id: p.id, userName: p.userName, label: p.label, baseUrl: p.baseUrl ?? 'https://api.topstepx.com', status: 'connecting' });
+      authService.connect(p.userName, p.apiKey, p.baseUrl)
+        .then(async () => {
+          store.updateConnection(p.id, { status: 'connected' });
+          const accts = await accountService.searchAccounts().catch(() => []);
+          store.setAccounts(accts);
+        })
+        .catch((err) => {
+          store.updateConnection(p.id, { status: 'error', errorMessage: err instanceof Error ? err.message : 'Failed' });
+        });
+    };
 
     // 1. Restore any connections already live in the backend (e.g. after page refresh)
     authService.getStatus()
       .then(async (status) => {
+        const restoredIds = new Set<string>();
         if (status.connected) {
           const accounts = await accountService.searchAccounts();
           store.setAccounts(accounts);
-          const restoredIds = new Set<string>();
           for (const [id, s] of Object.entries(status.exchanges ?? {})) {
             store.addConnection({ id, userName: id, baseUrl: (s as { baseUrl?: string }).baseUrl ?? 'https://api.topstepx.com', status: 'connected' });
             restoredIds.add(id);
           }
-          // 2. Auto-connect saved profiles that aren't already active
-          const profiles = await credentialService.loadAll();
-          for (const p of profiles) {
-            if (restoredIds.has(p.id)) continue; // already live
-            store.addConnection({ id: p.id, userName: p.userName, label: p.label, baseUrl: p.baseUrl ?? 'https://api.topstepx.com', status: 'connecting' });
-            authService.connect(p.userName, p.apiKey, p.baseUrl)
-              .then(async () => {
-                store.updateConnection(p.id, { status: 'connected' });
-                const accts = await accountService.searchAccounts().catch(() => []);
-                store.setAccounts(accts);
-              })
-              .catch((err) => {
-                store.updateConnection(p.id, { status: 'error', errorMessage: err instanceof Error ? err.message : 'Failed' });
-              });
-          }
-        } else {
-          // Not connected — still try auto-connect from saved credentials
-          const profiles = await credentialService.loadAll();
-          for (const p of profiles) {
-            store.addConnection({ id: p.id, userName: p.userName, label: p.label, baseUrl: p.baseUrl ?? 'https://api.topstepx.com', status: 'connecting' });
-            authService.connect(p.userName, p.apiKey, p.baseUrl)
-              .then(async () => {
-                store.updateConnection(p.id, { status: 'connected' });
-                const accts = await accountService.searchAccounts().catch(() => []);
-                store.setAccounts(accts);
-              })
-              .catch((err) => {
-                store.updateConnection(p.id, { status: 'error', errorMessage: err instanceof Error ? err.message : 'Failed' });
-              });
-          }
+        }
+        // 2. Auto-connect saved profiles that aren't already active
+        const profiles = await credentialService.loadAll();
+        for (const p of profiles) {
+          if (!restoredIds.has(p.id)) connectProfile(p);
         }
       })
       .catch((err) => {
         console.warn('[App] Status check failed:', err instanceof Error ? err.message : err);
       })
       .finally(() => setStartupDone(true));
-  }, []);
+  }, [identityLoaded, userId]);
 
-  // Listen for backend-pushed events (e.g. remote disconnect via Telegram)
+  // Listen for backend-pushed events for this user (e.g. remote disconnect via Telegram)
   useEffect(() => {
-    if (IS_DEMO) return;
+    if (IS_DEMO || userId == null) return;
     let active = true;
-    const ws = new WebSocket('ws://localhost:3001/ws/events');
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${protocol}//${location.host}/ws/events`);
     ws.onopen = () => { if (!active) ws.close(); };
     ws.onmessage = async (e) => {
       if (!active) return;
@@ -171,7 +175,7 @@ export default function App() {
       if (ws.readyState === WebSocket.OPEN) ws.close();
       // If still CONNECTING, onopen will close it once the handshake finishes
     };
-  }, []);
+  }, [userId]);
 
   // Auto-load NQ into chart and order panel when connected (single search)
   useEffect(() => {

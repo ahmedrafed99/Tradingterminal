@@ -3,6 +3,8 @@ import type { Response } from 'express';
 export type StrategyState = 'stopped' | 'starting' | 'warming_up' | 'running' | 'error';
 
 export interface LiveStrategyConfig {
+  /** App user who started it; orders go through their own broker connection. */
+  userId: number;
   accountId: string;
   contractId: string;
   contractName?: string;

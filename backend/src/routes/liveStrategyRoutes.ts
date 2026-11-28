@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import * as manager from '../services/liveStrategyManager';
+import { userIdOf } from '../identity/session';
 
+/** Live strategies — server-wide, admins only (mounted behind requireAdmin). */
 const router = Router();
 
 router.get('/', (_req, res) => {
@@ -43,8 +45,9 @@ router.post('/:id/start', async (req, res) => {
     const info = manager.getStrategy(req.params.id);
     if (!info) { res.status(404).json({ error: 'Not found' }); return; }
 
-    // Fire async — SSE broadcasts handle all status updates
-    manager.startStrategy(req.params.id, parsed.data).catch(() => {});
+    // Fire async — SSE broadcasts handle all status updates.
+    // Trades through the starting admin's own broker connection.
+    manager.startStrategy(req.params.id, { ...parsed.data, userId: userIdOf(req) }).catch(() => {});
     res.json(manager.getStrategy(req.params.id));
   } catch (err: unknown) {
     res.status(400).json({ error: err instanceof Error ? err.message : String(err) });

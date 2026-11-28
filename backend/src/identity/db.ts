@@ -182,6 +182,16 @@ export function getIdentityDb(): Database.Database {
       updated_at     INTEGER NOT NULL,
       PRIMARY KEY (watchlist_id, instrument_key)
     );
+
+    -- Saved broker logins, one row per profile, each owned by one user.
+    -- data is the profile JSON (incl. the API key), encrypted with CREDENTIALS_KEY.
+    CREATE TABLE IF NOT EXISTS broker_credentials (
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      profile_id TEXT    NOT NULL,
+      data       TEXT    NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, profile_id)
+    );
   `);
   addColumnIfMissing(db, 'analyses', 'folder_id', 'TEXT');
   addColumnIfMissing(db, 'shared_watchlists', 'list_id', 'TEXT');

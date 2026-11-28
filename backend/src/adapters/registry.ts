@@ -1,92 +1,128 @@
 import type { ExchangeAdapter } from './types';
 
-const adapters = new Map<string, ExchangeAdapter>();
-const accountToConnection = new Map<string, string>(); // accountId → connectionId
+/**
+ * Broker connections, kept separately for each app user.
+ *
+ * Every lookup takes the app user's id, so one user can never reach another
+ * user's broker session — there is no server-wide "current" connection.
+ */
+interface UserConnections {
+  adapters: Map<string, ExchangeAdapter>;        // connectionId → adapter
+  accountToConnection: Map<string, string>;      // broker accountId → connectionId
+  defaultExchangeId: string | null;
+}
 
-/** Default exchange used when no exchangeId is specified. */
-let defaultExchangeId: string | null = null;
+const users = new Map<number, UserConnections>();
 
-export function getAdapter(exchangeId?: string): ExchangeAdapter {
-  const id = exchangeId ?? defaultExchangeId;
-  if (!id) {
-    throw new Error('No exchange adapter initialized. Call connect first.');
+function scope(userId: number): UserConnections {
+  let s = users.get(userId);
+  if (!s) {
+    s = { adapters: new Map(), accountToConnection: new Map(), defaultExchangeId: null };
+    users.set(userId, s);
   }
-  const adapter = adapters.get(id);
-  if (!adapter) {
-    throw new Error(`Exchange adapter "${id}" not found. Connected: [${listConnected().join(', ')}]`);
-  }
+  return s;
+}
+
+/**
+ * Key used by services shared across users (realtime hubs). Includes the user id so
+ * two app users connecting the same broker login never share or tear down each other's hub.
+ */
+export function connectionKey(userId: number, connectionId: string): string {
+  return `${userId}:${connectionId}`;
+}
+
+/** Inverse of `connectionKey`. */
+export function userIdOfConnectionKey(key: string): number | null {
+  const id = Number(key.slice(0, key.indexOf(':')));
+  return Number.isInteger(id) ? id : null;
+}
+
+export function getAdapter(userId: number, exchangeId?: string): ExchangeAdapter {
+  const s = scope(userId);
+  const id = exchangeId ?? s.defaultExchangeId;
+  if (!id) throw new Error('Not connected to a broker');
+  const adapter = s.adapters.get(id);
+  if (!adapter) throw new Error(`Broker connection "${id}" not found`);
   return adapter;
 }
 
-export function setAdapter(exchangeId: string, adapter: ExchangeAdapter): void {
-  adapters.set(exchangeId, adapter);
-  // First connected exchange becomes the default
-  if (!defaultExchangeId) {
-    defaultExchangeId = exchangeId;
-  }
+export function setAdapter(userId: number, exchangeId: string, adapter: ExchangeAdapter): void {
+  const s = scope(userId);
+  s.adapters.set(exchangeId, adapter);
+  if (!s.defaultExchangeId) s.defaultExchangeId = exchangeId;
 }
 
-export function removeAdapter(exchangeId: string): void {
-  adapters.delete(exchangeId);
-  if (defaultExchangeId === exchangeId) {
-    // Promote next available, or null
-    const next = adapters.keys().next();
-    defaultExchangeId = next.done ? null : next.value;
+export function removeAdapter(userId: number, exchangeId: string): void {
+  const s = scope(userId);
+  s.adapters.delete(exchangeId);
+  if (s.defaultExchangeId === exchangeId) {
+    const next = s.adapters.keys().next();
+    s.defaultExchangeId = next.done ? null : next.value;
   }
+  if (s.adapters.size === 0) users.delete(userId);
 }
 
-export function clearAdapter(): void {
-  adapters.clear();
-  accountToConnection.clear();
-  defaultExchangeId = null;
-}
-
-export function isConnected(exchangeId?: string): boolean {
-  if (exchangeId) {
-    return adapters.get(exchangeId)?.auth.isConnected() ?? false;
-  }
-  // Any connected adapter counts
-  for (const adapter of adapters.values()) {
+export function isConnected(userId: number, exchangeId?: string): boolean {
+  const s = users.get(userId);
+  if (!s) return false;
+  if (exchangeId) return s.adapters.get(exchangeId)?.auth.isConnected() ?? false;
+  for (const adapter of s.adapters.values()) {
     if (adapter.auth.isConnected()) return true;
   }
   return false;
 }
 
-export function listConnected(): string[] {
-  return [...adapters.keys()].filter((id) => adapters.get(id)!.auth.isConnected());
+export function listConnected(userId: number): string[] {
+  const s = users.get(userId);
+  if (!s) return [];
+  return [...s.adapters.keys()].filter((id) => s.adapters.get(id)!.auth.isConnected());
 }
 
-export function getDefaultExchangeId(): string | null {
-  return defaultExchangeId;
+export function getDefaultExchangeId(userId: number): string | null {
+  return users.get(userId)?.defaultExchangeId ?? null;
 }
 
-export function setDefaultExchangeId(id: string): void {
-  if (!adapters.has(id)) {
-    throw new Error(`Cannot set default: exchange "${id}" is not connected.`);
-  }
-  defaultExchangeId = id;
+export function setDefaultExchangeId(userId: number, id: string): void {
+  const s = scope(userId);
+  if (!s.adapters.has(id)) throw new Error(`Cannot set default: exchange "${id}" is not connected.`);
+  s.defaultExchangeId = id;
+}
+
+/** Users that currently have at least one live broker connection. */
+export function listUsersWithConnections(): number[] {
+  return [...users.keys()].filter((uid) => isConnected(uid));
 }
 
 // ---------------------------------------------------------------------------
-// Account → connection routing
+// Account → connection routing (within one user)
 // ---------------------------------------------------------------------------
 
-export function registerAccountConnection(accountId: string, connectionId: string): void {
-  accountToConnection.set(accountId, connectionId);
+export function registerAccountConnection(userId: number, accountId: string, connectionId: string): void {
+  scope(userId).accountToConnection.set(accountId, connectionId);
 }
 
-export function unregisterConnectionAccounts(connectionId: string): void {
-  for (const [accountId, connId] of accountToConnection.entries()) {
-    if (connId === connectionId) {
-      accountToConnection.delete(accountId);
-    }
+export function unregisterConnectionAccounts(userId: number, connectionId: string): void {
+  const s = users.get(userId);
+  if (!s) return;
+  for (const [accountId, connId] of s.accountToConnection.entries()) {
+    if (connId === connectionId) s.accountToConnection.delete(accountId);
   }
 }
 
-export function getAdapterForAccount(accountId: string): ExchangeAdapter {
-  const connId = accountToConnection.get(accountId);
-  if (connId && adapters.has(connId)) {
-    return getAdapter(connId);
+export function getAdapterForAccount(userId: number, accountId: string): ExchangeAdapter {
+  const s = scope(userId);
+  const connId = s.accountToConnection.get(accountId);
+  if (connId && s.adapters.has(connId)) return getAdapter(userId, connId);
+  return getAdapter(userId); // fall back to this user's default
+}
+
+/**
+ * An adapter for reading market data only (never orders or account data):
+ * the first of `userIds` with a live connection, or null.
+ */
+export function getMarketDataAdapter(userIds: number[]): ExchangeAdapter | null {
+  for (const uid of userIds) {
+    if (isConnected(uid)) return getAdapter(uid);
   }
-  return getAdapter(); // fallback to default
+  return null;
 }

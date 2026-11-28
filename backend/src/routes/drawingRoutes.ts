@@ -1,15 +1,20 @@
 import { Router, Response } from 'express';
 import crypto from 'crypto';
+import { userIdOf } from '../identity/session';
 
+/**
+ * Remote drawing / order commands pushed to the signed-in user's own open charts
+ * (mounted behind requireUser). Commands never reach another user's browser.
+ */
 const router = Router();
 
-// SSE client registry
-const sseClients = new Set<Response>();
+// Open SSE streams → the user each belongs to
+const sseClients = new Map<Response, number>();
 
-function broadcast(drawing: Record<string, unknown>): void {
+function sendToUser(userId: number, drawing: Record<string, unknown>): void {
   const payload = `data: ${JSON.stringify(drawing)}\n\n`;
-  for (const client of sseClients) {
-    client.write(payload);
+  for (const [client, uid] of sseClients) {
+    if (uid === userId) client.write(payload);
   }
 }
 
@@ -21,46 +26,44 @@ router.get('/events', (req, res) => {
     Connection: 'keep-alive',
   });
   res.write('\n');
-  sseClients.add(res);
+  sseClients.set(res, userIdOf(req));
   const cleanup = () => sseClients.delete(res);
   res.on('close', cleanup);
   res.on('error', cleanup);
 });
 
-// POST /drawings/add — push a drawing to all connected frontends
+// POST /drawings/add — push a drawing to the caller's open charts
 router.post('/add', (req, res) => {
   const drawing = req.body;
-  if (!drawing || !drawing.type) {
+  if (!drawing || typeof drawing !== 'object' || !drawing.type) {
     res.status(400).json({ success: false, errorMessage: 'Missing drawing type' });
     return;
   }
-  if (!drawing.id) {
-    drawing.id = crypto.randomUUID();
-  }
-  broadcast(drawing);
+  if (!drawing.id) drawing.id = crypto.randomUUID();
+  sendToUser(userIdOf(req), drawing);
   res.json({ success: true, id: drawing.id });
 });
 
 // DELETE /drawings/remove/:id — remove a specific drawing by id
 router.delete('/remove/:id', (req, res) => {
-  broadcast({ _command: 'remove', id: req.params.id });
+  sendToUser(userIdOf(req), { _command: 'remove', id: req.params.id });
   res.json({ success: true });
 });
 
-// POST /drawings/clear-chart — broadcast clear command to all frontends
-router.post('/clear-chart', (_req, res) => {
-  broadcast({ _command: 'clearAll' });
+// POST /drawings/clear-chart — clear the caller's charts
+router.post('/clear-chart', (req, res) => {
+  sendToUser(userIdOf(req), { _command: 'clearAll' });
   res.json({ success: true });
 });
 
-// POST /drawings/place-order — broadcast order request to frontend (uses shared placeOrderWithBrackets)
+// POST /drawings/place-order — ask the caller's own open chart to place an order
 router.post('/place-order', (req, res) => {
   const order = req.body;
   if (!order || !order.contractId || !order.accountId) {
     res.status(400).json({ success: false, errorMessage: 'Missing accountId or contractId' });
     return;
   }
-  broadcast({ _command: 'placeOrder', ...order });
+  sendToUser(userIdOf(req), { ...order, _command: 'placeOrder' });
   res.json({ success: true });
 });
 

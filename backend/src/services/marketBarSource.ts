@@ -7,7 +7,7 @@
  *   connected exchange adapter (skipped while not connected).
  */
 
-import { getAdapter, isConnected } from '../adapters/registry';
+import { getMarketDataAdapter } from '../adapters/registry';
 import { getPublicProvider } from '../publicMarket/registry';
 import { parseContractId } from '../publicMarket/symbolService';
 import { retrieveCandles } from '../publicMarket/candleEngine';
@@ -42,6 +42,8 @@ export async function fetchRecentBars(
   tf: TimeframeSpec,
   count: number,
   includePartial: boolean,
+  /** Users whose broker connection may be used for broker (non-public) instruments. */
+  viaUserIds: number[] = [],
 ): Promise<SourceBar[]> {
   const endMs = Date.now();
   const startMs = endMs - tf.periodSec * 1000 * (count + 1);
@@ -68,8 +70,10 @@ export async function fetchRecentBars(
     return bars.filter((b) => b.startSec + tf.periodSec <= nowSec).slice(-count);
   }
 
-  if (!isConnected()) throw new SourceUnavailableError('Not connected to exchange');
-  const result = await getAdapter().marketData.retrieveBars({
+  // Broker data comes only through one of the requesting users' own connections
+  const adapter = getMarketDataAdapter(viaUserIds);
+  if (!adapter) throw new SourceUnavailableError('Not connected to exchange');
+  const result = await adapter.marketData.retrieveBars({
     contractId,
     live: false,
     unit: tf.unit,

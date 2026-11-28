@@ -1,45 +1,48 @@
 import type { Response } from 'express';
-import { getAdapter, isConnected } from '../adapters/registry';
+import { getAdapterForAccount, isConnected } from '../adapters/registry';
 import * as store from './conditionStore';
-import type { Condition, ConditionStatus } from '../types/condition';
+import type { Condition } from '../types/condition';
 import { OrderType, OrderSide } from '../types/enums';
 import type { PlaceOrderParams } from '../adapters/types';
 import * as barAggregator from './barAggregator';
 import { isCloseConditionMet } from './triggerConditions';
 
-const sseClients = new Set<Response>();
+/** Open SSE streams and the user each belongs to — events go only to the condition's owner. */
+const sseClients = new Map<Response, number>();
 
-export function addSSEClient(res: Response): void {
-  sseClients.add(res);
+export function addSSEClient(res: Response, userId: number): void {
+  sseClients.set(res, userId);
   const cleanup = () => sseClients.delete(res);
   res.on('close', cleanup);
   res.on('error', cleanup);
 }
 
-function broadcast(event: string, data: unknown): void {
+function broadcast(event: string, data: Condition | null): void {
+  if (!data) return;
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-  for (const client of sseClients) {
-    client.write(payload);
+  for (const [client, userId] of sseClients) {
+    if (userId === data.userId) client.write(payload);
   }
 }
 
 /**
- * Evaluate all armed conditions against a completed bar.
- * Called externally when a bar closes (from real-time subscription).
+ * Evaluate one user's armed conditions against a completed bar.
+ * Called when a bar closes (from that user's tick feed or from REST polling).
  *
+ * @param userId     - Owner whose conditions are evaluated
  * @param contractId - The contract the bar belongs to
  * @param timeframe  - e.g. "1m", "5m", "15m"
  * @param close      - The bar's close price
  */
 export async function evaluateBar(
+  userId: number,
   contractId: string,
   timeframe: string,
   close: number,
   barCloseTime?: string,
 ): Promise<void> {
-  const allArmed = store.getArmed();
-  const armed = allArmed.filter(
-    (c) => c.contractId === contractId && c.timeframe === timeframe,
+  const armed = store.getArmed().filter(
+    (c) => c.userId === userId && c.contractId === contractId && c.timeframe === timeframe,
   );
 
   if (armed.length === 0) return;
@@ -76,9 +79,11 @@ export async function evaluateBar(
 }
 
 async function executeCondition(condition: Condition): Promise<string | undefined> {
-  if (!isConnected()) throw new Error('Not connected to exchange');
+  const userId = condition.userId;
+  if (userId == null || !isConnected(userId)) throw new Error('Not connected to exchange');
 
-  const adapter = getAdapter();
+  // Only ever the owner's own connection
+  const adapter = getAdapterForAccount(userId, condition.accountId);
 
   const orderParams: PlaceOrderParams = {
     accountId: condition.accountId,
@@ -124,6 +129,7 @@ function pointsToTicks(points: number, tickSize: number): number {
 }
 
 export function checkExpired(): void {
+  store.claimLegacy(); // picks up pre-accounts conditions once the owner admin has signed up
   const now = Date.now();
   for (const c of store.getArmed()) {
     if (c.expiresAt && new Date(c.expiresAt).getTime() <= now) {
@@ -140,7 +146,7 @@ export function start(): void {
   expiryInterval = setInterval(checkExpired, 60_000);
   console.log('[conditionEngine] Engine started (expiry check every 60s)');
 
-  // Start the bar aggregator (connects to exchange SignalR for live quotes)
+  // Start the bar aggregator (polls bars for users without a live tick feed)
   barAggregator.start().catch((err) => {
     console.error('[conditionEngine] Failed to start bar aggregator:', err);
   });

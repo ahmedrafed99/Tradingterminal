@@ -4,6 +4,7 @@ import { validateBody, validateQuery } from '../validate';
 import { withConnection, resolveAdapter } from '../middleware/withConnection';
 import { OrderType, OrderSide } from '../types/enums';
 import { isBlacklisted } from '../services/blacklistService';
+import { userIdOf } from '../identity/session';
 
 function getContractCode(contractId: string): string {
   return contractId.split('.')[3] ?? '';
@@ -121,7 +122,7 @@ const OpenOrdersQuery = z.object({
 // POST /orders/place
 router.post('/place', validateBody(PlaceOrderSchema), withConnection(async (req, res) => {
   const { contractName, accountId, contractId, side, size } = req.body;
-  if (contractName && await isBlacklisted(contractName, accountId)) {
+  if (contractName && await isBlacklisted(userIdOf(req), contractName, accountId)) {
     const root = contractName.replace(/[A-Z]\d+$/i, '').toUpperCase();
     res.status(403).json({ success: false, errorMessage: `${root} is blacklisted — orders are disabled on this symbol.` });
     return;

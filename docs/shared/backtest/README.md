@@ -1,5 +1,7 @@
 # Feature: Strategy Lab (Backtesting)
 
+> **Access:** admins only (`ADMIN_EMAILS`). The Strategy Lab button, Strategies tab and live strategies are hidden for everyone else; a live strategy trades through the broker connection of the admin who started it.
+
 Full backtesting engine for crypto tick data. Replays raw trade ticks from Binance CSV exports, renders a progressive candlestick chart, and executes user-written strategies with tick-accurate stop/target fills.
 
 **Status**: Implemented  

@@ -80,6 +80,8 @@ export interface BracketSessionCallbacks {
 export interface TrackEntryParams {
   /** Caller-assigned ID — typically the entry orderId. */
   sessionId: string;
+  /** App user whose broker connection places the bracket orders. */
+  userId: number;
   accountId: string;
   contractId: string;
   entryOrderId: string;

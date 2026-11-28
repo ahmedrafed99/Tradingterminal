@@ -6,15 +6,19 @@ import { TradesTab } from './TradesTab';
 import { ConditionsTab } from './ConditionsTab';
 import { StrategiesTab } from './StrategiesTab';
 import { StatsPopover } from '../stats/StatsPopover';
+import { useIsAdmin } from '../../hooks/useIsAdmin';
 
 export function BottomPanel() {
-  const tab = useStore((s) => s.bottomPanelTab);
+  const savedTab = useStore((s) => s.bottomPanelTab);
   const setTab = useStore((s) => s.setBottomPanelTab);
   const openOrders = useStore((s) => s.openOrders);
   const positions = useStore((s) => s.positions);
   const activeAccountId = useStore((s) => s.activeAccountId);
   const sessionTrades = useStore((s) => s.sessionTrades);
   const conditions = useStore((s) => s.conditions);
+  const isAdmin = useIsAdmin();
+  // Strategies is admin-only; anyone else lands on Orders
+  const tab = savedTab === 'strategies' && !isAdmin ? 'orders' : savedTab;
 
   const positionsCount = positions.filter(
     (p) => p.size > 0 && p.accountId === activeAccountId,
@@ -39,9 +43,11 @@ export function BottomPanel() {
         <Button variant="tab" active={tab === 'stats'} onClick={() => setTab(tab === 'stats' ? 'trades' : 'stats')}>
           Stats
         </Button>
-        <Button variant="tab" active={tab === 'strategies'} onClick={() => setTab('strategies')}>
-          Strategies
-        </Button>
+        {isAdmin && (
+          <Button variant="tab" active={tab === 'strategies'} onClick={() => setTab('strategies')}>
+            Strategies
+          </Button>
+        )}
       </div>
 
       {/* Content */}
@@ -54,9 +60,11 @@ export function BottomPanel() {
           <ConditionsTab />
         </div>
         {/* Keep StrategiesTab mounted (SSE connection alive) but hidden when inactive */}
-        <div className={tab === 'strategies' ? undefined : 'hidden'}>
-          <StrategiesTab />
-        </div>
+        {isAdmin && (
+          <div className={tab === 'strategies' ? undefined : 'hidden'}>
+            <StrategiesTab />
+          </div>
+        )}
       </div>
 
       {/* Stats popover */}

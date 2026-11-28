@@ -1,5 +1,7 @@
 # Conditional Orders
 
+> **Access:** signed-in users only. Each condition belongs to its creator: only they see and control it, and it fires only through their own broker connection. Live ticks from a user's browser only evaluate that user's conditions. Up to 200 per user (`CONDITION_MAX_PER_USER`).
+
 Place orders automatically when a candle closes above or below a price. Runs 24/7 on a remote server (Synology NAS, VPS, etc.) independent of the browser.
 
 ## How it works
@@ -22,7 +24,7 @@ Place orders automatically when a candle closes above or below a price. Runs 24/
 
 - The condition engine lives inside the **existing Express backend** -- no separate server process
 - It uses the same **adapter pattern** (`getAdapter().orders.place()`) so it works with any future exchange
-- The frontend defaults to `http://localhost:3001` (same backend) for conditions — no configuration needed for local use
+- The frontend defaults to this site's own server for conditions — no configuration needed
 - For remote servers, set a custom URL in Settings ("Conditional Orders Server")
 - Same port (3001), same backend -- just deployed to a different machine when remote
 
@@ -92,7 +94,7 @@ PM2 auto-restarts on crash (up to 10 times, 2s delay). Config lives in `backend/
 
 ### Frontend setup
 
-The condition server URL **defaults to `http://localhost:3001`** (your local backend) when left empty in Settings. No configuration needed for local use.
+The condition server URL **defaults to this site's own server** when left empty in Settings. No configuration needed.
 
 For remote servers, set **"Conditional Orders Server"** in Settings to:
 - Render: `https://trading-conditions.onrender.com`

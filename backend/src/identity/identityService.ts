@@ -2,6 +2,7 @@ import { getIdentityDb } from './db';
 import { hashPassword, verifyPassword, newToken, hashToken } from './crypto';
 import { sendEmail, usingDevOutbox } from './mailer';
 import { verifyGoogleIdToken } from './google';
+import { isAdminAccount } from './admin';
 
 export const SESSION_TTL_MS = 30 * 24 * 3_600_000;
 const VERIFY_TTL_MS = 24 * 3_600_000;
@@ -35,6 +36,8 @@ export interface PublicUser {
   emailVerified: boolean;
   /** Google-only accounts have no password until they set one via "forgot password". */
   hasPassword: boolean;
+  /** Listed in ADMIN_EMAILS with a verified email — may use the server-wide tools. */
+  isAdmin: boolean;
 }
 
 /** Returned alongside responses that sent an email, only while using the dev outbox. */
@@ -43,7 +46,14 @@ export interface DevLink {
 }
 
 function toPublic(u: UserRow): PublicUser {
-  return { id: u.id, email: u.email, emailVerified: u.email_verified === 1, hasPassword: u.password_hash !== null };
+  const emailVerified = u.email_verified === 1;
+  return {
+    id: u.id,
+    email: u.email,
+    emailVerified,
+    hasPassword: u.password_hash !== null,
+    isAdmin: isAdminAccount(u.email, emailVerified),
+  };
 }
 
 function normaliseEmail(email: string): string {

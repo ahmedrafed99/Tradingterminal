@@ -1,5 +1,7 @@
 # Telegram Bot
 
+> **Access:** `/status` and `/disconnect` act only on the owner admin's broker connections (first verified `ADMIN_EMAILS` account). `TELEGRAM_ALLOWED_CHAT_ID` is required — without it the bot ignores every command.
+
 Remote control of the trading terminal via Telegram. Send commands to disconnect the session or check connection status from anywhere.
 
 ---

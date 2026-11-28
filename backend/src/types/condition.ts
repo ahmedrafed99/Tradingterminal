@@ -53,6 +53,8 @@ export type ConditionStatus = 'armed' | 'triggered' | 'failed' | 'expired' | 'pa
 
 export interface Condition extends CreateConditionInput {
   id: string;
+  /** App user who owns it; it fires only through that user's broker connection. Set by the server. */
+  userId?: number;
   status: ConditionStatus;
   createdAt: string;        // ISO 8601
   updatedAt: string;        // ISO 8601

@@ -24,7 +24,7 @@ export function useRemoteDrawings(): void {
 
   useEffect(() => {
     if (IS_DEMO) return;
-    const es = new EventSource('/drawings/events');
+    const es = new EventSource('/drawings/events', { withCredentials: true });
 
     es.onmessage = (e) => {
       try {

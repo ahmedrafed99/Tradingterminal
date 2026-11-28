@@ -1,11 +1,11 @@
 import 'dotenv/config';
 import * as http from 'http';
+import type { Duplex } from 'stream';
 import cors from 'cors';
-import express from 'express';
+import express, { type Request, type Response, type NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
 
-import { getAdapter, setAdapter, isConnected } from './adapters/registry';
-import { createAdapter } from './adapters/factory';
+import { getAdapter, isConnected } from './adapters/registry';
 import authRoutes from './routes/authRoutes';
 import accountRoutes from './routes/accountRoutes';
 import marketDataRoutes from './routes/marketDataRoutes';
@@ -34,25 +34,83 @@ import * as liveStrategyManager from './services/liveStrategyManager';
 import WebSocket from 'ws';
 import { realtimeService } from './services/realtimeService';
 import * as conditionEngine from './services/conditionEngine';
-import * as conditionStore from './services/conditionStore';
 import * as alertEngine from './services/alertEngine';
-import * as alertStore from './services/alertStore';
 import * as databaseService from './services/databaseService';
 import * as backfillService from './services/backfillService';
 import * as tickAggregator from './services/tickAggregator';
 import * as telegramBot from './services/telegramBot';
 import * as eventsService from './services/eventsService';
+import { connectBroker } from './services/brokerConnections';
+import { requireUser, requireAdmin, userFromRequest } from './identity/session';
+import { getOwnerUserId } from './identity/admin';
+import { assertSecretKeyConfigured } from './identity/secretBox';
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3001;
+const IS_PROD = process.env.NODE_ENV === 'production';
+
+// Refuse to start in production without the key that protects saved broker logins
+assertSecretKeyConfigured();
+
 const app = express();
+app.disable('x-powered-by');
+
+// Behind a reverse proxy / load balancer, set TRUST_PROXY (e.g. 1) so rate limits
+// see each visitor's real IP instead of lumping everyone under the proxy's address.
+if (process.env.TRUST_PROXY) {
+  const v = process.env.TRUST_PROXY;
+  app.set('trust proxy', /^\d+$/.test(v) ? Number(v) : v === 'true' ? true : v);
+}
+
+// ---------------------------------------------------------------------------
+// Allowed browser origins: CORS_ORIGINS (comma-separated) + APP_URL.
+// Used for CORS and to reject cross-site requests / WebSocket connections.
+// ---------------------------------------------------------------------------
+function originOf(url: string | undefined): string | null {
+  if (!url) return null;
+  try { return new URL(url).origin; } catch { return null; }
+}
+
+const ALLOWED_ORIGINS = new Set<string>(
+  [
+    ...(process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    originOf(process.env.APP_URL),
+    IS_PROD ? null : 'http://localhost:5173',
+  ].filter((o): o is string => !!o),
+);
+
+/** No Origin header (same-origin GETs, scripts) is fine — they still need the session cookie. */
+function originAllowed(origin: string | undefined): boolean {
+  return !origin || ALLOWED_ORIGINS.has(origin);
+}
 
 // ---------------------------------------------------------------------------
 // Middleware
 // ---------------------------------------------------------------------------
-app.use(cors({ origin: 'http://localhost:5173' }));
-app.use(express.json({ limit: '50mb' }));
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (IS_PROD) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  next();
+});
 
-// Rate limiters — prevent runaway loops from burning ProjectX API quota
+app.use(cors({
+  origin: (origin, cb) => cb(null, originAllowed(origin)),
+  credentials: true,
+}));
+
+// Cross-site request guard: state-changing requests must come from an allowed origin
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  if (originAllowed(req.headers.origin)) return next();
+  res.status(403).json({ success: false, errorMessage: 'Request origin not allowed' });
+});
+
+// Large bodies only where users save big documents (layouts, drawings, settings) or admins import data
+app.use(['/settings', '/layouts', '/analyses', '/watchlists', '/backtest', '/database'], express.json({ limit: '50mb' }));
+app.use(express.json({ limit: '1mb' }));
+
+// Rate limiters — per visitor IP (see TRUST_PROXY)
 const orderLimiter = rateLimit({
   windowMs: 1_000,       // 1-second window
   max: 10,               // max 10 order actions/sec
@@ -78,137 +136,128 @@ const identityLimiter = rateLimit({
   message: { success: false, errorMessage: 'Too many attempts. Please wait a minute and try again.' },
 });
 
+// Broker logins: slows guessing API keys through this server
+const brokerConnectLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, errorMessage: 'Too many connection attempts. Please wait a minute.' },
+});
+
 app.use('/orders', orderLimiter);
 app.use('/identity', identityLimiter);
-app.use('/market', apiLimiter);
-app.use('/public', apiLimiter);
-app.use('/positions', apiLimiter);
-app.use('/trades', apiLimiter);
-app.use('/accounts', apiLimiter);
-app.use('/layouts', apiLimiter);
-app.use('/analyses', apiLimiter);
-app.use('/watchlists', apiLimiter);
+app.use('/auth/connect', brokerConnectLimiter);
+for (const p of [
+  '/auth', '/market', '/public', '/positions', '/trades', '/accounts', '/layouts', '/analyses',
+  '/watchlists', '/credentials', '/conditions', '/alerts', '/drawings', '/blacklist', '/lockout',
+  '/settings', '/news', '/holidays', '/database', '/backtest', '/strategies',
+]) app.use(p, apiLimiter);
 
 // ---------------------------------------------------------------------------
 // REST routes
+//
+// Open to guests:     /identity (sign-in), /public (view-only exchange data), /news, /holidays
+// Signed-in users:    everything about their own broker connections and data
+// Admins only:        server-wide tools (candle database, backtests, live strategies)
 // ---------------------------------------------------------------------------
-app.use('/auth', authRoutes);
-app.use('/accounts', accountRoutes);
-app.use('/market', marketDataRoutes);
-app.use('/public', publicMarketRoutes);
 app.use('/identity', identityRoutes);
-app.use('/orders', orderRoutes);
-app.use('/positions', positionRoutes);
-app.use('/trades', tradeRoutes);
+app.use('/public', publicMarketRoutes);
+app.use('/news', newsRoutes);
+app.use('/holidays', holidayRoutes);
+
+app.use('/auth', requireUser, authRoutes);
+app.use('/accounts', requireUser, accountRoutes);
+app.use('/market', requireUser, marketDataRoutes);
+app.use('/orders', requireUser, orderRoutes);
+app.use('/positions', requireUser, positionRoutes);
+app.use('/trades', requireUser, tradeRoutes);
+app.use('/credentials', requireUser, credentialRoutes);
+app.use('/conditions', requireUser, conditionRoutes);
+app.use('/drawings', requireUser, drawingRoutes);
+app.use('/blacklist', requireUser, blacklistRoutes);
+app.use('/lockout', requireUser, lockoutRoutes);
+// These check sign-in themselves (some parts are open to guests, e.g. shared links)
 app.use('/settings', settingsRoutes);
 app.use('/layouts', layoutRoutes);
 app.use('/analyses', analysisRoutes);
 app.use('/watchlists', watchlistShareRoutes);
-app.use('/credentials', credentialRoutes);
-app.use('/news', newsRoutes);
-app.use('/holidays', holidayRoutes);
-app.use('/conditions', conditionRoutes);
 app.use('/alerts', alertRoutes);
-app.use('/database', databaseRoutes);
-app.use('/drawings', drawingRoutes);
-app.use('/blacklist', blacklistRoutes);
-app.use('/lockout', lockoutRoutes);
-app.use('/log', logRoutes);
-app.use('/backtest', backtestRoutes);
-app.use('/strategies', liveStrategyRoutes);
 
-// Health check — connection status, condition engine, backfill
+app.use('/database', requireAdmin, databaseRoutes);
+app.use('/backtest', requireAdmin, backtestRoutes);
+app.use('/strategies', requireAdmin, liveStrategyRoutes);
+
+// Debug log sink writes to the server's disk — development only
+if (!IS_PROD) app.use('/log', logRoutes);
+
+// Health check — liveness only; reveals nothing about users or connections
 app.get('/health', (_req, res) => {
-  const armed = conditionStore.getArmed();
-  res.json({
-    ok: true,
-    timestamp: new Date().toISOString(),
-    connected: isConnected(),
-    conditions: { armed: armed.length, total: conditionStore.getAll().length },
-    alerts: { active: alertStore.getActive().length, total: alertStore.getAll().length },
-    backfill: { autoSyncRunning: backfillService.isAutoSyncRunning() },
-  });
+  res.json({ ok: true, timestamp: new Date().toISOString() });
 });
 
 // ---------------------------------------------------------------------------
-// SignalR negotiate — no longer proxied here.
-// The backend realtimeService holds the sole SignalR connection.
-// Frontend connects via /ws/realtime WebSocket (see upgrade handler below).
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// HTTP server + WebSocket upgrade proxy
+// HTTP server + WebSocket upgrades
 //
-// Delegates to the active exchange adapter's upgrade handler.
+// Every socket needs a signed-in session (cookie) and an allowed Origin, and is
+// tied to that user: it only ever receives that user's account events.
 // ---------------------------------------------------------------------------
 const server = http.createServer(app);
 
-// WebSocket server for frontend → backend tick forwarding (condition engine)
-const conditionWss = new WebSocket.Server({ noServer: true });
-conditionWss.on('connection', (ws) => tickAggregator.addClient(ws));
+// Frontend → backend tick forwarding (condition engine)
+const conditionWss = new WebSocket.Server({ noServer: true, maxPayload: 64 * 1024 });
+// Backend → frontend event push (disconnect, etc.)
+const eventsWss = new WebSocket.Server({ noServer: true, maxPayload: 64 * 1024 });
+// Realtime events (SignalR → frontend forwarding)
+const realtimeWss = new WebSocket.Server({ noServer: true, maxPayload: 64 * 1024 });
 
-// WebSocket server for backend → frontend event push (disconnect, etc.)
-const eventsWss = new WebSocket.Server({ noServer: true });
-eventsWss.on('connection', (ws) => eventsService.addClient(ws));
-
-// WebSocket server for realtime events (SignalR → frontend forwarding)
-const realtimeWss = new WebSocket.Server({ noServer: true });
-realtimeWss.on('connection', (ws) => realtimeService.registerClient(ws));
+function reject(socket: Duplex, status: string): void {
+  socket.write(`HTTP/1.1 ${status}\r\n\r\n`);
+  socket.destroy();
+}
 
 server.on('upgrade', (req, socket, head) => {
   const url = req.url ?? '';
 
-  // Condition tick feed — no auth needed (local only)
+  if (!originAllowed(req.headers.origin)) return reject(socket, '403 Forbidden');
+  const user = userFromRequest(req);
+  if (!user) return reject(socket, '401 Unauthorized');
+  const userId = user.id;
+
   if (url.startsWith('/ws/condition-quotes')) {
-    conditionWss.handleUpgrade(req, socket, head, (ws) => {
-      conditionWss.emit('connection', ws, req);
-    });
+    conditionWss.handleUpgrade(req, socket, head, (ws) => tickAggregator.addClient(ws, userId));
     return;
   }
 
-  // Backend → frontend event push
   if (url.startsWith('/ws/events')) {
-    eventsWss.handleUpgrade(req, socket, head, (ws) => {
-      eventsWss.emit('connection', ws, req);
-    });
+    eventsWss.handleUpgrade(req, socket, head, (ws) => eventsService.addClient(ws, userId));
     return;
   }
 
   // Realtime SignalR forwarding — frontend connects here instead of /hubs/*
   if (url.startsWith('/ws/realtime')) {
-    realtimeWss.handleUpgrade(req, socket, head, (ws) => {
-      realtimeWss.emit('connection', ws, req);
-    });
+    realtimeWss.handleUpgrade(req, socket, head, (ws) => realtimeService.registerClient(ws, userId));
     return;
   }
 
-  // Hyperliquid native WebSocket — route to HL adapter regardless of default
+  // Hyperliquid native WebSocket — this user's own Hyperliquid connection
   if (url.startsWith('/ws/hl')) {
-    if (!isConnected('hyperliquid')) {
-      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
-      socket.destroy();
-      return;
-    }
-    const { realtime } = getAdapter('hyperliquid');
+    if (!isConnected(userId, 'hyperliquid')) return reject(socket, '401 Unauthorized');
+    const { realtime } = getAdapter(userId, 'hyperliquid');
     if (realtime?.handleUpgrade) {
       realtime.handleUpgrade(req, socket, head);
     } else {
-      socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
-      socket.destroy();
+      reject(socket, '404 Not Found');
     }
     return;
   }
 
-  // Unrecognised WebSocket path
-  socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
-  socket.destroy();
+  reject(socket, '404 Not Found');
 });
 
 // ---------------------------------------------------------------------------
-// Start
-// ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
-// Auto-connect from env vars (for headless / remote deployment)
+// Auto-connect from env vars (for headless / remote deployment).
+// The connection belongs to the owner admin (first verified ADMIN_EMAILS account).
 // ---------------------------------------------------------------------------
 
 async function autoConnect(): Promise<void> {
@@ -216,6 +265,12 @@ async function autoConnect(): Promise<void> {
   // Legacy: TOPSTEP_USERNAME + TOPSTEP_PASSWORD → projectx
   const exchange = process.env.AUTO_CONNECT_EXCHANGE ?? (process.env.TOPSTEP_USERNAME ? 'projectx' : '');
   if (!exchange) return;
+
+  const owner = getOwnerUserId();
+  if (owner == null) {
+    console.warn('[auto-connect] skipped — no verified ADMIN_EMAILS account exists to own the connection');
+    return;
+  }
 
   let credentials: Record<string, string>;
   if (process.env.AUTO_CONNECT_CREDENTIALS) {
@@ -226,7 +281,6 @@ async function autoConnect(): Promise<void> {
       return;
     }
   } else {
-    // Legacy env vars
     const username = process.env.TOPSTEP_USERNAME;
     const apiKey = process.env.TOPSTEP_PASSWORD;
     if (!username || !apiKey) return;
@@ -235,29 +289,10 @@ async function autoConnect(): Promise<void> {
 
   console.log(`[auto-connect] Connecting to ${exchange}...`);
   try {
-    const adapter = createAdapter(exchange);
-    await adapter.auth.connect({ exchange, credentials });
-    const connectionId = exchange === 'projectx'
-      ? (credentials['username'] ?? exchange)
-      : exchange;
-    setAdapter(connectionId, adapter);
-    console.log(`[auto-connect] Connected to ${exchange} as "${connectionId}" successfully`);
-    if (exchange === 'projectx') {
-      const rtCreds = adapter.auth.getRealtimeCredentials?.();
-      if (rtCreds) {
-        try {
-          const accountsData = await adapter.accounts.list() as { accounts?: { id: number | string }[] };
-          const accountIds = (accountsData.accounts ?? []).map((a) => String(a.id));
-          realtimeService.registerConnectionAccounts(connectionId, accountIds);
-        } catch { /* non-fatal */ }
-        realtimeService.connect(connectionId, rtCreds.token, rtCreds.rtcBaseUrl).catch((err) => {
-          console.error('[auto-connect] realtimeService connect failed:', err instanceof Error ? err.message : err);
-        });
-      }
-    }
+    const connectionId = await connectBroker(owner, exchange, credentials);
+    console.log(`[auto-connect] Connected to ${exchange} as "${connectionId}" for the owner account`);
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Unknown error';
-    console.error('[auto-connect] Failed:', msg);
+    console.error('[auto-connect] Failed:', err instanceof Error ? err.message : 'Unknown error');
   }
 }
 
@@ -266,20 +301,13 @@ async function autoConnect(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 server.listen(PORT, async () => {
-  console.log(`✓ Proxy running  →  http://localhost:${PORT}`);
-  console.log(`  GET  /health`);
-  console.log(`  GET  /auth/status`);
-  console.log(`  POST /auth/connect`);
-  console.log(`  GET  /accounts`);
-  console.log(`  GET  /market/contracts/search?q=`);
-  console.log(`  POST /market/bars`);
-  console.log(`  GET  /orders/open?accountId=`);
-  console.log(`  GET  /positions/open?accountId=`);
-  console.log(`  POST /positions/close`);
-  console.log(`  GET  /trades/search?accountId=&startTimestamp=`);
-  console.log(`  GET  /news/economic`);
-  console.log(`  *    /conditions/*`);
-  console.log(`  *    /database/*`);
+  console.log(`✓ Server running  →  http://localhost:${PORT}`);
+  if (ALLOWED_ORIGINS.size === 0) {
+    console.warn('[security] No allowed browser origins — set APP_URL (and CORS_ORIGINS if the app is served from elsewhere)');
+  }
+  if (IS_PROD && !(process.env.APP_URL ?? '').startsWith('https://')) {
+    console.warn('[security] APP_URL is not https — sign-in cookies and broker keys need HTTPS in production');
+  }
 
   databaseService.init();
   databaseService.startAutoBackup();

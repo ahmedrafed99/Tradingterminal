@@ -467,7 +467,7 @@ export class NewsEventsPrimitive implements ISeriesPrimitive<Time> {
       html += `<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px">`;
       html += `<div style="display:flex; align-items:center; gap:5px">`;
       html += `<span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:${impactColor}; flex-shrink:0"></span>`;
-      html += `<span style="font-size:var(--font-size-sm); color:${impactColor}; font-weight:600; text-transform:uppercase; letter-spacing:0.3px">${ev.impact} impact</span>`;
+      html += `<span style="font-size:var(--font-size-sm); color:${impactColor}; font-weight:600; text-transform:uppercase; letter-spacing:0.3px">${this._escapeHtml(String(ev.impact))} impact</span>`;
       html += `</div>`;
       html += `<span style="font-size:var(--font-size-sm); color:var(--color-text-medium)">${timeStr}</span>`;
       html += `</div>`;
@@ -491,9 +491,9 @@ export class NewsEventsPrimitive implements ISeriesPrimitive<Time> {
         if (hasConsensus) html += `<div style="font-size:var(--font-size-sm); color:var(--color-text-muted); font-weight:500">Cons.</div>`;
         if (hasPrevious) html += `<div style="font-size:var(--font-size-sm); color:var(--color-text-muted); font-weight:500">Prev.</div>`;
         // Values
-        if (hasActual) html += `<div style="font-size:var(--font-size-sm); color:${actualColor}; font-weight:600">${ev.actual}</div>`;
-        if (hasConsensus) html += `<div style="font-size:var(--font-size-sm); color:var(--color-text); font-weight:400">${ev.consensus}</div>`;
-        if (hasPrevious) html += `<div style="font-size:var(--font-size-sm); color:var(--color-text-muted); font-weight:400">${ev.previous}</div>`;
+        if (hasActual) html += `<div style="font-size:var(--font-size-sm); color:${actualColor}; font-weight:600">${this._escapeHtml(String(ev.actual))}</div>`;
+        if (hasConsensus) html += `<div style="font-size:var(--font-size-sm); color:var(--color-text); font-weight:400">${this._escapeHtml(String(ev.consensus))}</div>`;
+        if (hasPrevious) html += `<div style="font-size:var(--font-size-sm); color:var(--color-text-muted); font-weight:400">${this._escapeHtml(String(ev.previous))}</div>`;
         html += `</div>`;
 
         // Beat/miss indicator
@@ -564,6 +564,6 @@ export class NewsEventsPrimitive implements ISeriesPrimitive<Time> {
   }
 
   private _escapeHtml(str: string): string {
-    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 }

@@ -1,5 +1,7 @@
 # Historical Data Database
 
+> **Access:** admins only (`ADMIN_EMAILS`). The Database settings tab is hidden for everyone else. Fetching uses the owner admin's broker connection.
+
 Local SQLite database storing 1-minute candle data for offline analysis, backtesting, and AI-powered tools (chat bot, strategy evaluation).
 
 **Status**: Steps 1–5 implemented and working. Chat bot integration (step 6) pending.

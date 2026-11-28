@@ -1,5 +1,7 @@
 # Feature: Data Feed Settings
 
+> **Access:** connecting a broker requires being signed in. Each user has their own broker connections — no one else can see or use them. Saved logins are stored per user in the account database, encrypted with `CREDENTIALS_KEY` (up to 20 per user). The old local `data/.credentials.enc` file is imported into the owner admin's account on first use.
+
 A modal dialog accessible via the gear icon in the top bar.
 Lets the user select a data feed provider, enter credentials, and manage the
 connection to the exchange gateway.
@@ -55,7 +57,7 @@ Top-level modal with six tabs (Data Feed, Database, Sound, Shortcuts, Recording,
 - **API Key** password input
 - **Remember credentials** checkbox — when enabled, username and API key are persisted to the backend settings file and auto-filled on next app load. Unchecking clears saved credentials immediately.
 - **Gateway URL** — defaults to `https://api.topstepx.com`
-- **Condition Server URL** — always editable, defaults to `http://localhost:3001`
+- **Condition Server URL** — always editable, defaults to this site's own server
 - Credentials sent to proxy `POST /auth/connect` — only persisted to the backend settings file when "Remember credentials" is checked
 
 ### `ConnectionStatus`

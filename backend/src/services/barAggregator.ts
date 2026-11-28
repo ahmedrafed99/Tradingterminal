@@ -9,7 +9,7 @@
  * time to finalize the completed bar.
  */
 
-import { getAdapter, isConnected } from '../adapters/registry';
+import { getAdapterForAccount, isConnected } from '../adapters/registry';
 import * as store from './conditionStore';
 import { evaluateBar } from './conditionEngine';
 import { hasLiveClients } from './tickAggregator';
@@ -46,39 +46,31 @@ function nextCandleCloseMs(periodSec: number): number {
 }
 
 async function pollTimeframes(timeframes: Set<string>): Promise<void> {
-  if (!isConnected()) return;
-
-  // Skip REST polling when a frontend is forwarding live ticks
-  if (hasLiveClients()) {
-    console.log(`[barAggregator] Skipping REST poll — tick aggregator active`);
-    return;
-  }
-
   const armed = store.getArmed();
   if (armed.length === 0) return;
 
-  const pairs = new Map<string, { contractId: string; timeframe: string }>();
+  // One poll per (owner, contract, timeframe), through that owner's own broker connection.
+  // Owners whose browser forwards live ticks are handled by the tick aggregator instead.
+  const pairs = new Map<string, { userId: number; accountId: string; contractId: string; timeframe: string }>();
   for (const c of armed) {
-    if (!timeframes.has(c.timeframe)) continue;
-    const key = `${c.contractId}|${c.timeframe}`;
+    if (c.userId == null || !timeframes.has(c.timeframe)) continue;
+    if (!isConnected(c.userId) || hasLiveClients(c.userId)) continue;
+    const key = `${c.userId}|${c.contractId}|${c.timeframe}`;
     if (!pairs.has(key)) {
-      pairs.set(key, { contractId: c.contractId, timeframe: c.timeframe });
+      pairs.set(key, { userId: c.userId, accountId: c.accountId, contractId: c.contractId, timeframe: c.timeframe });
     }
   }
 
-  if (pairs.size === 0) {
-    console.log(`[barAggregator] No contract/timeframe pairs to poll (armed=${armed.length}, timeframes=${[...timeframes].join(',')})`);
-    return;
-  }
+  if (pairs.size === 0) return;
 
-  console.log(`[barAggregator] Polling ${pairs.size} pair(s): ${[...pairs.keys()].join(', ')}`);
-  const adapter = getAdapter();
+  console.log(`[barAggregator] Polling ${pairs.size} pair(s)`);
 
-  for (const [key, { contractId, timeframe }] of pairs) {
+  for (const [key, { userId, accountId, contractId, timeframe }] of pairs) {
     const tf = TIMEFRAME_MAP[timeframe];
     if (!tf) continue;
 
     try {
+      const adapter = getAdapterForAccount(userId, accountId);
       const now = new Date();
       const lookback = tf.periodSec * 3 * 1000;
       const startTime = new Date(now.getTime() - lookback).toISOString();
@@ -113,7 +105,7 @@ async function pollTimeframes(timeframes: Set<string>): Promise<void> {
 
       // Pass bar close time so the engine can measure evaluation delay
       const barCloseIso = new Date(new Date(lastBar.t).getTime() + tf.periodSec * 1000).toISOString();
-      await evaluateBar(contractId, timeframe, lastBar.c, barCloseIso);
+      await evaluateBar(userId, contractId, timeframe, lastBar.c, barCloseIso);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (!msg.includes('Not connected')) {

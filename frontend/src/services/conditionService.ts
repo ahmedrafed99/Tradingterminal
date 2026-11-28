@@ -48,7 +48,7 @@ export type PatchConditionInput = Partial<CreateConditionInput>;
 // ---------------------------------------------------------------------------
 
 function getApi(baseUrl: string) {
-  const api = axios.create({ baseURL: baseUrl.replace(/\/+$/, ''), timeout: 30_000 });
+  const api = axios.create({ baseURL: baseUrl.replace(/\/+$/, ''), timeout: 30_000, withCredentials: true });
   // Retry once on network error (Render cold-start returns no CORS headers)
   api.interceptors.response.use(undefined, async (err) => {
     const cfg = err.config;
@@ -108,7 +108,7 @@ export const conditionService = {
       onExpired?: (condition: Condition) => void;
     },
   ): EventSource {
-    const es = new EventSource(`${baseUrl}/conditions/events`);
+    const es = new EventSource(`${baseUrl}/conditions/events`, { withCredentials: true });
 
     es.addEventListener('snapshot', (e) => {
       handlers.onSnapshot?.(JSON.parse(e.data));

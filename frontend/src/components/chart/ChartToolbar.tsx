@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, useRef, useEffect, useCallback } from 'react';
 import { StrategyLabView } from '../backtest/StrategyLabView';
+import { useIsAdmin } from '../../hooks/useIsAdmin';
 import { useStore } from '../../store/useStore';
 import { TimeframePicker } from '../shared/TimeframePicker';
 import { Checkbox } from '../shared/Checkbox';
@@ -148,6 +149,8 @@ export function IndicatorsPopover({ defaultOpen = false }: { defaultOpen?: boole
 function StrategyButton() {
   const open    = useStore((s) => s.backtestOpen);
   const setOpen = useStore((s) => s.setBacktestOpen);
+  const isAdmin = useIsAdmin();
+  if (!isAdmin) return null;
   return (
     <button
       onClick={() => setOpen(!open)}
@@ -164,6 +167,7 @@ function StrategyButton() {
 }
 
 export function ChartToolbar() {
+  const isAdmin = useIsAdmin();
   const pinnedTimeframes = useStore((s) => s.pinnedTimeframes);
   const customTimeframes = useStore((s) => s.customTimeframes);
   const pinTimeframe = useStore((s) => s.pinTimeframe);
@@ -441,7 +445,7 @@ export function ChartToolbar() {
           />
         </Suspense>
       )}
-      <StrategyLabView />
+      {isAdmin && <StrategyLabView />}
     </div>
   );
 }

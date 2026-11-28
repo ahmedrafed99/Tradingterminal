@@ -1,4 +1,20 @@
 import { getAdapter, isConnected } from '../adapters/registry';
+import { getOwnerUserId } from '../identity/admin';
+
+/**
+ * The candle database is server-wide and belongs to the owner admin, so it is
+ * filled only through the owner's own broker connection — never another user's.
+ */
+export function ownerConnected(): boolean {
+  const owner = getOwnerUserId();
+  return owner != null && isConnected(owner);
+}
+
+function ownerAdapter() {
+  const owner = getOwnerUserId();
+  if (owner == null) throw new Error('Not connected to exchange');
+  return getAdapter(owner);
+}
 import * as databaseService from './databaseService';
 import type { CandleRow } from './databaseService';
 
@@ -89,7 +105,7 @@ export async function startFetch(params: {
     throw new Error('A fetch job is already running');
   }
   fetchLock = true;
-  if (!isConnected()) {
+  if (!ownerConnected()) {
     fetchLock = false;
     throw new Error('Not connected to exchange');
   }
@@ -173,7 +189,7 @@ async function runFetch(
       return;
     }
 
-    const adapter = getAdapter();
+    const adapter = ownerAdapter();
     const response = (await adapter.marketData.retrieveBars({
       contractId,
       live: false,
@@ -271,7 +287,7 @@ async function resolveActiveContract(symbol: string): Promise<string | null> {
   if (!product) return null;
 
   try {
-    const adapter = getAdapter();
+    const adapter = ownerAdapter();
     const result = (await adapter.marketData.searchContracts(product, false)) as {
       contracts?: Array<{ id: string; activeContract?: boolean }>;
     };
@@ -299,7 +315,7 @@ async function resolveActiveContract(symbol: string): Promise<string | null> {
 }
 
 export async function autoSyncAll(): Promise<void> {
-  if (!isConnected()) return;
+  if (!ownerConnected()) return;
   if (currentJob?.status === 'running') return; // don't interfere with manual fetch
 
   const { contracts } = databaseService.getStatus();

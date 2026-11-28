@@ -1,10 +1,8 @@
 import type { Condition } from '../../services/conditionService';
 
-const DEFAULT_CONDITION_SERVER = 'http://localhost:3001';
-
-/** Resolve the effective condition server URL (empty → localhost:3001). */
+/** Resolve the effective condition server URL (empty → this site's own server). */
 export function resolveConditionServerUrl(raw: string): string {
-  return raw.trim() || DEFAULT_CONDITION_SERVER;
+  return raw.trim() || window.location.origin;
 }
 
 export interface ConditionsSlice {

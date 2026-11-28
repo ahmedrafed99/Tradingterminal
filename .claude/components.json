@@ -379,7 +379,8 @@
     },
     {
       "name": "StrategyLab",
-      "keywords": ["backtest", "strategy", "equity curve", "strategy lab", "script", "tick data", "OHLCV", "trade log", "win rate", "symbol", "exchange"],
+      "keywords": ["backtest", "strategy", "equity curve", "strategy lab", "script", "tick data", "OHLCV", "trade log", "win rate", "symbol", "exchange", "admin"],
+      "notes": "Admin only (ADMIN_EMAILS): button + view hidden via hooks/useIsAdmin.ts; /backtest is behind requireAdmin on the server.",
       "files": [
         "frontend/src/components/backtest/StrategyLabView.tsx",
         "frontend/src/components/backtest/DateRangePicker.tsx",
@@ -618,7 +619,8 @@
     },
     {
       "name": "StrategiesTab",
-      "keywords": ["strategy", "live strategy", "strategies", "signal", "confidence", "warming up", "running", "start", "stop", "sse"],
+      "keywords": ["strategy", "live strategy", "strategies", "signal", "confidence", "warming up", "running", "start", "stop", "sse", "admin"],
+      "notes": "Admin only (ADMIN_EMAILS): tab hidden via hooks/useIsAdmin.ts; /strategies is behind requireAdmin. A started strategy trades through the starting admin's own broker connection.",
       "files": [
         "frontend/src/components/bottom-panel/StrategiesTab.tsx",
         "frontend/src/services/liveStrategyService.ts",
