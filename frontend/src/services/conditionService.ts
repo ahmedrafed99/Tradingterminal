@@ -69,7 +69,7 @@ export const conditionService = {
     if (getAllInflight) return getAllInflight;
     getAllInflight = getApi(baseUrl)
       .get('/conditions')
-      .then(({ data }) => data)
+      .then(({ data }) => (Array.isArray(data) ? data : []))
       .finally(() => { getAllInflight = null; });
     return getAllInflight;
   },

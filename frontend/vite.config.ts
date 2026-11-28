@@ -69,6 +69,7 @@ export default defineConfig({
       '/backtest': { target: BACKEND, changeOrigin: true },
       '/strategies': { target: BACKEND, changeOrigin: true },
       '/alerts':   { target: BACKEND, changeOrigin: true },
+      '/conditions': { target: BACKEND, changeOrigin: true },
       '/ws':      { target: BACKEND, changeOrigin: true, ws: true },
     },
   },
