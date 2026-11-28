@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { RADIUS, SHADOW, Z } from '../../constants/layout';
 import { ChevronDown } from '../icons/ChevronDown';
@@ -88,6 +88,18 @@ export function CustomSelect({
     }
   }, [open, dropUp, options.length]);
 
+  // A transformed ancestor (e.g. a centred/dragged popover) becomes the containing
+  // block for position:fixed, shifting the list. Measure the real offset once the
+  // list is laid out (hidden) and compensate, before it is painted visible.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [corr, setCorr] = useState<{ dx: number; dy: number; height: number } | null>(null);
+  useLayoutEffect(() => { setCorr(null); }, [dropPos, open]);
+  useLayoutEffect(() => {
+    if (!open || !dropPos || corr || !listRef.current) return;
+    const r = listRef.current.getBoundingClientRect();
+    setCorr({ dx: r.left - dropPos.left, dy: r.top - dropPos.top, height: r.height });
+  }, [open, dropPos, corr]);
+
   const selected = options.find((o) => o.value === value);
 
   return (
@@ -124,13 +136,14 @@ export function CustomSelect({
       </button>
       {open && dropPos && (
         <div
+          ref={listRef}
           className="border border-(--color-border) shadow-lg animate-dropdown-in scrollbar-thin"
           style={{
             zIndex: Z.DROPDOWN,
             position: 'fixed',
-            top: dropPos.up ? undefined : dropPos.top,
-            bottom: dropPos.up ? `calc(100vh - ${dropPos.top}px)` : undefined,
-            left: dropPos.left,
+            top: (dropPos.up ? dropPos.top - (corr?.height ?? 0) : dropPos.top) - (corr?.dy ?? 0),
+            left: dropPos.left - (corr?.dx ?? 0),
+            visibility: corr ? undefined : 'hidden',
             width: Math.max(dropPos.width, dropdownMinWidth ?? 0),
             background: dropdownBg,
             boxShadow: SHADOW.LG,

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { IChartApi } from 'lightweight-charts';
 import { ChartSettingsPopover } from './ChartSettingsPopover';
+import { OPEN_CHART_SETTINGS_EVENT, type ChartSettingsCategory } from './chartSettingsEvents';
 import { useStore } from '../../store/useStore';
 import { CHART_ICON_SIZE, FONT_FAMILY, FONT_SIZE, RADIUS, SHADOW, Z } from '../../constants/layout';
 
@@ -51,6 +52,7 @@ export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false }
   const showQuickOrder = useStore((s) => s.chartSettings.showQuickOrder);
   const setChartSettings = useStore((s) => s.setChartSettings);
   const [modalOpen, setModalOpen] = useState(false);
+  const [modalCategory, setModalCategory] = useState<ChartSettingsCategory | undefined>();
   const [rect, setRect] = useState<{ w: number; h: number; r: number; b: number } | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor>({ type: 'button' });
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -186,9 +188,12 @@ export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false }
 
   // Double-click on any candle opens the settings modal directly
   useEffect(() => {
-    const handler = () => setModalOpen(true);
-    window.addEventListener('open-chart-settings', handler);
-    return () => window.removeEventListener('open-chart-settings', handler);
+    const handler = (e: Event) => {
+      setModalCategory((e as CustomEvent<{ category?: ChartSettingsCategory }>).detail?.category);
+      setModalOpen(true);
+    };
+    window.addEventListener(OPEN_CHART_SETTINGS_EVENT, handler);
+    return () => window.removeEventListener(OPEN_CHART_SETTINGS_EVENT, handler);
   }, []);
 
   if (!rect) return null;
@@ -324,7 +329,7 @@ export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false }
           <div style={{ height: 1, background: 'var(--color-border)', margin: '4px 0' }} />
           {/* More settings */}
           <button
-            onClick={() => { setOpen(false); setModalOpen(true); }}
+            onClick={() => { setOpen(false); setModalCategory(undefined); setModalOpen(true); }}
             className="hover:bg-(--color-border) transition-colors cursor-pointer"
             style={{
               display: 'flex',
@@ -356,7 +361,7 @@ export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false }
         </div>
       )}
 
-      {modalOpen && <ChartSettingsPopover onClose={() => setModalOpen(false)} />}
+      {modalOpen && <ChartSettingsPopover initialCategory={modalCategory} onClose={() => setModalOpen(false)} />}
 
       <style>{`
         @keyframes chartSettingsFadeIn {

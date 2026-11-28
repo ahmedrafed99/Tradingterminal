@@ -1,4 +1,4 @@
-import { memo, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { memo, forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { FONT_FAMILY, RADIUS, Z } from '../../constants/layout';
 import { createChart, CandlestickSeries, LineSeries } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, CandlestickData, UTCTimestamp } from 'lightweight-charts';
@@ -33,6 +33,8 @@ import { useAlertsAvailable } from '../../hooks/useAlertsAvailable';
 import { crossFor } from '../../constants/alerts';
 import { AlertCreateModal } from '../alerts/AlertCreateModal';
 import { ChartTimeScaleContextMenu } from './ChartTimeScaleContextMenu';
+import { ChartHeaderMenu } from './ChartHeaderMenu';
+import { openChartSettings } from './chartSettingsEvents';
 import { GoToModal } from './GoToModal';
 import { useQuickOrder } from './hooks/useQuickOrder';
 import { useOrderLines } from './hooks/useOrderLines';
@@ -413,6 +415,9 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
     };
   }
   const [goToOpen, setGoToOpen] = useState(false);
+  // Right-click menu on the header's OHLC values
+  const [headerMenu, setHeaderMenu] = useState<{ x: number; y: number } | null>(null);
+  const closeHeaderMenu = useCallback(() => setHeaderMenu(null), []);
   const [goToTarget, setGoToTarget] = useState<number | null>(null);
 
   // Sync go-to target with the primitive
@@ -486,8 +491,11 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
           <MarketStatusBadge contract={contract} />
           <div
             ref={ohlcRef}
-            className="text-xs font-medium leading-tight overflow-hidden whitespace-nowrap min-w-0"
+            className="text-xs font-medium leading-tight overflow-hidden whitespace-nowrap min-w-0 pointer-events-auto cursor-default border border-transparent hover:border-(--color-border)"
             style={{ background: '#00000080', borderRadius: RADIUS.SM, padding: '1px 3px' }}
+            title="Double-click for settings, right-click to choose values"
+            onDoubleClick={() => openChartSettings('canvas')}
+            onContextMenu={(e) => { e.preventDefault(); setHeaderMenu({ x: e.clientX, y: e.currentTarget.getBoundingClientRect().bottom + 4 }); }}
           />
           {loading && (
             <span className="flex items-center gap-[3px]">
@@ -621,6 +629,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
           onClose={closeTimeScaleMenu}
         />
       )}
+      {headerMenu && <ChartHeaderMenu x={headerMenu.x} y={headerMenu.y} onClose={closeHeaderMenu} />}
       {goToOpen && (
         <GoToModal
           onClose={() => setGoToOpen(false)}

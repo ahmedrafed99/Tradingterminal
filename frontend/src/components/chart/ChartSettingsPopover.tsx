@@ -8,8 +8,9 @@ import { Button } from '../shared/Button';
 import { Popover } from '../shared/Popover';
 import { FONT_FAMILY, RADIUS, SHADOW, Z } from '../../constants/layout';
 import { Checkbox } from '../shared/Checkbox';
+import type { ChartSettingsCategory } from './chartSettingsEvents';
 
-type Category = 'bars' | 'canvas' | 'trading' | 'market' | 'events';
+type Category = ChartSettingsCategory;
 
 // ---------------------------------------------------------------------------
 // Sidebar icons
@@ -109,8 +110,8 @@ function ColorRow({
 // ---------------------------------------------------------------------------
 // Main Popover
 // ---------------------------------------------------------------------------
-export function ChartSettingsPopover({ onClose }: { onClose: () => void }) {
-  const [category, setCategory] = useState<Category>('bars');
+export function ChartSettingsPopover({ onClose, initialCategory = 'bars' }: { onClose: () => void; initialCategory?: Category }) {
+  const [category, setCategory] = useState<Category>(initialCategory);
   const chartSettings = useStore((s) => s.chartSettings);
   const setChartSettings = useStore((s) => s.setChartSettings);
 

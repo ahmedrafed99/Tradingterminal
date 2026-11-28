@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { MouseEventParams } from 'lightweight-charts';
 import type { ChartRefs } from './types';
+import { openChartSettings } from '../chartSettingsEvents';
 
 export function useChartInteraction(refs: ChartRefs): void {
   // -- Candlestick double-click: open chart settings popover --
@@ -37,7 +38,7 @@ export function useChartInteraction(refs: ChartRefs): void {
       const vp = refs.domPrimitive.current;
       if (vp && vp.isHoveringBar(e.offsetX, containerEl.clientWidth)) return;
 
-      window.dispatchEvent(new CustomEvent('open-chart-settings'));
+      openChartSettings();
     }
 
     container.addEventListener('dblclick', onDblClick);
