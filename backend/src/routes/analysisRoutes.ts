@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { validateBody } from '../validate';
 import { getIdentityDb } from '../identity/db';
 import { requireUser, type AuthedRequest } from '../identity/session';
-import { sendEmail } from '../identity/mailer';
+import { APP_URL, sendShareEmail, wantsInviteEmails } from '../analyses/inviteEmails';
 import {
   canAddDrawing, canEditDrawing, canManage, canRename, getMembership,
   type AnalysisRole, type EditMode, type Membership,
@@ -18,7 +18,6 @@ const router = Router();
 
 const MAX_DRAWINGS = 500;
 const MAX_MEMBERS = 20;
-const APP_URL = process.env.APP_URL ?? 'http://localhost:5173';
 
 router.use(requireUser);
 const me = (req: Request) => (req as AuthedRequest).user;
@@ -31,9 +30,21 @@ interface AnalysisRow {
   name: string;
   contract: string;
   edit_mode: EditMode;
+  folder_id: string | null;
   created_at: number;
   updated_at: number;
 }
+
+interface FolderRow {
+  id: string;
+  owner_id: number;
+  name: string;
+  created_at: number;
+  updated_at: number;
+}
+
+const getFolder = (id: string | null | undefined) =>
+  (id ? db().prepare('SELECT * FROM analysis_folders WHERE id = ?').get(id) as FolderRow | undefined : undefined);
 
 interface DrawingRow {
   id: string;
@@ -78,6 +89,8 @@ function analysisView(id: string, userId: number) {
     name: a.name,
     contract: JSON.parse(a.contract),
     editMode: a.edit_mode,
+    folderId: a.folder_id ?? null,
+    folderName: getFolder(a.folder_id)?.name ?? null,
     createdAt: a.created_at,
     updatedAt: a.updated_at,
     myRole,
@@ -106,8 +119,77 @@ function requireMember(req: Request, res: Response, check?: (m: Membership) => b
   return m;
 }
 
+// ---------------------------------------------------------------------------
+// Folders: a shared folder's people get every analysis the owner puts in it
+// ---------------------------------------------------------------------------
+
+/** Analyses in a folder (only the folder owner's own). */
+function folderAnalysisIds(folderId: string): string[] {
+  const f = getFolder(folderId);
+  if (!f) return [];
+  return (db().prepare('SELECT id FROM analyses WHERE folder_id = ? AND owner_id = ?').all(folderId, f.owner_id) as { id: string }[]).map((r) => r.id);
+}
+
+/** Gives an analysis the people of its shared folder. Returns who was newly added. */
+function addFolderMembers(analysisId: string, folderId: string): number[] {
+  if (!getFolder(folderId)) return [];
+  const members = db().prepare('SELECT user_id, role FROM folder_members WHERE folder_id = ?').all(folderId) as { user_id: number; role: AnalysisRole }[];
+  const now = Date.now();
+  const added: number[] = [];
+  for (const m of members) {
+    const r = db().prepare('INSERT OR IGNORE INTO analysis_members (analysis_id, user_id, role, added_at, via_folder) VALUES (?, ?, ?, ?, 1)').run(analysisId, m.user_id, m.role, now);
+    if (r.changes) added.push(m.user_id);
+  }
+  return added;
+}
+
+/** Takes away the people an analysis got from its folder. Returns who was removed. */
+function removeFolderMembers(analysisId: string): number[] {
+  const ids = (db().prepare("SELECT user_id FROM analysis_members WHERE analysis_id = ? AND via_folder = 1 AND role != 'owner'").all(analysisId) as { user_id: number }[]).map((r) => r.user_id);
+  db().prepare("DELETE FROM analysis_members WHERE analysis_id = ? AND via_folder = 1 AND role != 'owner'").run(analysisId);
+  return ids;
+}
+
+/** Moves one of my analyses to another folder (or none): folder people follow it. */
+function moveToFolder(id: string, folderId: string | null, ownerId: number): void {
+  const cur = db().prepare('SELECT folder_id FROM analyses WHERE id = ?').get(id) as { folder_id: string | null } | undefined;
+  if (!cur || (cur.folder_id ?? null) === folderId) return;
+  const removed = removeFolderMembers(id);
+  db().prepare('UPDATE analyses SET folder_id = ?, updated_at = ? WHERE id = ?').run(folderId, Date.now(), id);
+  const added = folderId && getFolder(folderId)?.owner_id === ownerId ? addFolderMembers(id, folderId) : [];
+  for (const uid of removed) if (!added.includes(uid)) sendToUser(uid, 'access.removed', { analysisId: id, reason: 'removed' });
+  for (const uid of added) if (!removed.includes(uid)) sendToUser(uid, 'invited', analysisView(id, uid));
+}
+
+/** Folder as its owner sees it. */
+function folderView(f: FolderRow) {
+  return {
+    id: f.id,
+    name: f.name,
+    members: db()
+      .prepare(
+        `SELECT m.user_id AS userId, u.email, m.role, m.added_at AS addedAt FROM folder_members m
+         JOIN users u ON u.id = m.user_id WHERE m.folder_id = ? ORDER BY m.added_at`,
+      )
+      .all(f.id),
+    invites: db().prepare('SELECT email, role FROM folder_invites WHERE folder_id = ? ORDER BY created_at').all(f.id),
+    analysisIds: folderAnalysisIds(f.id),
+  };
+}
+
 /** Turns invites sent to this person's email into memberships (they may have signed up since). */
 function claimInvites(userId: number, email: string): void {
+  const folderInvites = db().prepare('SELECT folder_id, role FROM folder_invites WHERE email = ?').all(email.toLowerCase()) as { folder_id: string; role: 'editor' | 'viewer' }[];
+  if (folderInvites.length > 0) {
+    const now = Date.now();
+    db().transaction(() => {
+      for (const inv of folderInvites) {
+        db().prepare('INSERT OR IGNORE INTO folder_members (folder_id, user_id, role, added_at) VALUES (?, ?, ?, ?)').run(inv.folder_id, userId, inv.role, now);
+      }
+      db().prepare('DELETE FROM folder_invites WHERE email = ?').run(email.toLowerCase());
+    })();
+    for (const inv of folderInvites) for (const id of folderAnalysisIds(inv.folder_id)) if (addFolderMembers(id, inv.folder_id).length) broadcastAnalysis(id, 'members.changed');
+  }
   const invites = db().prepare('SELECT analysis_id, role FROM analysis_invites WHERE email = ?').all(email.toLowerCase()) as { analysis_id: string; role: AnalysisRole }[];
   if (invites.length === 0) return;
   const now = Date.now();
@@ -121,37 +203,32 @@ function claimInvites(userId: number, email: string): void {
   for (const inv of invites) broadcastAnalysis(inv.analysis_id, 'members.changed');
 }
 
-/** Whether this user wants invite emails (Settings → "Email me when someone shares an analysis"). */
-function wantsInviteEmails(userId: number): boolean {
-  const row = db().prepare('SELECT data FROM user_settings WHERE user_id = ?').get(userId) as { data: string } | undefined;
-  if (!row) return true;
-  try {
-    return JSON.parse(row.data).analysisInviteEmails !== false;
-  } catch {
-    return true;
-  }
-}
+const roleText = (role: AnalysisRole) => (role === 'editor' ? 'an editor' : 'a viewer');
 
 function sendInviteEmail(to: string, inviter: string, analysisName: string, role: AnalysisRole): void {
-  const link = APP_URL;
-  sendEmail({
+  sendShareEmail(
     to,
-    subject: `${inviter} shared an analysis with you: ${analysisName}`,
-    text: `${inviter} invited you to "${analysisName}" as ${role === 'editor' ? 'an editor' : 'a viewer'}.\n\nOpen the app and find it under Analyses → Shared with me:\n${link}\n`,
-    link,
-  }).catch((err) => console.warn('[analyses] invite email failed:', err instanceof Error ? err.message : err));
+    `${inviter} shared an analysis with you: ${analysisName}`,
+    `${inviter} invited you to "${analysisName}" as ${roleText(role)}.\n\nOpen the app and find it under Analyses → Shared with me:\n${APP_URL}\n`,
+  );
 }
 
-function sendBatchInviteEmail(to: string, inviter: string, names: string[], role: AnalysisRole): void {
-  if (names.length === 1) { sendInviteEmail(to, inviter, names[0], role); return; }
-  const link = APP_URL;
+function sendBatchInviteEmail(to: string, inviter: string, names: string[], role: AnalysisRole, folderName?: string): void {
+  if (names.length === 1 && !folderName) { sendInviteEmail(to, inviter, names[0], role); return; }
   const list = names.slice(0, 20).map((n) => `  • ${n}`).join('\n') + (names.length > 20 ? `\n  … and ${names.length - 20} more` : '');
-  sendEmail({
+  if (folderName) {
+    sendShareEmail(
+      to,
+      `${inviter} shared the folder "${folderName}" with you`,
+      `${inviter} invited you to the folder "${folderName}" as ${roleText(role)}. New analyses they add to it are shared with you automatically.${names.length ? `\n\nIn it now:\n${list}` : ''}\n\nOpen the app and find it under Analyses → Shared with me:\n${APP_URL}\n`,
+    );
+    return;
+  }
+  sendShareEmail(
     to,
-    subject: `${inviter} shared ${names.length} analyses with you`,
-    text: `${inviter} invited you to ${names.length} analyses as ${role === 'editor' ? 'an editor' : 'a viewer'}:\n\n${list}\n\nOpen the app and find them under Analyses → Shared with me:\n${link}\n`,
-    link,
-  }).catch((err) => console.warn('[analyses] invite email failed:', err instanceof Error ? err.message : err));
+    `${inviter} shared ${names.length} analyses with you`,
+    `${inviter} invited you to ${names.length} analyses as ${roleText(role)}:\n\n${list}\n\nOpen the app and find them under Analyses → Shared with me:\n${APP_URL}\n`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -190,6 +267,8 @@ const ShareSchema = z.object({
   drawings: z.array(z.record(z.string(), z.unknown())).max(MAX_DRAWINGS),
   /** When the private analysis was created, so list order doesn't jump on sharing. */
   createdAt: z.number().int().positive().optional(),
+  /** Folder it sits in; a shared folder's people get it right away. */
+  folderId: z.string().min(1).max(100).nullable().optional(),
 });
 
 router.post('/:id/share', validateBody(ShareSchema), (req, res) => {
@@ -204,9 +283,9 @@ router.post('/:id/share', validateBody(ShareSchema), (req, res) => {
   const now = Date.now();
   const tx = db().transaction(() => {
     db().prepare(
-      `INSERT INTO analyses (id, owner_id, instrument_key, name, contract, edit_mode, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'all', ?, ?)`,
-    ).run(req.params.id, user.id, body.instrumentKey, body.name, JSON.stringify(body.contract), Math.min(body.createdAt ?? now, now), now);
+      `INSERT INTO analyses (id, owner_id, instrument_key, name, contract, edit_mode, folder_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'all', ?, ?, ?)`,
+    ).run(req.params.id, user.id, body.instrumentKey, body.name, JSON.stringify(body.contract), body.folderId ?? null, Math.min(body.createdAt ?? now, now), now);
     db().prepare('INSERT INTO analysis_members (analysis_id, user_id, role, added_at) VALUES (?, ?, ?, ?)').run(req.params.id, user.id, 'owner', now);
     const insert = db().prepare(
       `INSERT INTO analysis_drawings (id, analysis_id, author_id, data, version, updated_by, updated_at)
@@ -218,13 +297,18 @@ router.post('/:id/share', validateBody(ShareSchema), (req, res) => {
     }
   });
   tx();
+  // In a shared folder of mine: its people get it now
+  if (body.folderId && getFolder(body.folderId)?.owner_id === user.id) {
+    for (const uid of addFolderMembers(req.params.id, body.folderId)) sendToUser(uid, 'invited', analysisView(req.params.id, uid));
+  }
   res.json({ success: true, data: analysisView(req.params.id, user.id) });
 });
 
-// PATCH /analyses/:id — rename (owner, editors) / editing mode (owner)
+// PATCH /analyses/:id — rename (owner, editors) / editing mode, folder (owner)
 const PatchSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   editMode: z.enum(['all', 'own']).optional(),
+  folderId: z.string().min(1).max(100).nullable().optional(),
 });
 
 router.patch('/:id', validateBody(PatchSchema), (req, res) => {
@@ -236,6 +320,10 @@ router.patch('/:id', validateBody(PatchSchema), (req, res) => {
   const now = Date.now();
   if (body.name !== undefined) db().prepare('UPDATE analyses SET name = ?, updated_at = ? WHERE id = ?').run(body.name, now, req.params.id);
   if (body.editMode !== undefined) db().prepare('UPDATE analyses SET edit_mode = ?, updated_at = ? WHERE id = ?').run(body.editMode, now, req.params.id);
+  if (body.folderId !== undefined) {
+    if (!canManage(m)) { res.status(403).json({ success: false, errorMessage: 'Only the owner can move it' }); return; }
+    moveToFolder(req.params.id, body.folderId, me(req).id);
+  }
   broadcastAnalysis(req.params.id);
   res.json({ success: true, data: analysisView(req.params.id, me(req).id) });
 });
@@ -346,6 +434,8 @@ router.delete('/members/:userId/all', (req, res) => {
   ).all(owner.id, target) as { analysis_id: string }[]).map((r) => r.analysis_id);
   db().transaction(() => {
     for (const id of ids) db().prepare('DELETE FROM analysis_members WHERE analysis_id = ? AND user_id = ?').run(id, target);
+    // …and from my shared folders, so new analyses there don't reach them either
+    db().prepare('DELETE FROM folder_members WHERE user_id = ? AND folder_id IN (SELECT id FROM analysis_folders WHERE owner_id = ?)').run(target, owner.id);
   })();
   for (const id of ids) {
     sendToUser(target, 'access.removed', { analysisId: id, reason: 'removed' });
@@ -355,6 +445,125 @@ router.delete('/members/:userId/all', (req, res) => {
 });
 
 const RoleSchema = z.object({ role: z.enum(['editor', 'viewer']) });
+
+// ---------------------------------------------------------------------------
+// Shared folders (owner only). Folders themselves live in the owner's settings; a folder
+// exists here once it's shared, so analyses put in it reach its people.
+// ---------------------------------------------------------------------------
+
+/** Loads a folder the caller owns, or answers 404/403. */
+function requireFolder(req: Request, res: Response): FolderRow | null {
+  const f = getFolder(req.params.fid);
+  if (!f) { res.status(404).json({ success: false, errorMessage: 'This folder isn’t shared' }); return null; }
+  if (f.owner_id !== me(req).id) { res.status(403).json({ success: false, errorMessage: 'Only the owner can do that' }); return null; }
+  return f;
+}
+
+// GET /analyses/folders — my shared folders
+router.get('/folders', (req, res) => {
+  const rows = db().prepare('SELECT * FROM analysis_folders WHERE owner_id = ?').all(me(req).id) as FolderRow[];
+  res.json({ success: true, data: rows.map(folderView) });
+});
+
+// POST /analyses/folders/:fid/share — make one of my folders shareable (no-op if it already is)
+router.post('/folders/:fid/share', validateBody(z.object({ name: z.string().trim().min(1).max(80) })), (req, res) => {
+  const existing = getFolder(req.params.fid);
+  if (existing) {
+    if (existing.owner_id !== me(req).id) { res.status(409).json({ success: false, errorMessage: 'Folder id taken' }); return; }
+    res.json({ success: true, data: folderView(existing) });
+    return;
+  }
+  const now = Date.now();
+  db().prepare('INSERT INTO analysis_folders (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(req.params.fid, me(req).id, (req.body as { name: string }).name, now, now);
+  res.json({ success: true, data: folderView(getFolder(req.params.fid)!) });
+});
+
+// PATCH /analyses/folders/:fid — rename
+router.patch('/folders/:fid', validateBody(z.object({ name: z.string().trim().min(1).max(80) })), (req, res) => {
+  const f = requireFolder(req, res);
+  if (!f) return;
+  db().prepare('UPDATE analysis_folders SET name = ?, updated_at = ? WHERE id = ?').run((req.body as { name: string }).name, Date.now(), f.id);
+  for (const id of folderAnalysisIds(f.id)) broadcastAnalysis(id);
+  res.json({ success: true, data: folderView(getFolder(f.id)!) });
+});
+
+// DELETE /analyses/folders/:fid — stop sharing the folder (its analyses stay, without the folder's people)
+router.delete('/folders/:fid', (req, res) => {
+  const f = requireFolder(req, res);
+  if (!f) return;
+  const ids = folderAnalysisIds(f.id);
+  for (const id of ids) {
+    for (const uid of removeFolderMembers(id)) sendToUser(uid, 'access.removed', { analysisId: id, reason: 'removed' });
+  }
+  db().prepare('DELETE FROM analysis_folders WHERE id = ?').run(f.id);
+  for (const id of ids) broadcastAnalysis(id, 'members.changed');
+  res.json({ success: true });
+});
+
+// POST /analyses/folders/:fid/members — invite someone to the folder: every analysis in it, now and later
+router.post('/folders/:fid/members', validateBody(MemberSchema), (req, res) => {
+  const f = requireFolder(req, res);
+  if (!f) return;
+  const { email, role } = req.body as z.infer<typeof MemberSchema>;
+  const count = (db().prepare('SELECT COUNT(*) AS n FROM folder_members WHERE folder_id = ?').get(f.id) as { n: number }).n
+    + (db().prepare('SELECT COUNT(*) AS n FROM folder_invites WHERE folder_id = ?').get(f.id) as { n: number }).n;
+  if (count >= MAX_MEMBERS) { res.status(400).json({ success: false, errorMessage: `A folder can have up to ${MAX_MEMBERS} people` }); return; }
+  const user = db().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined;
+  if (user?.id === f.owner_id) { res.status(400).json({ success: false, errorMessage: 'That’s you' }); return; }
+  const ids = folderAnalysisIds(f.id);
+  const names = ids.map((id) => (db().prepare('SELECT name FROM analyses WHERE id = ?').get(id) as { name: string }).name);
+  const now = Date.now();
+  if (user) {
+    if (db().prepare('SELECT 1 FROM folder_members WHERE folder_id = ? AND user_id = ?').get(f.id, user.id)) {
+      res.status(400).json({ success: false, errorMessage: 'That person already has access' });
+      return;
+    }
+    db().prepare('INSERT INTO folder_members (folder_id, user_id, role, added_at) VALUES (?, ?, ?, ?)').run(f.id, user.id, role, now);
+    const added = ids.filter((id) => addFolderMembers(id, f.id).includes(user.id));
+    sendToUser(user.id, 'invited.batch', { from: me(req).email, folder: f.name, analyses: added.map((id) => analysisView(id, user.id)) });
+    if (wantsInviteEmails(user.id)) sendBatchInviteEmail(email, me(req).email, names, role, f.name);
+    for (const id of added) broadcastAnalysis(id, 'members.changed');
+  } else {
+    db().prepare('INSERT OR REPLACE INTO folder_invites (folder_id, email, role, created_at) VALUES (?, ?, ?, ?)').run(f.id, email, role, now);
+    sendBatchInviteEmail(email, me(req).email, names, role, f.name);
+  }
+  res.json({ success: true, data: folderView(f) });
+});
+
+router.patch('/folders/:fid/members/:userId', validateBody(RoleSchema), (req, res) => {
+  const f = requireFolder(req, res);
+  if (!f) return;
+  const target = Number(req.params.userId);
+  const { role } = req.body as { role: string };
+  db().prepare('UPDATE folder_members SET role = ? WHERE folder_id = ? AND user_id = ?').run(role, f.id, target);
+  for (const id of folderAnalysisIds(f.id)) {
+    db().prepare("UPDATE analysis_members SET role = ? WHERE analysis_id = ? AND user_id = ? AND via_folder = 1 AND role != 'owner'").run(role, id, target);
+    broadcastAnalysis(id, 'members.changed');
+  }
+  res.json({ success: true, data: folderView(f) });
+});
+
+router.delete('/folders/:fid/members/:userId', (req, res) => {
+  const f = requireFolder(req, res);
+  if (!f) return;
+  const target = Number(req.params.userId);
+  db().prepare('DELETE FROM folder_members WHERE folder_id = ? AND user_id = ?').run(f.id, target);
+  for (const id of folderAnalysisIds(f.id)) {
+    const r = db().prepare("DELETE FROM analysis_members WHERE analysis_id = ? AND user_id = ? AND via_folder = 1 AND role != 'owner'").run(id, target);
+    if (r.changes) {
+      sendToUser(target, 'access.removed', { analysisId: id, reason: 'removed' });
+      broadcastAnalysis(id, 'members.changed');
+    }
+  }
+  res.json({ success: true, data: folderView(f) });
+});
+
+router.delete('/folders/:fid/invites/:email', (req, res) => {
+  const f = requireFolder(req, res);
+  if (!f) return;
+  db().prepare('DELETE FROM folder_invites WHERE folder_id = ? AND email = ?').run(f.id, req.params.email.toLowerCase());
+  res.json({ success: true, data: folderView(f) });
+});
 
 router.patch('/:id/members/:userId', validateBody(RoleSchema), (req, res) => {
   if (!requireMember(req, res, canManage, 'Only the owner can change roles')) return;

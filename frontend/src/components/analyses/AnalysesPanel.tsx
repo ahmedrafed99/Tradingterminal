@@ -10,7 +10,13 @@ import {
   isDefaultAnalysisId, paneAnalysisId, personColor, type Analysis, type SharedAnalysis,
 } from '../../analyses/analysisScope';
 import { analysisService } from '../../services/analysisService';
-import { applyAnalysis, leaveOrDelete, shareAnalysis } from '../../analyses/sharedSync';
+import {
+  applyAnalysis, deleteFolderEverywhere, leaveOrDelete, moveAnalysisToFolder, renameFolderEverywhere, shareAnalysis,
+} from '../../analyses/sharedSync';
+import { AnalysisFolderRow } from './AnalysisFolderRow';
+import { ShareFolderModal } from './ShareFolderModal';
+import { MoveToFolderModal } from './MoveToFolderModal';
+import { FolderPlusIcon } from '../icons/FolderPlusIcon';
 import { showToast, errorMessage } from '../../utils/toast';
 import { openAnalysisOnChart } from './analysisActions';
 import { ShareAnalysisModal } from './ShareAnalysisModal';
@@ -35,15 +41,28 @@ type Dialog =
   | { kind: 'duplicate'; row: Row; thenShare?: boolean }
   | { kind: 'bulkShare' }
   | { kind: 'bulkDelete' }
-  | { kind: 'people' };
+  | { kind: 'people' }
+  | { kind: 'newFolder'; thenMove?: string[] }
+  | { kind: 'renameFolder'; id: string }
+  | { kind: 'deleteFolder'; id: string }
+  | { kind: 'shareFolder'; id: string }
+  | { kind: 'move'; ids: string[] }
+  | { kind: 'newInFolder'; folderId: string };
 
 const ROLE_LABEL = { owner: 'Owner', editor: 'Editor', viewer: 'Viewer' } as const;
+
+/** Drag data type for analysis rows, and the drop area meaning "no folder". */
+const DRAG_TYPE = 'application/x-analysis-ids';
+const OUT_OF_FOLDERS = '__out__';
+/** While dragging over a drop area. */
+const DROP_HIGHLIGHT = 'bg-(--color-hover-row) shadow-[inset_0_0_0_1px_var(--color-text-muted)] rounded-md';
 
 function rowSubtitle(row: Row, count: number, myId: number | null): string {
   const n = `${count} drawing${count === 1 ? '' : 's'}`;
   if (!row.analysis) return n;
   const s = row.shared;
   if (!s) return `Private · ${n}`;
+  if (s.followOf) return `From a watchlist you follow · view only · ${n}`;
   if (s.ownerId === myId) return `Shared · ${s.members.length} ${s.members.length === 1 ? 'person' : 'people'} · ${n}`;
   const owner = s.members.find((m) => m.role === 'owner')?.email ?? 'someone';
   return `by ${owner} · ${ROLE_LABEL[s.myRole]} · ${n}`;
@@ -96,7 +115,13 @@ function SelectedAnalysisSection({ currentId, onShare, onShareCopy }: { currentI
         </>
       )}
 
-      {shared && (
+      {shared?.followOf && (
+        <div className="text-xs text-(--color-text-muted)" style={{ lineHeight: 1.5 }}>
+          {shared.members[0]?.email ?? 'Its owner'}'s drawings from a watchlist you follow. View only; Duplicate it to make your own copy.
+        </div>
+      )}
+
+      {shared && !shared.followOf && (
         <>
           <div className="flex flex-col" style={{ gap: 2, marginBottom: 8 }}>
             {shared.members.map((m) => (
@@ -143,7 +168,15 @@ export function AnalysesPanel() {
   const renameAnalysis = useStore((s) => s.renameAnalysis);
   const deleteAnalysis = useStore((s) => s.deleteAnalysis);
   const createCopy = useStore((s) => s.duplicateAnalysis);
+  const folders = useStore((s) => s.analysisFolders);
+  const sharedFolders = useStore((s) => s.sharedFolders);
+  const openFolderIds = useStore((s) => s.openFolderIds);
+  const toggleFolderOpen = useStore((s) => s.toggleFolderOpen);
+  const createFolder = useStore((s) => s.createFolder);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  // Drag and drop into / out of folders: rows being dragged, and the area under the pointer
+  const [dragIds, setDragIds] = useState<string[] | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
   // Multi-select: ticked analysis ids (Default can't be ticked); `anchor` is the last ticked, for Shift ranges
   const [checked, setChecked] = useState<string[]>([]);
   const anchor = useRef<string | null>(null);
@@ -171,18 +204,35 @@ export function AnalysesPanel() {
     return { mine: [...def, ...own], withMe: others };
   }, [analyses, sharedAnalyses, scope, key, symbol, contract, myId]);
 
-  // "Shared with me", grouped by who shared
+  // Mine: folders (with the rows in them) and the rows outside any folder
+  const { loose, folderGroups } = useMemo(() => {
+    const folderOf = (r: Row) => (r.shared ? r.shared.folderId : r.analysis?.folderId) ?? null;
+    const known = new Set(folders.map((f) => f.id));
+    const sorted = [...folders].sort((a, b) => a.createdAt - b.createdAt);
+    return {
+      loose: mine.filter((r) => !r.analysis || !known.has(folderOf(r) ?? '')),
+      folderGroups: sorted.map((f) => ({ folder: f, rows: mine.filter((r) => r.analysis && folderOf(r) === f.id) })),
+    };
+  }, [mine, folders]);
+
+  // "Shared with me", grouped by who shared (and the shared folder it came in)
   const byOwner = useMemo(() => {
     const groups = new Map<string, Row[]>();
     for (const r of withMe) {
       const owner = r.shared!.members.find((m) => m.role === 'owner')?.email ?? 'someone';
-      groups.set(owner, [...(groups.get(owner) ?? []), r]);
+      const key = r.shared!.folderName ? `${owner} · ${r.shared!.folderName}` : owner;
+      groups.set(key, [...(groups.get(key) ?? []), r]);
     }
     return [...groups.entries()];
   }, [withMe]);
 
-  // Rows in screen order that can be ticked; ticks outside the list (scope switch, deleted) are dropped
-  const selectable = useMemo(() => [...mine, ...byOwner.flatMap(([, rows]) => rows)].filter((r) => r.analysis), [mine, byOwner]);
+  // Rows in screen order that can be ticked; ticks outside the list (scope switch, deleted, closed folder) are dropped
+  const selectable = useMemo(() => [
+    ...loose.filter((r) => !r.analysis),
+    ...folderGroups.flatMap((g) => (openFolderIds.includes(g.folder.id) ? g.rows : [])),
+    ...loose.filter((r) => r.analysis),
+    ...byOwner.flatMap(([, rows]) => rows),
+  ].filter((r) => r.analysis && !r.shared?.followOf), [loose, folderGroups, openFolderIds, byOwner]);
   const ticked = selectable.filter((r) => checked.includes(r.id));
   const selecting = ticked.length > 0;
 
@@ -280,22 +330,90 @@ export function AnalysesPanel() {
     if (failed) showToast('error', `${failed} couldn't be removed`, 'Try again in a moment.');
   }
 
-  const renderRow = (row: Row) => {
+  async function moveRows(ids: string[], folderId: string | null) {
+    setChecked([]);
+    let failed = 0;
+    for (const id of ids) {
+      try {
+        await moveAnalysisToFolder(id, folderId);
+      } catch {
+        failed += 1;
+      }
+    }
+    if (failed) showToast('error', `${failed} couldn't be moved`, 'Try again in a moment.');
+    if (folderId) toggleFolderOpen(folderId, true);
+  }
+
+  async function deleteFolderRow(id: string) {
+    try {
+      await deleteFolderEverywhere(id);
+    } catch (err) {
+      showToast('error', "Couldn't delete the folder", errorMessage(err));
+    }
+  }
+
+  // Drag rows into a folder or out of folders. Dragging a ticked row carries every ticked one of mine.
+  const folderOfId = (id: string) => {
+    const r = mine.find((x) => x.id === id);
+    return (r?.shared ? r.shared.folderId : r?.analysis?.folderId) ?? null;
+  };
+  function startDrag(row: Row, e: React.DragEvent) {
+    const ids = checked.includes(row.id) ? tickedMine.map((r) => r.id) : [row.id];
+    e.dataTransfer.setData(DRAG_TYPE, ids.join(','));
+    e.dataTransfer.effectAllowed = 'move';
+    setDragIds(ids);
+  }
+  function endDrag() {
+    setDragIds(null);
+    setDropTarget(null);
+  }
+  /** Handlers for a drop area: a folder id, or null for "out of folders". */
+  const dropArea = (folderId: string | null) => {
+    const key = folderId ?? OUT_OF_FOLDERS;
+    return {
+      onDragOver: (e: React.DragEvent) => {
+        if (!dragIds) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (dropTarget !== key) setDropTarget(key);
+      },
+      onDragLeave: (e: React.DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropTarget((t) => (t === key ? null : t));
+      },
+      onDrop: (e: React.DragEvent) => {
+        e.preventDefault();
+        const ids = (dragIds ?? []).filter((id) => folderOfId(id) !== folderId);
+        endDrag();
+        if (ids.length) void moveRows(ids, folderId);
+      },
+    };
+  };
+  const draggingFromFolder = !!dragIds?.some((id) => folderOfId(id) !== null);
+
+  const renderRow = (row: Row, indent = 0) => {
     const role = row.shared?.myRole;
+    const follow = !!row.shared?.followOf;
+    const mineRow = !!row.analysis && (!row.shared || role === 'owner');
     return (
       <AnalysisRow
         key={row.id}
         row={row}
+        indent={indent}
+        onDragStart={mineRow && !IS_DEMO && folders.length > 0 ? (e) => startDrag(row, e) : undefined}
+        onDragEnd={endDrag}
+        dragging={!!dragIds?.includes(row.id)}
         current={row.id === currentId}
         selecting={selecting}
         checked={checked.includes(row.id)}
-        onCheck={row.analysis && !IS_DEMO && myId !== null ? (range) => toggleCheck(row.id, range) : undefined}
+        onCheck={row.analysis && !follow && !IS_DEMO && myId !== null ? (range) => toggleCheck(row.id, range) : undefined}
         subtitle={rowSubtitle(row, counts.get(row.id) ?? 0, myId)}
         onOpen={() => { void openAnalysisOnChart(selectedChart, row.id, row.analysis); }}
         onDuplicate={IS_DEMO ? undefined : () => startDuplicate(row)}
         onShare={!IS_DEMO && myId !== null && row.analysis && (!row.shared || role === 'owner') ? () => void shareRow(row) : undefined}
-        onRename={row.analysis && role !== 'viewer' ? (name) => void renameRow(row, name) : undefined}
-        onDelete={row.analysis ? () => {
+        onRename={row.analysis && !follow && role !== 'viewer' ? (name) => void renameRow(row, name) : undefined}
+        onMove={mineRow && !IS_DEMO ? () => setDialog({ kind: 'move', ids: [row.id] }) : undefined}
+        onMoveOut={mineRow && !IS_DEMO && indent > 0 ? () => void moveRows([row.id], null) : undefined}
+        onDelete={row.analysis && !follow ? () => {
           // Private ones can skip the question ("Don't ask again"); shared delete / leave always asks
           if (!row.shared && !useStore.getState().confirmAnalysisDelete) { void deleteRow(row); return; }
           setDialog({ kind: 'delete', row, count: counts.get(row.id) ?? 0 });
@@ -309,7 +427,7 @@ export function AnalysesPanel() {
     { id: 'symbol', label: symbol || 'This symbol' },
     { id: 'all', label: 'All' },
   ];
-  const empty = mine.length + withMe.length === 0 || (scope === 'symbol' && mine.length === 1 && withMe.length === 0);
+  const empty = folders.length === 0 && (mine.length + withMe.length === 0 || (scope === 'symbol' && mine.length === 1 && withMe.length === 0));
   const leaving = dialog?.kind === 'delete' && dialog.row.shared && dialog.row.shared.myRole !== 'owner';
 
   return (
@@ -320,6 +438,7 @@ export function AnalysesPanel() {
           <div className="flex items-center" style={{ padding: '7px 8px 7px 12px', gap: 6, minHeight: 41 }}>
             <span className="text-sm font-semibold text-(--color-text) flex-1">{ticked.length} selected</span>
             <Button variant="secondary" disabled={tickedMine.length === 0} onClick={() => setDialog({ kind: 'bulkShare' })} style={{ padding: '4px 10px' }}>Share</Button>
+            <Button variant="ghost" disabled={tickedMine.length === 0} title="Move to folder" onClick={() => setDialog({ kind: 'move', ids: tickedMine.map((r) => r.id) })} style={{ padding: '4px 8px' }}>Move</Button>
             <Button variant="ghost" tone="danger" onClick={bulkDelete} style={{ padding: '4px 10px' }}>{tickedMine.length === 0 ? 'Leave' : 'Delete'}</Button>
             <Button variant="ghost" title="Stop selecting (Esc)" onClick={() => setChecked([])} style={{ padding: 6, border: 'none' }}>
               <XIcon size={12} />
@@ -337,6 +456,11 @@ export function AnalysesPanel() {
         {myId !== null && !IS_DEMO && (
           <Button variant="ghost" onClick={() => setDialog({ kind: 'people' })} title="People you share with" style={{ padding: 6, border: 'none' }}>
             <UserIcon size={15} />
+          </Button>
+        )}
+        {!IS_DEMO && (
+          <Button variant="ghost" onClick={() => (myId === null ? openAuthModal() : setDialog({ kind: 'newFolder' }))} title="New folder" style={{ padding: 6, border: 'none' }}>
+            <FolderPlusIcon size={15} />
           </Button>
         )}
         {contract && !IS_DEMO && (
@@ -371,15 +495,48 @@ export function AnalysesPanel() {
 
       {/* Rows */}
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin">
-        {mine.length > 0 && <div className={SECTION_LABEL} style={{ fontSize: 11, padding: '12px 12px 4px' }}>Mine</div>}
-        {mine.map(renderRow)}
+        {(mine.length > 0 || folders.length > 0) && <div className={SECTION_LABEL} style={{ fontSize: 11, padding: '12px 12px 4px' }}>Mine</div>}
+        {loose.filter((r) => !r.analysis).map((r) => renderRow(r))}
+        {folderGroups.map(({ folder, rows }) => {
+          const isOpen = openFolderIds.includes(folder.id);
+          const share = sharedFolders.find((f) => f.id === folder.id);
+          return (
+            <div key={folder.id} {...dropArea(folder.id)} className={dropTarget === folder.id ? DROP_HIGHLIGHT : ''}>
+              <AnalysisFolderRow
+                name={folder.name}
+                count={rows.length}
+                open={isOpen}
+                shared={share}
+                onToggle={() => toggleFolderOpen(folder.id)}
+                onNew={contract ? () => setDialog({ kind: 'newInFolder', folderId: folder.id }) : undefined}
+                onShare={myId !== null ? () => setDialog({ kind: 'shareFolder', id: folder.id }) : undefined}
+                onRename={() => setDialog({ kind: 'renameFolder', id: folder.id })}
+                onDelete={() => setDialog({ kind: 'deleteFolder', id: folder.id })}
+              />
+              {isOpen && rows.map((r) => renderRow(r, 18))}
+              {isOpen && rows.length === 0 && (
+                <div className="text-[11px] text-(--color-text-muted)" style={{ padding: '4px 12px 8px 50px', lineHeight: 1.5 }}>
+                  {scope === 'symbol' ? `No ${symbol} analyses here.` : 'Empty.'} Use + on the folder, or Move to folder from an analysis's ⋯ menu.
+                </div>
+              )}
+            </div>
+          );
+        })}
+        <div {...dropArea(null)} className={dropTarget === OUT_OF_FOLDERS ? DROP_HIGHLIGHT : ''}>
+          {draggingFromFolder && (
+            <div className="text-[11px] text-(--color-text-muted) text-center border border-dashed border-(--color-border) rounded-md" style={{ margin: '6px 12px', padding: '8px 0' }}>
+              Drop here to take it out of the folder
+            </div>
+          )}
+          {loose.filter((r) => r.analysis).map((r) => renderRow(r))}
+        </div>
         {withMe.length > 0 && <div className={SECTION_LABEL} style={{ fontSize: 11, padding: '12px 12px 4px' }}>Shared with me</div>}
         {byOwner.map(([owner, rows]) => (
           <div key={owner}>
-            {byOwner.length > 1 || rows.length > 1 ? (
+            {byOwner.length > 1 || rows.length > 1 || owner.includes(' · ') ? (
               <div className="text-[11px] text-(--color-text-muted) truncate" style={{ padding: '6px 12px 2px' }}>From {owner} ({rows.length})</div>
             ) : null}
-            {rows.map(renderRow)}
+            {rows.map((r) => renderRow(r))}
           </div>
         ))}
         {empty && (
@@ -460,6 +617,72 @@ export function AnalysesPanel() {
         />
       )}
       {dialog?.kind === 'people' && <PeopleModal onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'newFolder' && (
+        <NameModal
+          title="New folder"
+          initialName=""
+          placeholder="e.g. Swing ideas"
+          confirmLabel="Create"
+          onSubmit={(name) => {
+            const id = createFolder(name);
+            if (dialog.thenMove?.length) void moveRows(dialog.thenMove, id);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'renameFolder' && (
+        <NameModal
+          title="Rename folder"
+          initialName={folders.find((f) => f.id === dialog.id)?.name ?? ''}
+          confirmLabel="Rename"
+          onSubmit={(name) => { renameFolderEverywhere(dialog.id, name).catch((err) => showToast('error', "Couldn't rename", errorMessage(err))); }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'deleteFolder' && (() => {
+        const group = folderGroups.find((g) => g.folder.id === dialog.id);
+        const isShared = (sharedFolders.find((f) => f.id === dialog.id)?.members.length ?? 0) > 0;
+        return (
+          <ConfirmModal
+            title="Delete folder"
+            message={<>Delete the folder <b>{group?.folder.name}</b>? Its analyses aren't deleted; they move out of it.{isShared ? ' People it was shared with lose the analyses they got through it.' : ''}</>}
+            confirmLabel="Delete folder"
+            danger
+            onConfirm={() => void deleteFolderRow(dialog.id)}
+            onClose={() => setDialog(null)}
+          />
+        );
+      })()}
+      {dialog?.kind === 'shareFolder' && <ShareFolderModal folderId={dialog.id} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'move' && (() => {
+        const rows = dialog.ids.map((id) => mine.find((r) => r.id === id)).filter(Boolean) as Row[];
+        const folderIds = new Set(rows.map((r) => (r.shared ? r.shared.folderId : r.analysis?.folderId) ?? null));
+        return (
+          <MoveToFolderModal
+            count={dialog.ids.length}
+            current={folderIds.size === 1 ? [...folderIds][0] : undefined}
+            onPick={(folderId) => void moveRows(dialog.ids, folderId)}
+            onNewFolder={() => setDialog({ kind: 'newFolder', thenMove: dialog.ids })}
+            onClose={() => setDialog((d) => (d?.kind === 'move' ? null : d))}
+          />
+        );
+      })()}
+      {dialog?.kind === 'newInFolder' && contract && (
+        <NameModal
+          title={`New ${symbol} analysis in "${folders.find((f) => f.id === dialog.folderId)?.name ?? ''}"`}
+          initialName=""
+          placeholder="e.g. Bear case"
+          confirmLabel="Create"
+          onSubmit={(name) => {
+            const id = createAnalysis(contract, name);
+            const folderId = dialog.folderId;
+            toggleFolderOpen(folderId, true);
+            void openAnalysisOnChart(selectedChart, id);
+            moveAnalysisToFolder(id, folderId).catch((err) => showToast('error', "Couldn't share it with the folder's people", errorMessage(err)));
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </SidePanelShell>
   );
 }

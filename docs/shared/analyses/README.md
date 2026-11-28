@@ -172,11 +172,11 @@ A clickable mockup was reviewed and approved: `.claude/tmp/analyses-mockup.html`
 |---|---|
 | Share one analysis | Share button on the analysis |
 | Share several, once | **Multi-select → Share**: one window, one invite listing them all |
-| An ongoing stream, where new analyses go to the same people automatically | **Shared folder** (later, only if needed) |
-| A list of instruments with their drawings, where new symbols join automatically | **Share the watchlist** |
+| An ongoing stream, where new analyses go to the same people automatically | **Shared folder** |
+| Colleagues follow your list of instruments (optionally seeing your drawings, view only), and new symbols join automatically | **Share the watchlist** |
 
 - A **new** analysis is never shared automatically. It stays private until you share it. Only a shared folder, or a shared watchlist's new symbols, add things on their own, because that's what you chose them for.
-- Build order: **A** multi-select, then **B** watchlist sharing, then **C** shared folders (only once they're wanted).
+- Build order: **A** multi-select, then **B** watchlist sharing, then **C** shared folders. All three are built.
 
 **A. Multi-select (built)**
 - Hovering a row's coin logo turns it into a checkbox. Once one is ticked, every row shows a box and clicking ticks or unticks it. Ctrl-click adds a row, Shift-click selects a range, and Esc or ✕ ends selecting. Default can't be ticked.
@@ -186,9 +186,28 @@ A clickable mockup was reviewed and approved: `.claude/tmp/analyses-mockup.html`
 - **"Shared with me"** is grouped by who shared, e.g. "From sara@… (10)".
 - **People** (header button): everyone you share with, how many of your analyses each person has and their role, plus **Remove from all**.
 
-**B. Watchlist sharing (planned):** "Share with drawings…" from the Watchlist ⋯ menu. Choose the drawings to include (a copy of each Default, per symbol, or none) and whether others can edit the list. Copies are made, so your own drawings stay private.
+**B. Watchlist sharing (built):** a way to let colleagues follow your list. There are no roles and no access management.
+- Open the Watchlist menu (the list name) and choose **Share…**. Opening the window shares the list, so its link is ready to copy. You can also type an email. Signed-in accounts only; hidden in the demo build.
+- The other person gets a notice and an email (if they allow share emails), and the list appears under **"Shared with me"** in their Watchlist menu and in Open list. Picking it shows it in the panel with "From <owner> · view only". It is **follow only**: it stays in sync with your list (name, symbols added or removed, order), and they can't change it. There's no + button and no remove bin.
+- **"Include my drawings (view only)"** is a checkbox in the share window, off by default. When it's on, they see each symbol's **Default** drawings live and read-only. Clicking a symbol in the followed list shows those drawings on the chart. They also appear in their Analyses panel under "Shared with me", named after the list. They can't be ticked, shared, renamed or left there; Duplicate makes a private copy. Your other analyses are never included; share those separately.
+- A link (`?watchlist=<token>`) lets anyone signed in follow the list. A guest is asked to sign in first. Opening your own link just switches to that list.
+- **Copy to my lists…** gives them their own independent list. If drawings were included, each symbol's drawings become a private analysis named after the copy. Nothing they do touches yours.
+- **Stop following** removes it on their side. **Stop sharing** (in the share window) removes it for everyone; copies they made stay theirs. Deleting a shared list also stops sharing it. The share window also lists who follows, with a bin to remove someone or cancel an invite.
+- Limits: 50 people per list, 500 symbols, 500 drawings per symbol.
+- How it works: the owner's open tab sends the list and, when chosen, the Default drawings of its symbols to the server whenever they change (`watchlistShareSync.ts`, about 0.6 s after the last change). If the owner has no tab open, followers see the last version sent. On the server a shared list is keyed as `<owner id>:<list id>`, because list ids repeat across accounts (everyone's first list is `default`).
 
-**C. Shared folders (later):** a folder with one access list. Analyses created inside it are shared automatically.
+**C. Shared folders (built):** a folder with one access list. Analyses in it, including ones added later, are shared with its people automatically.
+- **Folder button** in the Analyses header: "New folder". Folders show under **Mine** above the loose analyses. Click a folder to open or close it; the open state is remembered.
+- Hovering a folder: **+** (new analysis of the selected chart's instrument inside it), **Share**, and **⋯** (Rename folder…, Delete folder).
+- An analysis's **⋯ → Move to folder…** picks a folder (or "No folder", or "New folder…"). Inside a folder, the ⋯ menu also has **Move out of folder**. While selecting several, the bar has a **Move** button too.
+- **Drag and drop** (once you have a folder): drag one of your analyses onto a folder to put it in. While dragging one that's in a folder, a dashed **"Drop here to take it out of the folder"** area appears under the folders. Dragging a ticked row moves every ticked analysis of yours. The area under the pointer is outlined.
+- **Duplicate** makes a private copy outside any folder, so a copy of an analysis in a shared folder isn't shared until you move it in.
+- **Share folder** window: email plus role (Viewer or Editor) for everyone in it, change roles, remove people, cancel invites, **Stop sharing**. A role applies to every analysis in the folder.
+- Sharing a folder puts every analysis in it on the server and gives its people access. After that, a new analysis created in it or moved into it reaches them immediately, with a notice. Moving one out takes it away from them. Someone added directly to an analysis keeps it either way.
+- People it's shared with see the analyses under "Shared with me", grouped as **"From <owner> · <folder> (n)"**. They get one notice and one email for the whole folder.
+- **Delete folder** never deletes analyses: they move out. If it was shared, its people lose what they got through it.
+- **People → Remove from all** also removes the person from your shared folders, so later analyses don't reach them.
+- Folders live in your settings. A folder exists on the server only once it's shared (`analysis_folders`, `folder_members`, `folder_invites`); access gained through a folder is marked on the membership (`via_folder`) so it can be taken away again without touching direct invites.
 
 ---
 
@@ -251,6 +270,8 @@ Chart code is unchanged: drawings of a shared analysis sit in the same drawings 
   - `analysis_members`: analysis, user, role (`owner` | `editor` | `viewer`), added at.
   - `analysis_invites`: analysis, email, role. For emails without an account yet, these turn into memberships when that person signs up.
   - `analysis_drawings`: id, analysis, author, data (JSON), version, updated by, updated at, deleted at. Deletes are soft, which is ready for history and restore.
+  - `analyses.folder_id` and `analysis_members.via_folder`, plus `analysis_folders`, `folder_members`, `folder_invites`: shared folders (section C).
+  - `shared_watchlists` (id `<owner>:<list>`, list id, name, symbols, include drawings, link token), `watchlist_followers`, `watchlist_invites`, `watchlist_drawings` (owner's Default drawings per instrument): watchlist sharing (section B).
 - **Access rules in one place** (`analysisAccess.ts`): `canView`, `canManage`, `canEditDrawing(member, drawing, mode)`. Every route and the live stream use them.
 - **Routes** `/analyses` (signed in only):
   - `GET /`: shared analyses I'm in, with members and my role.
@@ -260,7 +281,9 @@ Chart code is unchanged: drawings of a shared analysis sit in the same drawings 
   - Members: `POST /:id/members` {email, role}, `PATCH /:id/members/:userId`, `DELETE /:id/members/:userId` (Owner).
   - Drawings: `GET /:id/drawings`, `PUT /:id/drawings/:drawingId` (create or change), `DELETE /:id/drawings/:drawingId`.
   - `GET /events`: one live stream per signed-in user, carrying every shared analysis they're in. It uses the same pattern as `/alerts/events`.
-- **Live events:** `drawing.upserted`, `drawing.deleted`, `analysis.updated` (name or mode), `members.changed`, `access.removed`, `invited`.
+  - Folders (owner): `GET /folders`, `POST /folders/:fid/share`, `PATCH /folders/:fid`, `DELETE /folders/:fid` (stop sharing), members `POST|PATCH|DELETE /folders/:fid/members…`, `DELETE /folders/:fid/invites/:email`. `POST /:id/share` and `PATCH /:id` take `folderId`.
+- **Routes** `/watchlists` (`watchlistShareRoutes.ts`, signed in only): `GET /` (lists I share and follow), `POST /:listId/share`, `PATCH /:listId` (name, symbols, include drawings), `PUT /:listId/drawings` {byKey}, `DELETE /:listId` (stop), followers `POST|DELETE /:listId/followers…`, `DELETE /:listId/invites/:email`; followers use the full id: `GET /:id/drawings`, `DELETE /:id/follow`, and `POST /follow/:token` for links.
+- **Live events:** `drawing.upserted`, `drawing.deleted`, `analysis.updated` (name or mode), `members.changed`, `access.removed`, `invited`, `invited.batch` (with `folder` for folder invites), and for watchlists `watchlist.added`, `watchlist.updated`, `watchlist.drawings`, `watchlist.removed`, `watchlist.owner` (on the same stream).
 - **Invite email** through `identity/mailer.ts`, skipped if the person turned invite emails off.
 - **Limits** (placeholders until decided): 500 drawings per analysis, 20 people per analysis, and a rate limit on drawing changes.
 

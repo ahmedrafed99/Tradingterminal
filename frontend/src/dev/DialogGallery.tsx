@@ -15,7 +15,11 @@ import { UnsavedChangesModal } from '../components/layoutTemplates/UnsavedChange
 import { ConfirmModal } from '../components/shared/ConfirmModal';
 import { NameModal } from '../components/shared/NameModal';
 import { ShareAnalysisModal } from '../components/analyses/ShareAnalysisModal';
-import type { SharedAnalysis } from '../analyses/analysisScope';
+import { ShareFolderModal } from '../components/analyses/ShareFolderModal';
+import { MoveToFolderModal } from '../components/analyses/MoveToFolderModal';
+import { ShareWatchlistModal } from '../components/watchlist/ShareWatchlistModal';
+import type { WatchlistShare } from '../services/watchlistShareService';
+import type { SharedAnalysis, SharedFolder } from '../analyses/analysisScope';
 import { DatePickerModal } from '../components/shared/DatePickerModal';
 import { GoToModal } from '../components/chart/GoToModal';
 import { SymbolPickerModal } from '../components/shared/SymbolPickerModal';
@@ -102,6 +106,24 @@ const SAMPLE_SHARED_ANALYSIS: SharedAnalysis = {
   invites: [{ email: 'mike@example.com', role: 'editor' }],
 };
 
+const SAMPLE_SHARED_FOLDER: { name: string; shared: SharedFolder } = {
+  name: 'Swing ideas',
+  shared: {
+    id: 'sample', name: 'Swing ideas', analysisIds: [],
+    members: [{ userId: 2, email: 'sara@example.com', role: 'viewer', addedAt: 0 }],
+    invites: [{ email: 'mike@example.com', role: 'editor' }],
+  },
+};
+
+const SAMPLE_WATCHLIST_SHARE: { name: string; share: WatchlistShare } = {
+  name: 'Swing setups',
+  share: {
+    id: 'sample', name: 'Swing setups', includeDrawings: true, linkToken: 'sample-link', updatedAt: 0,
+    followers: [{ userId: 2, email: 'sara@example.com', addedAt: 0 }],
+    invites: [{ email: 'mike@example.com' }],
+  },
+};
+
 export function DialogGallery() {
   useOpenStoreDialogs();
   const contract = useStore(selectActiveContract);
@@ -176,6 +198,9 @@ export function DialogGallery() {
           <Card name="Unsaved changes" how="Switching layouts with autosave off"><UnsavedChangesModal name="My layout" onSave={noop} onDiscard={noop} onCancel={noop} /></Card>
           <Card name="Confirm" how="Clear / delete a list"><ConfirmModal title="Delete list" message={<>Delete <b>scalp</b> and its 3 symbols?</>} confirmLabel="Delete" danger onConfirm={noop} onClose={noop} /></Card>
           <Card name="Share analysis" how="Analyses panel → Share… (shared analysis owner)"><ShareAnalysisModal analysisId="sample" sample={SAMPLE_SHARED_ANALYSIS} onClose={noop} /></Card>
+          <Card name="Share folder" how="Analyses panel → folder → Share"><ShareFolderModal folderId="sample" sample={SAMPLE_SHARED_FOLDER} onClose={noop} /></Card>
+          <Card name="Share watchlist" how="Watchlist menu → Share…"><ShareWatchlistModal listId="sample" sample={SAMPLE_WATCHLIST_SHARE} onClose={noop} /></Card>
+          <Card name="Move to folder" how="Analysis ⋯ → Move to folder…"><MoveToFolderModal count={1} current={null} onPick={noop} onNewFolder={noop} onClose={noop} /></Card>
           <Card name="Name prompt" how="New / rename / copy (watchlists, layouts)"><NameModal title="Create new list" confirmLabel="Create" placeholder="List name" initialName="Untitled list" onSubmit={noop} onClose={noop} /></Card>
           <Card name="Go to date" how="Right-click time axis → Go to"><GoToModal onClose={noop} onGoTo={noop} /></Card>
           <Card name="Date picker (single)" how="Shared calendar">

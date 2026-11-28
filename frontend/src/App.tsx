@@ -19,6 +19,7 @@ import { useSettingsSync } from './hooks/useSettingsSync';
 import { useLayoutTemplatesSync } from './hooks/useLayoutTemplatesSync';
 import { useSharedAnalysesSync } from './hooks/useSharedAnalysesSync';
 import { SharedLayoutPrompt } from './components/layoutTemplates/SharedLayoutPrompt';
+import { FollowWatchlistLink } from './components/watchlist/FollowWatchlistLink';
 import { useRemoteDrawings } from './hooks/useRemoteDrawings';
 import { getCmeSessionStart, getDateRange } from './utils/cmeSession';
 import { allTradesCache } from './components/bottom-panel/TradesTab';
@@ -369,6 +370,7 @@ export default function App() {
       )}
       <ToastContainer />
       <SharedLayoutPrompt />
+      <FollowWatchlistLink />
     </div>
   );
 }

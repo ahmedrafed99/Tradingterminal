@@ -751,7 +751,7 @@
     },
     {
       "name": "Analyses",
-      "keywords": ["analysis", "analyses", "separate analysis", "drawing groups", "default analysis", "analyses panel", "chart analysis label", "share analysis", "instrument key", "futures roll drawings", "shared with me", "invite", "editor", "viewer", "owner", "lock", "live sync", "people", "multi-select", "select several", "bulk share", "bulk delete", "remove from all", "duplicate", "rename inline"],
+      "keywords": ["analysis", "analyses", "separate analysis", "drawing groups", "default analysis", "analyses panel", "chart analysis label", "share analysis", "instrument key", "futures roll drawings", "shared with me", "invite", "editor", "viewer", "owner", "lock", "live sync", "people", "multi-select", "select several", "bulk share", "bulk delete", "remove from all", "duplicate", "rename inline", "folder", "shared folder", "move to folder", "share watchlist", "follow watchlist", "watchlist link", "copy to my lists", "stop following"],
       "files": [
         "frontend/src/analyses/analysisScope.ts",
         "frontend/src/analyses/useChartAnalysisId.ts",
@@ -764,6 +764,16 @@
         "frontend/src/components/analyses/AnalysisRow.tsx",
         "frontend/src/components/analyses/BulkShareModal.tsx",
         "frontend/src/components/analyses/PeopleModal.tsx",
+        "frontend/src/components/analyses/AnalysisFolderRow.tsx",
+        "frontend/src/components/analyses/ShareFolderModal.tsx",
+        "frontend/src/components/analyses/MoveToFolderModal.tsx",
+        "frontend/src/components/icons/FolderPlusIcon.tsx",
+        "frontend/src/analyses/watchlistShareSync.ts",
+        "frontend/src/services/watchlistShareService.ts",
+        "frontend/src/components/watchlist/ShareWatchlistModal.tsx",
+        "frontend/src/components/watchlist/FollowWatchlistLink.tsx",
+        "backend/src/routes/watchlistShareRoutes.ts",
+        "backend/src/analyses/inviteEmails.ts",
         "frontend/src/components/icons/DuplicateIcon.tsx",
         "frontend/src/components/icons/ShareIcon.tsx",
         "frontend/src/analyses/sharedSync.ts",
@@ -782,7 +792,7 @@
         "side-panel/SidePanelShell, RightRail; shared/NameModal, ConfirmModal, Button",
         "layoutTemplates/snapshot (resolveFrontMonths)"
       ],
-      "notes": "Separate analyses per instrument (docs/shared/analyses/). Default analysis per instrument is derived (id default:<instrumentKey>), never stored; drawings without analysisId belong to it. Charts filter drawings with drawingsOfAnalysis(); new drawings take ctx.scope. instrumentKeyOf() maps futures to the symbol root so drawings survive the roll. Shared analyses (phase 2): server tables + /analyses routes, rules in analysisAccess.ts (roles owner/editor/viewer, editMode all|own); one SSE stream per user; sharedSync.ts diffs store drawings of shared analyses and PUT/DELETEs them, applies remote events; shared drawings are excluded from personal saves (personalDrawings); locks enforced in drawingsSlice (canEditDrawing/canAddTo)."
+      "notes": "Separate analyses per instrument (docs/shared/analyses/). Default analysis per instrument is derived (id default:<instrumentKey>), never stored; drawings without analysisId belong to it. Charts filter drawings with drawingsOfAnalysis(); new drawings take ctx.scope. instrumentKeyOf() maps futures to the symbol root so drawings survive the roll. Shared analyses (phase 2): server tables + /analyses routes, rules in analysisAccess.ts (roles owner/editor/viewer, editMode all|own); one SSE stream per user; sharedSync.ts diffs store drawings of shared analyses and PUT/DELETEs them, applies remote events; shared drawings are excluded from personal saves (personalDrawings); locks enforced in drawingsSlice (canEditDrawing/canAddTo). Folders: analysisFolders in settings; shared ones on the server (analysis_folders/folder_members, memberships marked via_folder); sharedSync.ts has moveAnalysisToFolder/shareFolderWith/deleteFolderEverywhere. Watchlist sharing (follow only): watchlistShareSync.ts publishes my shared lists (+ Default drawings when included) and turns followed lists' drawings into view-only SharedAnalysis entries with followOf (skipped by sharedSync); server key is '<owner>:<list>'; panel shows a followed list via viewedFollowedId (selectShownWatchlist)."
     },
     {
       "name": "DialogGallery (dev)",

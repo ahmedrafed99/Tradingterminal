@@ -12,7 +12,13 @@ export type AnalysisEvent =
   | 'members.changed'
   | 'access.removed'
   | 'invited'
-  | 'invited.batch';
+  | 'invited.batch'
+  // Shared watchlists (same stream)
+  | 'watchlist.added'
+  | 'watchlist.updated'
+  | 'watchlist.drawings'
+  | 'watchlist.removed'
+  | 'watchlist.owner';
 
 const clients = new Map<number, Set<Response>>();
 const HEARTBEAT_MS = 25_000;

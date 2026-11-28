@@ -17,21 +17,24 @@ interface Props {
   onClose: () => void;
 }
 
-/** Every watchlist with its symbol count: search, open, rename, delete. */
+/** Every watchlist with its symbol count: search, open, rename, delete. Lists shared with me below. */
 export function OpenWatchlistModal({ onRename, onDelete, onClose }: Props) {
   const lists = useStore((s) => s.watchlists);
-  const activeId = useStore((s) => s.activeWatchlistId);
+  const followed = useStore((s) => s.followedWatchlists);
+  const viewedFollowedId = useStore((s) => s.viewedFollowedId);
+  const activeId = useStore((s) => (s.viewedFollowedId ? null : s.activeWatchlistId));
   const setActive = useStore((s) => s.setActiveWatchlist);
+  const viewFollowed = useStore((s) => s.viewFollowedWatchlist);
   const setPanelOpen = useStore((s) => s.setWatchlistOpen);
   const [query, setQuery] = useState('');
 
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return lists.filter((w) => !q || w.name.toLowerCase().includes(q));
-  }, [lists, query]);
+  const q = query.trim().toLowerCase();
+  const rows = useMemo(() => lists.filter((w) => !q || w.name.toLowerCase().includes(q)), [lists, q]);
+  const followedRows = useMemo(() => followed.filter((w) => !q || w.name.toLowerCase().includes(q)), [followed, q]);
 
-  function open(id: string) {
-    setActive(id);
+  function open(id: string, isFollowed: boolean) {
+    if (isFollowed) viewFollowed(id);
+    else setActive(id);
     setPanelOpen(true);
     onClose();
   }
@@ -46,13 +49,13 @@ export function OpenWatchlistModal({ onRename, onDelete, onClose }: Props) {
         <span className={SECTION_LABEL} style={{ fontSize: 11, marginRight: 70 }}>Symbols</span>
       </div>
       <div className="overflow-y-auto scrollbar-thin" style={{ padding: '0 12px 12px' }}>
-        {rows.length === 0 && (
+        {rows.length === 0 && followedRows.length === 0 && (
           <div className="text-center text-(--color-text-muted)" style={{ padding: '24px 0', fontSize: 13 }}>No lists</div>
         )}
         {rows.map((w) => (
           <div
             key={w.id}
-            onClick={() => open(w.id)}
+            onClick={() => open(w.id, false)}
             className={`group flex items-center rounded-lg cursor-pointer transition-colors ${w.id === activeId ? 'bg-(--color-hover-row)' : 'hover:bg-(--color-hover-row)/50'}`}
             style={{ padding: '6px 8px 6px 10px', gap: 10 }}
           >
@@ -77,6 +80,27 @@ export function OpenWatchlistModal({ onRename, onDelete, onClose }: Props) {
             </div>
           </div>
         ))}
+
+        {followedRows.length > 0 && (
+          <div className={SECTION_LABEL} style={{ fontSize: 11, padding: '14px 10px 4px' }}>Shared with me</div>
+        )}
+        {followedRows.map((w) => {
+          const on = w.id === viewedFollowedId;
+          return (
+            <div
+              key={w.id}
+              onClick={on ? undefined : () => open(w.id, true)}
+              className={`flex items-center rounded-lg transition-colors ${on ? 'bg-(--color-hover-row) cursor-default' : 'cursor-pointer hover:bg-(--color-hover-row)/50'}`}
+              style={{ padding: '6px 8px 6px 10px', gap: 10 }}
+            >
+              <span className="flex-1 min-w-0">
+                <span className={`block truncate font-medium ${on ? SELECTED_TEXT : 'text-(--color-text)'}`} style={{ fontSize: 13 }}>{w.name}</span>
+                <span className="block truncate text-[11px] text-(--color-text-muted)">from {w.ownerEmail}</span>
+              </span>
+              <span className="text-(--color-text-muted) tabular-nums shrink-0" style={{ fontSize: 13, marginRight: 60 }}>{w.symbols.length}</span>
+            </div>
+          );
+        })}
       </div>
     </Modal>
   );

@@ -1,4 +1,4 @@
-import type { Analysis, SharedAnalysis } from '../../analyses/analysisScope';
+import type { Analysis, AnalysisFolder, SharedAnalysis, SharedFolder } from '../../analyses/analysisScope';
 import { drawingAnalysisId, instrumentKeyOf } from '../../analyses/analysisScope';
 import type { Contract } from '../../services/marketDataService';
 import type { Drawing } from '../../types/drawing';
@@ -30,6 +30,22 @@ export interface AnalysesSlice {
   /** Replaces the drawings of one analysis (server load). */
   replaceAnalysisDrawings: (analysisId: string, drawings: Drawing[]) => void;
   toggleHiddenAuthor: (analysisId: string, userId: number) => void;
+  /** My folders of analyses (saved with settings). */
+  analysisFolders: AnalysisFolder[];
+  /** My folders that are shared (from the server: people, invites). */
+  sharedFolders: SharedFolder[];
+  /** Folders that are open in the panel (personal). */
+  openFolderIds: string[];
+  createFolder: (name: string) => string;
+  renameFolder: (id: string, name: string) => void;
+  /** Removes the folder; its private analyses move out (shared ones are moved by the caller). */
+  deleteFolder: (id: string) => void;
+  /** Puts a private analysis in a folder (null: no folder). */
+  setAnalysisFolder: (id: string, folderId: string | null) => void;
+  toggleFolderOpen: (id: string, open?: boolean) => void;
+  setSharedFolders: (list: SharedFolder[]) => void;
+  upsertSharedFolder: (f: SharedFolder) => void;
+  dropSharedFolder: (id: string) => void;
   /** Email me when someone shares an analysis with me (the server reads it from the settings document). */
   analysisInviteEmails: boolean;
   setAnalysisInviteEmails: (on: boolean) => void;
@@ -99,10 +115,11 @@ export const createAnalysesSlice = (set: Set): AnalysesSlice => ({
   deleteAnalysis: (id) =>
     set((s) => ({ ...withoutAnalysis(s, id), analyses: s.analyses.filter((a) => a.id !== id) })),
 
-  setSharedAnalyses: (sharedAnalyses) =>
+  setSharedAnalyses: (list) =>
     set((s) => {
-      const ids = new Set(sharedAnalyses.map((a) => a.id));
-      return { sharedAnalyses, analyses: s.analyses.filter((a) => !ids.has(a.id)) };
+      const ids = new Set(list.map((a) => a.id));
+      // Followed lists' view-only drawings aren't server analyses: keep them
+      return { sharedAnalyses: [...list, ...s.sharedAnalyses.filter((a) => a.followOf)], analyses: s.analyses.filter((a) => !ids.has(a.id)) };
     }),
 
   upsertSharedAnalysis: (a) =>
@@ -135,4 +152,35 @@ export const createAnalysesSlice = (set: Set): AnalysesSlice => ({
       const next = cur.includes(userId) ? cur.filter((x) => x !== userId) : [...cur, userId];
       return { hiddenAuthors: { ...s.hiddenAuthors, [analysisId]: next } };
     }),
+
+  analysisFolders: [],
+  sharedFolders: [],
+  openFolderIds: [],
+  createFolder: (name) => {
+    const id = crypto.randomUUID();
+    set((s) => ({ analysisFolders: [...s.analysisFolders, { id, name, createdAt: Date.now() }], openFolderIds: [...s.openFolderIds, id] }));
+    return id;
+  },
+  renameFolder: (id, name) => set((s) => ({ analysisFolders: s.analysisFolders.map((f) => (f.id === id ? { ...f, name } : f)) })),
+  deleteFolder: (id) =>
+    set((s) => ({
+      analysisFolders: s.analysisFolders.filter((f) => f.id !== id),
+      analyses: s.analyses.map((a) => (a.folderId === id ? { ...a, folderId: null } : a)),
+      openFolderIds: s.openFolderIds.filter((x) => x !== id),
+      sharedFolders: s.sharedFolders.filter((f) => f.id !== id),
+    })),
+  setAnalysisFolder: (id, folderId) => set((s) => ({ analyses: s.analyses.map((a) => (a.id === id ? { ...a, folderId } : a)) })),
+  toggleFolderOpen: (id, open) =>
+    set((s) => {
+      const isOpen = s.openFolderIds.includes(id);
+      const next = open ?? !isOpen;
+      if (next === isOpen) return {};
+      return { openFolderIds: next ? [...s.openFolderIds, id] : s.openFolderIds.filter((x) => x !== id) };
+    }),
+  setSharedFolders: (sharedFolders) => set({ sharedFolders }),
+  upsertSharedFolder: (f) =>
+    set((s) => ({
+      sharedFolders: s.sharedFolders.some((x) => x.id === f.id) ? s.sharedFolders.map((x) => (x.id === f.id ? f : x)) : [...s.sharedFolders, f],
+    })),
+  dropSharedFolder: (id) => set((s) => ({ sharedFolders: s.sharedFolders.filter((f) => f.id !== id) })),
 });

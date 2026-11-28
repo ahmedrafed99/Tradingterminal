@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../store/useStore';
-import { selectActiveWatchlist } from '../../store/slices/watchlistsSlice';
+import { selectShownWatchlist } from '../../store/slices/watchlistsSlice';
+import { followAnalysisId, instrumentKeyOf } from '../../analyses/analysisScope';
 import { getEffectiveShortcuts, matchesShortcut } from '../../constants/shortcuts';
 import { isTyping } from '../../utils/dom';
 import { WatchlistListMenu } from './WatchlistListMenu';
@@ -53,7 +54,8 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
   settings: WatchlistSettings;
   active: boolean;
   onSelect: () => void;
-  onRemove: () => void;
+  /** Missing on a list someone shares with me (it can't be changed). */
+  onRemove?: () => void;
 }) {
   const precision = contract.pricePrecision ?? 2;
   const last = quote?.last ?? null;
@@ -84,7 +86,7 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
 
   // Remove button: on hover it covers the whole last cell (row bg, so the value underneath is hidden)
   const lastIndex = cells.length - 1;
-  cells[lastIndex] = (
+  if (onRemove) cells[lastIndex] = (
     <div key="last-cell" className="relative min-w-0">
       {cells[lastIndex]}
       <Button
@@ -119,7 +121,9 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
 export function WatchlistPanel() {
   const open = useStore((s) => s.watchlistOpen);
   const setOpen = useStore((s) => s.setWatchlistOpen);
-  const watchlist = useStore((s) => selectActiveWatchlist(s).symbols);
+  // Followed list being viewed (someone else's, view only), else my active list
+  const followed = useStore((s) => selectShownWatchlist(s).followed);
+  const watchlist = useStore((s) => selectShownWatchlist(s).list.symbols);
   const toggleWatchlist = useStore((s) => s.toggleWatchlist);
   const activeContractId = useStore((s) => selectActiveContract(s)?.id);
   const customShortcuts = useStore((s) => s.customShortcuts);
@@ -156,7 +160,12 @@ export function WatchlistPanel() {
   const openOnChart = useCallback((c: Contract) => {
     const s = useStore.getState();
     s.setChartContract(s.selectedChart, c);
-  }, []);
+    // A followed list with drawings: show the owner's (view-only) drawings on that chart
+    if (followed?.includeDrawings) {
+      const id = followAnalysisId(followed.id, instrumentKeyOf(String(c.id)));
+      if (s.sharedAnalyses.some((a) => a.id === id)) s.setChartAnalysis(s.selectedChart, id);
+    }
+  }, [followed]);
 
   const dialogs = dialog ? <WatchlistDialogs dialog={dialog} onChange={setDialog} /> : null;
   if (!open) return dialogs;
@@ -167,16 +176,23 @@ export function WatchlistPanel() {
       {/* Header */}
       <div className="flex items-center" style={{ padding: '10px 12px', gap: 4 }}>
         <WatchlistListMenu onDialog={setDialog} />
-        <Button variant="ghost" onClick={() => setAdding((a) => !a)} title="Add symbol" style={{ padding: 6, border: 'none' }}>
-          <PlusIcon />
-        </Button>
+        {!followed && (
+          <Button variant="ghost" onClick={() => setAdding((a) => !a)} title="Add symbol" style={{ padding: 6, border: 'none' }}>
+            <PlusIcon />
+          </Button>
+        )}
         <WatchlistSettingsMenu />
         <Button variant="ghost" onClick={() => setOpen(false)} title="Collapse watchlist" style={{ padding: 6, border: 'none' }}>
           <ChevronRight size={12} />
         </Button>
       </div>
 
-      {adding && <WatchlistAddSearch onClose={() => setAdding(false)} />}
+      {adding && !followed && <WatchlistAddSearch onClose={() => setAdding(false)} />}
+      {followed && (
+        <div className="text-[11px] text-(--color-text-muted) truncate" style={{ padding: '0 12px 8px' }} title={`Shared by ${followed.ownerEmail}`}>
+          From {followed.ownerEmail}{followed.includeDrawings ? ' · with their drawings' : ''} · view only
+        </div>
+      )}
 
       {/* Column headings */}
       <div
@@ -195,7 +211,7 @@ export function WatchlistPanel() {
           <div className="text-xs text-(--color-text-muted) text-center" style={{ padding: '24px 16px', lineHeight: 1.5 }}>
             This list is empty.
             <br />
-            Use + to add a symbol, or star one in the symbol search.
+            {followed ? 'Symbols appear here when its owner adds them.' : 'Use + to add a symbol, or star one in the symbol search.'}
           </div>
         ) : (
           sections.map((section) => (
@@ -216,7 +232,7 @@ export function WatchlistPanel() {
                   settings={settings}
                   active={c.id === activeContractId}
                   onSelect={() => openOnChart(c)}
-                  onRemove={() => toggleWatchlist(c)}
+                  onRemove={followed ? undefined : () => toggleWatchlist(c)}
                 />
               ))}
             </div>

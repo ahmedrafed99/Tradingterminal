@@ -14,6 +14,24 @@ export interface Analysis {
   createdAt: number;
   /** Contract it was created on: lets the "All" list open it on a chart of another instrument. */
   contract: Contract;
+  /** Folder it sits in (mine); a shared folder's people get it automatically. */
+  folderId?: string | null;
+}
+
+/** A folder of my analyses (saved with my settings). Shared once it has people. */
+export interface AnalysisFolder {
+  id: string;
+  name: string;
+  createdAt: number;
+}
+
+/** A shared folder as the server sends it to its owner. */
+export interface SharedFolder {
+  id: string;
+  name: string;
+  members: AnalysisMember[];
+  invites: { email: string; role: Exclude<AnalysisRole, 'owner'> }[];
+  analysisIds: string[];
 }
 
 export type AnalysisRole = 'owner' | 'editor' | 'viewer';
@@ -36,6 +54,18 @@ export interface SharedAnalysis extends Analysis {
   /** Pending invites to emails without an account yet (owner only). */
   invites: { email: string; role: Exclude<AnalysisRole, 'owner'> }[];
   updatedAt: number;
+  /** Name of the shared folder it's in (shown to the people it's shared with). */
+  folderName?: string | null;
+  /**
+   * Set on the view-only drawings of a watchlist I follow (id of that list). They're made up
+   * locally from the list, not a server analysis: no sync, no leave, no sharing.
+   */
+  followOf?: string;
+}
+
+/** Id of the view-only analysis holding a followed list's drawings for one instrument. */
+export function followAnalysisId(listId: string, instrumentKey: string): string {
+  return `wl:${listId}:${instrumentKey}`;
 }
 
 /** The two lists every analysis lookup needs. */

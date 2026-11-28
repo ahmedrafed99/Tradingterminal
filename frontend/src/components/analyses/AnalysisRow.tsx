@@ -15,6 +15,8 @@ import { ShareIcon } from '../icons/ShareIcon';
 import { MoreIcon } from '../icons/MoreIcon';
 import { PencilIcon } from '../icons/PencilIcon';
 import { TrashIcon } from '../icons/TrashIcon';
+import { FolderIcon } from '../icons/FolderIcon';
+import { FolderOutIcon } from '../icons/FolderOutIcon';
 
 export interface AnalysisRowData {
   id: string;
@@ -40,7 +42,16 @@ const ICON_BTN = { padding: 5, border: 'none', cursor: 'pointer' } as const;
 const MENU_WIDTH = 170;
 
 /** ⋯ button + menu (rendered on top of the page so the list's scrolling can't clip it). */
-function MoreMenu({ onRename, onDelete, deleteLabel }: { onRename?: () => void; onDelete?: () => void; deleteLabel: string }) {
+export function MoreMenu({ onRename, onMove, onMoveOut, onDelete, deleteLabel, renameLabel = 'Rename', moveLabel = 'Move to folder…' }: {
+  onRename?: () => void;
+  onMove?: () => void;
+  /** Shown when it's in a folder. */
+  onMoveOut?: () => void;
+  onDelete?: () => void;
+  deleteLabel: string;
+  renameLabel?: string;
+  moveLabel?: string;
+}) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   useClickOutside(menuRef, pos !== null, () => setPos(null));
@@ -67,8 +78,10 @@ function MoreMenu({ onRename, onDelete, deleteLabel }: { onRename?: () => void; 
           style={{ position: 'fixed', top: pos.top, left: pos.left, right: 'auto', marginTop: 0, padding: '6px 0' }}
           onClick={(e) => e.stopPropagation()}
         >
-          {onRename && <MenuItem icon={<PencilIcon />} onClick={run(onRename)}>Rename</MenuItem>}
-          {onRename && onDelete && <div className="border-t border-(--color-border) my-1" />}
+          {onRename && <MenuItem icon={<PencilIcon />} onClick={run(onRename)}>{renameLabel}</MenuItem>}
+          {onMove && <MenuItem icon={<FolderIcon />} onClick={run(onMove)}>{moveLabel}</MenuItem>}
+          {onMoveOut && <MenuItem icon={<FolderOutIcon />} onClick={run(onMoveOut)}>Move out of folder</MenuItem>}
+          {(onRename || onMove || onMoveOut) && onDelete && <div className="border-t border-(--color-border) my-1" />}
           {onDelete && <MenuItem icon={<TrashIcon />} danger onClick={run(onDelete)}>{deleteLabel}</MenuItem>}
         </Dropdown>,
         document.body,
@@ -84,7 +97,7 @@ function MoreMenu({ onRename, onDelete, deleteLabel }: { onRename?: () => void; 
  * Selecting: hovering the logo shows a checkbox. While any row is ticked (`selecting`), a click
  * anywhere on a row ticks it; Ctrl-click ticks without opening; Shift-click selects a range.
  */
-export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onShare, onRename, onDelete, deleteLabel, selecting, checked, onCheck }: {
+export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onShare, onRename, onMove, onMoveOut, onDelete, deleteLabel, selecting, checked, onCheck, indent = 0, onDragStart, onDragEnd, dragging }: {
   row: AnalysisRowData;
   current: boolean;
   subtitle: string;
@@ -97,12 +110,23 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
   onDuplicate?: () => void;
   onShare?: () => void;
   onRename?: (name: string) => void;
+  /** Move to another folder (mine only). */
+  onMove?: () => void;
+  /** Take it out of its folder (rows inside a folder only). */
+  onMoveOut?: () => void;
   onDelete?: () => void;
   deleteLabel: string;
+  /** Extra left padding (rows inside a folder). */
+  indent?: number;
+  /** Set on rows that can be dragged into / out of folders. */
+  onDragStart?: (e: React.DragEvent) => void;
+  onDragEnd?: () => void;
+  /** Being dragged right now (faded). */
+  dragging?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(row.name);
-  const hasActions = !!(onDuplicate || onShare || onRename || onDelete);
+  const hasActions = !!(onDuplicate || onShare || onRename || onMove || onDelete);
 
   function startEdit() {
     if (!onRename) return;
@@ -129,8 +153,11 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
   return (
     <div
       onClick={onRowClick}
-      className={`group flex items-center select-none transition-colors ${idle ? 'cursor-default bg-(--color-hover-row)' : `cursor-pointer hover:bg-(--color-hover-row) ${current || checked ? 'bg-(--color-hover-row)' : ''}`}`}
-      style={{ padding: '8px 12px', gap: 10 }}
+      draggable={!!onDragStart && !editing}
+      onDragStart={onDragStart && !editing ? onDragStart : undefined}
+      onDragEnd={onDragEnd}
+      className={`group flex items-center select-none transition-colors ${dragging ? 'opacity-40' : ''} ${idle ? 'cursor-default bg-(--color-hover-row)' : `cursor-pointer hover:bg-(--color-hover-row) ${current || checked ? 'bg-(--color-hover-row)' : ''}`}`}
+      style={{ padding: `8px 12px 8px ${12 + indent}px`, gap: 10 }}
       title={editing || idle || selecting ? undefined : 'Show on the selected chart'}
     >
       {onCheck ? (
@@ -192,7 +219,7 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
               <ShareIcon size={16} />
             </Button>
           )}
-          {(onRename || onDelete) && <MoreMenu onRename={onRename ? startEdit : undefined} onDelete={onDelete} deleteLabel={deleteLabel} />}
+          {(onRename || onMove || onMoveOut || onDelete) && <MoreMenu onRename={onRename ? startEdit : undefined} onMove={onMove} onMoveOut={onMoveOut} onDelete={onDelete} deleteLabel={deleteLabel} />}
         </div>
       )}
     </div>

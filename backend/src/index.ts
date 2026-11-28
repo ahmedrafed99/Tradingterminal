@@ -17,6 +17,7 @@ import tradeRoutes from './routes/tradeRoutes';
 import settingsRoutes from './routes/settingsRoutes';
 import layoutRoutes from './routes/layoutRoutes';
 import analysisRoutes from './routes/analysisRoutes';
+import watchlistShareRoutes from './routes/watchlistShareRoutes';
 import credentialRoutes from './routes/credentialRoutes';
 import newsRoutes from './routes/newsRoutes';
 import holidayRoutes from './routes/holidayRoutes';
@@ -86,6 +87,7 @@ app.use('/trades', apiLimiter);
 app.use('/accounts', apiLimiter);
 app.use('/layouts', apiLimiter);
 app.use('/analyses', apiLimiter);
+app.use('/watchlists', apiLimiter);
 
 // ---------------------------------------------------------------------------
 // REST routes
@@ -101,6 +103,7 @@ app.use('/trades', tradeRoutes);
 app.use('/settings', settingsRoutes);
 app.use('/layouts', layoutRoutes);
 app.use('/analyses', analysisRoutes);
+app.use('/watchlists', watchlistShareRoutes);
 app.use('/credentials', credentialRoutes);
 app.use('/news', newsRoutes);
 app.use('/holidays', holidayRoutes);

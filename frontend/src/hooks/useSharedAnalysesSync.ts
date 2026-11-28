@@ -18,6 +18,6 @@ export function useSharedAnalysesSync(): void {
 
   // Signed out: forget shared analyses
   useEffect(() => {
-    if (userId === null) useStore.setState({ sharedAnalyses: [] });
+    if (userId === null) useStore.setState({ sharedAnalyses: [], sharedFolders: [], followedWatchlists: [], watchlistShares: [] });
   }, [userId]);
 }

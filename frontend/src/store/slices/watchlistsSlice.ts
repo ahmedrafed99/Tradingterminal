@@ -1,4 +1,5 @@
 import type { Contract } from '../../services/marketDataService';
+import type { FollowedWatchlist, WatchlistShare } from '../../services/watchlistShareService';
 
 /** A named list of view-only instruments (full contracts, so no lookup is needed to show or open them). */
 export interface Watchlist {
@@ -37,6 +38,22 @@ export interface WatchlistsSlice {
   clearWatchlist: (id: string) => void;
   /** No-op on the last remaining list. */
   deleteWatchlist: (id: string) => void;
+
+  // --- Sharing (docs/shared/analyses/ → B. Watchlist sharing). Loaded from the server, not saved in settings. ---
+  /** Lists others share with me (follow only). */
+  followedWatchlists: FollowedWatchlist[];
+  /** My lists that are shared: followers, invites, link. */
+  watchlistShares: WatchlistShare[];
+  /** Followed list shown in the panel instead of my active list (null = my active list). Saved. */
+  viewedFollowedId: string | null;
+  setFollowedWatchlists: (lists: FollowedWatchlist[]) => void;
+  upsertFollowedWatchlist: (list: FollowedWatchlist) => void;
+  dropFollowedWatchlist: (id: string) => void;
+  setWatchlistShares: (shares: WatchlistShare[]) => void;
+  upsertWatchlistShare: (share: WatchlistShare) => void;
+  dropWatchlistShare: (id: string) => void;
+  /** Shows a followed list in the panel (null: back to my active list). */
+  viewFollowedWatchlist: (id: string | null) => void;
 }
 
 type Set = {
@@ -63,7 +80,7 @@ export const createWatchlistsSlice = (set: Set): WatchlistsSlice => ({
   watchlists: DEFAULT_LISTS,
   activeWatchlistId: DEFAULT_LISTS[0].id,
   recentWatchlistIds: [],
-  setActiveWatchlist: (id) => set((s) => (s.watchlists.some((w) => w.id === id) ? activate(s, id) : {})),
+  setActiveWatchlist: (id) => set((s) => (s.watchlists.some((w) => w.id === id) ? { ...activate(s, id), viewedFollowedId: null } : {})),
   toggleWatchlist: (contract) =>
     set((s) => updateList(s, selectActiveWatchlist(s).id, (w) => ({
       symbols: w.symbols.some((c) => c.id === contract.id)
@@ -72,15 +89,15 @@ export const createWatchlistsSlice = (set: Set): WatchlistsSlice => ({
     }))),
   createWatchlist: (name, symbols = []) => {
     const list = newList(name, symbols);
-    set((s) => ({ watchlists: [...s.watchlists, list], ...activate(s, list.id) }));
+    set((s) => ({ watchlists: [...s.watchlists, list], ...activate(s, list.id), viewedFollowedId: null }));
     return list.id;
   },
   copyWatchlist: (id, name) =>
     set((s) => {
-      const source = s.watchlists.find((w) => w.id === id);
+      const source = s.watchlists.find((w) => w.id === id) ?? s.followedWatchlists.find((w) => w.id === id);
       if (!source) return {};
       const list = newList(name, source.symbols);
-      return { watchlists: [...s.watchlists, list], ...activate(s, list.id) };
+      return { watchlists: [...s.watchlists, list], ...activate(s, list.id), viewedFollowedId: null };
     }),
   renameWatchlist: (id, name) => set((s) => updateList(s, id, () => ({ name }))),
   clearWatchlist: (id) => set((s) => updateList(s, id, () => ({ symbols: [] }))),
@@ -94,7 +111,41 @@ export const createWatchlistsSlice = (set: Set): WatchlistsSlice => ({
       const next = recentWatchlistIds.find((r) => watchlists.some((w) => w.id === r)) ?? watchlists[0].id;
       return { watchlists, ...activate({ ...s, recentWatchlistIds }, next) };
     }),
+
+  followedWatchlists: [],
+  watchlistShares: [],
+  viewedFollowedId: null,
+  setFollowedWatchlists: (followedWatchlists) => set({ followedWatchlists }),
+  upsertFollowedWatchlist: (list) =>
+    set((s) => ({
+      followedWatchlists: s.followedWatchlists.some((w) => w.id === list.id)
+        ? s.followedWatchlists.map((w) => (w.id === list.id ? list : w))
+        : [...s.followedWatchlists, list],
+    })),
+  dropFollowedWatchlist: (id) =>
+    set((s) => ({
+      followedWatchlists: s.followedWatchlists.filter((w) => w.id !== id),
+      viewedFollowedId: s.viewedFollowedId === id ? null : s.viewedFollowedId,
+    })),
+  setWatchlistShares: (watchlistShares) => set({ watchlistShares }),
+  upsertWatchlistShare: (share) =>
+    set((s) => ({
+      watchlistShares: s.watchlistShares.some((w) => w.id === share.id)
+        ? s.watchlistShares.map((w) => (w.id === share.id ? share : w))
+        : [...s.watchlistShares, share],
+    })),
+  dropWatchlistShare: (id) => set((s) => ({ watchlistShares: s.watchlistShares.filter((w) => w.id !== id) })),
+  viewFollowedWatchlist: (viewedFollowedId) => set({ viewedFollowedId }),
 });
+
+/** List shown in the watchlist panel: a followed one being viewed, else my active list. */
+export function selectShownWatchlist(
+  s: Pick<WatchlistsSlice, 'watchlists' | 'activeWatchlistId' | 'followedWatchlists' | 'viewedFollowedId'>,
+): { list: Watchlist; followed: FollowedWatchlist | null } {
+  const followed = s.viewedFollowedId ? s.followedWatchlists.find((w) => w.id === s.viewedFollowedId) ?? null : null;
+  if (followed) return { list: { id: followed.id, name: followed.name, symbols: followed.symbols }, followed };
+  return { list: selectActiveWatchlist(s), followed: null };
+}
 
 /**
  * Up to `limit` lists for quick switching: the active one first, then the most

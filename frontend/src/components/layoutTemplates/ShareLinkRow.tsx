@@ -21,10 +21,12 @@ interface ShareLinkRowProps {
   url: string | null;
   /** Bumped by the parent to copy + flash "Copied" from outside (e.g. right after sharing). */
   copyRequest: number;
+  /** Outer spacing of the box (default fits the layout menu). */
+  margin?: string;
 }
 
-/** Inline share link inside the layout menu: read-only link + Copy button with in-place confirmation. */
-export function ShareLinkRow({ url, copyRequest }: ShareLinkRowProps) {
+/** Inline share link (layout menu, share windows): read-only link + Copy button with in-place confirmation. */
+export function ShareLinkRow({ url, copyRequest, margin = '2px 16px 8px' }: ShareLinkRowProps) {
   const [copied, flashCopied] = useFlash();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -48,7 +50,7 @@ export function ShareLinkRow({ url, copyRequest }: ShareLinkRowProps) {
       <div className="overflow-hidden">
         <div
           className="flex items-center overflow-hidden rounded-md border border-(--color-border) bg-(--color-input)"
-          style={{ margin: '2px 16px 8px', height: 30 }}
+          style={{ margin, height: 30 }}
         >
           <input
             ref={inputRef}
