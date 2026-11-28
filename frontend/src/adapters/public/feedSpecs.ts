@@ -7,6 +7,13 @@ const binance: FeedSpec = {
   subscribeKey: (s) => s.toUpperCase(),
   subscribeMessage: (k) => ({ method: 'SUBSCRIBE', params: [`${k.toLowerCase()}@trade`], id: 1 }),
   unsubscribeMessage: (k) => ({ method: 'UNSUBSCRIBE', params: [`${k.toLowerCase()}@trade`], id: 2 }),
+  // Spot drops the socket past 5 incoming messages/s (futures: 10/s) — subscribe a whole watchlist at once.
+  batch: {
+    maxKeys: 200,
+    subscribe: (keys) => ({ method: 'SUBSCRIBE', params: keys.map((k) => `${k.toLowerCase()}@trade`), id: 1 }),
+    unsubscribe: (keys) => ({ method: 'UNSUBSCRIBE', params: keys.map((k) => `${k.toLowerCase()}@trade`), id: 2 }),
+  },
+  maxMessagesPerSec: 4,
   parse(raw) {
     const m = JSON.parse(raw) as { e?: string; s?: string; p?: string; q?: string; T?: number };
     if (m.e !== 'trade' || !m.s) return [];
@@ -18,6 +25,12 @@ const bybit: FeedSpec = {
   url: (m) => (m === 'spot' ? 'wss://stream.bybit.com/v5/public/spot' : 'wss://stream.bybit.com/v5/public/linear'),
   subscribeMessage: (k) => ({ op: 'subscribe', args: [`publicTrade.${k}`] }),
   unsubscribeMessage: (k) => ({ op: 'unsubscribe', args: [`publicTrade.${k}`] }),
+  // Spot accepts at most 10 topics per request.
+  batch: {
+    maxKeys: 10,
+    subscribe: (keys) => ({ op: 'subscribe', args: keys.map((k) => `publicTrade.${k}`) }),
+    unsubscribe: (keys) => ({ op: 'unsubscribe', args: keys.map((k) => `publicTrade.${k}`) }),
+  },
   heartbeat: { intervalMs: 20_000, message: () => ({ op: 'ping' }) },
   parse(raw) {
     const m = JSON.parse(raw) as { topic?: string; data?: Array<{ s: string; p: string; v: string; T: number }> };
@@ -30,6 +43,11 @@ const okx: FeedSpec = {
   url: () => 'wss://ws.okx.com:8443/ws/v5/public',
   subscribeMessage: (k) => ({ op: 'subscribe', args: [{ channel: 'trades', instId: k }] }),
   unsubscribeMessage: (k) => ({ op: 'unsubscribe', args: [{ channel: 'trades', instId: k }] }),
+  batch: {
+    maxKeys: 50,
+    subscribe: (keys) => ({ op: 'subscribe', args: keys.map((k) => ({ channel: 'trades', instId: k })) }),
+    unsubscribe: (keys) => ({ op: 'unsubscribe', args: keys.map((k) => ({ channel: 'trades', instId: k })) }),
+  },
   heartbeat: { intervalMs: 25_000, message: () => 'ping' },
   parse(raw) {
     if (raw === 'pong') return [];
@@ -43,6 +61,11 @@ const coinbase: FeedSpec = {
   url: () => 'wss://ws-feed.exchange.coinbase.com',
   subscribeMessage: (k) => ({ type: 'subscribe', product_ids: [k], channels: ['matches'] }),
   unsubscribeMessage: (k) => ({ type: 'unsubscribe', product_ids: [k], channels: ['matches'] }),
+  batch: {
+    maxKeys: 100,
+    subscribe: (keys) => ({ type: 'subscribe', product_ids: keys, channels: ['matches'] }),
+    unsubscribe: (keys) => ({ type: 'unsubscribe', product_ids: keys, channels: ['matches'] }),
+  },
   parse(raw) {
     const m = JSON.parse(raw) as { type?: string; product_id?: string; price?: string; size?: string; time?: string };
     if ((m.type !== 'match' && m.type !== 'last_match') || !m.product_id) return [];
@@ -55,6 +78,11 @@ const kraken: FeedSpec = {
   url: () => 'wss://ws.kraken.com/v2',
   subscribeMessage: (k) => ({ method: 'subscribe', params: { channel: 'trade', symbol: [k], snapshot: false } }),
   unsubscribeMessage: (k) => ({ method: 'unsubscribe', params: { channel: 'trade', symbol: [k] } }),
+  batch: {
+    maxKeys: 100,
+    subscribe: (keys) => ({ method: 'subscribe', params: { channel: 'trade', symbol: keys, snapshot: false } }),
+    unsubscribe: (keys) => ({ method: 'unsubscribe', params: { channel: 'trade', symbol: keys } }),
+  },
   parse(raw) {
     const m = JSON.parse(raw) as { channel?: string; type?: string; data?: Array<{ symbol: string; price: number; qty: number; timestamp: string }> };
     if (m.channel !== 'trade' || m.type !== 'update' || !m.data) return [];

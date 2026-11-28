@@ -23,11 +23,24 @@ export interface FeedSpec {
   /** Turn one raw frame into trades. Return [] for acks, heartbeats and anything else. */
   parse(raw: string): ParsedTrade[];
   heartbeat?: { intervalMs: number; message: () => unknown };
+  /**
+   * Subscribe several instruments in one message. Exchanges that cap incoming
+   * messages per second (Binance spot: 5/s) drop the socket when a watchlist
+   * subscribes symbol-by-symbol, so batching is strongly preferred where supported.
+   */
+  batch?: {
+    maxKeys: number;
+    subscribe(keys: string[], market: ViewOnlyMarket): unknown;
+    unsubscribe?(keys: string[], market: ViewOnlyMarket): unknown;
+  };
+  /** Max outgoing messages per second the exchange tolerates on one socket. */
+  maxMessagesPerSec?: number;
 }
 
 type TradeHandler = (trade: FeedTrade) => void;
 type StateListener = (state: 'connected' | 'reconnecting' | 'disconnected') => void;
 
+const DEFAULT_MAX_MESSAGES_PER_SEC = 4;
 const BACKOFF_START_MS = 1_000;
 const BACKOFF_MAX_MS = 15_000;
 /** How long a socket with no subscriptions stays open before it is closed. */
@@ -47,6 +60,13 @@ export class WsFeed {
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private backoff = BACKOFF_START_MS;
   private closedByUs = false;
+  /** Subscribe / unsubscribe keys collected this tick, sent together in as few messages as possible. */
+  private pendingSub = new Set<string>();
+  private pendingUnsub = new Set<string>();
+  private flushScheduled = false;
+  /** Outgoing messages, paced to the exchange's per-second limit. */
+  private outbox: string[] = [];
+  private outboxTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly spec: FeedSpec;
   private readonly market: ViewOnlyMarket;
 
@@ -62,7 +82,7 @@ export class WsFeed {
     if (!handlers) {
       handlers = new Set();
       this.subs.set(key, handlers);
-      this.send(this.spec.subscribeMessage(key, this.market));
+      this.queueChange(key, true);
     }
     handlers.add(handler);
     this.ensureOpen();
@@ -73,10 +93,51 @@ export class WsFeed {
       set.delete(handler);
       if (set.size === 0) {
         this.subs.delete(key);
-        if (this.spec.unsubscribeMessage) this.send(this.spec.unsubscribeMessage(key, this.market));
+        this.queueChange(key, false);
         if (this.subs.size === 0) this.scheduleIdleClose();
       }
     };
+  }
+
+  /** Collect subscription changes made in the same tick so a whole watchlist goes out in a few messages. */
+  private queueChange(key: string, subscribe: boolean): void {
+    if (subscribe) {
+      if (!this.pendingUnsub.delete(key)) this.pendingSub.add(key);
+    } else if (!this.pendingSub.delete(key)) {
+      this.pendingUnsub.add(key);
+    }
+    if (this.flushScheduled) return;
+    this.flushScheduled = true;
+    queueMicrotask(() => {
+      this.flushScheduled = false;
+      if (!this.isOpen()) {
+        // onopen subscribes everything in `subs`; nothing to unsubscribe on a fresh socket.
+        this.pendingSub.clear();
+        this.pendingUnsub.clear();
+        return;
+      }
+      const subs = [...this.pendingSub];
+      const unsubs = [...this.pendingUnsub];
+      this.pendingSub.clear();
+      this.pendingUnsub.clear();
+      if (unsubs.length) this.sendKeys(unsubs, false);
+      if (subs.length) this.sendKeys(subs, true);
+    });
+  }
+
+  /** Send (un)subscriptions for many keys — batched when the exchange supports it, otherwise one per key. */
+  private sendKeys(keys: string[], subscribe: boolean): void {
+    const { batch } = this.spec;
+    const batchFn = subscribe ? batch?.subscribe : batch?.unsubscribe;
+    if (batch && batchFn) {
+      for (let i = 0; i < keys.length; i += batch.maxKeys) {
+        this.send(batchFn(keys.slice(i, i + batch.maxKeys), this.market));
+      }
+      return;
+    }
+    const single = subscribe ? this.spec.subscribeMessage : this.spec.unsubscribeMessage;
+    if (!single) return;
+    keys.forEach((k) => this.send(single(k, this.market)));
   }
 
   /**
@@ -111,9 +172,27 @@ export class WsFeed {
     this.stateListeners.forEach((l) => l(state));
   }
 
+  /** Paced send: never exceeds the exchange's per-second message limit. */
   private send(msg: unknown): void {
     if (this.ws?.readyState !== WebSocket.OPEN) return; // queued implicitly: onopen re-sends all subs
-    this.ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    this.outbox.push(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    if (!this.outboxTimer) this.drainOutbox();
+  }
+
+  private drainOutbox(): void {
+    this.outboxTimer = null;
+    const msg = this.outbox.shift();
+    if (msg === undefined) return;
+    if (this.ws?.readyState !== WebSocket.OPEN) { this.outbox = []; return; }
+    this.ws.send(msg);
+    const perSec = this.spec.maxMessagesPerSec ?? DEFAULT_MAX_MESSAGES_PER_SEC;
+    this.outboxTimer = setTimeout(() => this.drainOutbox(), Math.ceil(1000 / perSec));
+  }
+
+  private clearOutbox(): void {
+    if (this.outboxTimer) clearTimeout(this.outboxTimer);
+    this.outboxTimer = null;
+    this.outbox = [];
   }
 
   private ensureOpen(): void {
@@ -140,7 +219,9 @@ export class WsFeed {
     ws.onopen = () => {
       if (this.ws !== ws) return;
       this.backoff = BACKOFF_START_MS;
-      for (const key of this.subs.keys()) this.send(this.spec.subscribeMessage(key, this.market));
+      this.pendingSub.clear();
+      this.pendingUnsub.clear();
+      if (this.subs.size) this.sendKeys([...this.subs.keys()], true);
       const hb = this.spec.heartbeat;
       if (hb) {
         this.heartbeatTimer = setInterval(() => this.send(hb.message()), hb.intervalMs);
@@ -167,6 +248,7 @@ export class WsFeed {
     ws.onclose = () => {
       if (this.ws !== ws) return; // stale socket — close() already reported it
       this.stopHeartbeat();
+      this.clearOutbox();
       this.ws = null;
       if (this.closedByUs || this.subs.size === 0) {
         this.emitState('disconnected');
@@ -197,6 +279,7 @@ export class WsFeed {
     this.closedByUs = true;
     this.cancelIdleClose();
     this.stopHeartbeat();
+    this.clearOutbox();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     const wasOpen = this.ws !== null;

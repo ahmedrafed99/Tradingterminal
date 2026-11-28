@@ -15,7 +15,8 @@ const PREV_CLOSE_REFRESH_MS = 5 * 60_000;
 const DAY_MS = 86_400_000;
 const DAILY_UNIT = 4;
 
-async function fetchPrevClose(contractId: string): Promise<number | null> {
+/** Previous daily close, plus the latest close so quiet instruments show a price before their next trade. */
+async function fetchDailyRef(contractId: string): Promise<{ prevClose: number | null; lastClose: number | null }> {
   const now = Date.now();
   const bars = await marketDataService.retrieveBars({
     contractId,
@@ -27,15 +28,15 @@ async function fetchPrevClose(contractId: string): Promise<number | null> {
     limit: 10,
     includePartialBar: true,
   });
-  if (bars.length === 0) return null;
+  if (bars.length === 0) return { prevClose: null, lastClose: null };
   const sorted = [...bars].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const startOfUtcDay = Math.floor(now / DAY_MS) * DAY_MS;
   const last = sorted[sorted.length - 1];
   // The newest daily bar is today's (still forming) one → yesterday's close is the one before it.
   if (Date.parse(last.t) >= startOfUtcDay) {
-    return sorted.length > 1 ? sorted[sorted.length - 2].c : null;
+    return { prevClose: sorted.length > 1 ? sorted[sorted.length - 2].c : null, lastClose: last.c };
   }
-  return last.c;
+  return { prevClose: last.c, lastClose: last.c };
 }
 
 /**
@@ -72,8 +73,15 @@ export function useWatchlistQuotes(contracts: Contract[]): Record<string, Watchl
     let cancelled = false;
     const loadPrevCloses = () => {
       ids.forEach((id) => {
-        fetchPrevClose(id)
-          .then((prevClose) => { if (!cancelled && prevClose !== null) patch(id, { prevClose }); })
+        fetchDailyRef(id)
+          .then(({ prevClose, lastClose }) => {
+            if (cancelled) return;
+            const change: Partial<WatchlistQuote> = {};
+            if (prevClose !== null) change.prevClose = prevClose;
+            // Live trades always win; this only fills a symbol that hasn't traded yet.
+            if (lastClose !== null && live.current.get(id)?.last == null) change.last = lastClose;
+            if (Object.keys(change).length) patch(id, change);
+          })
           .catch(() => { /* leave Chg blank for this symbol */ });
       });
     };
