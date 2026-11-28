@@ -470,7 +470,15 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       <div ref={containerRef} className="w-full h-full" />
       {contract && (
         <div className="absolute top-2 left-2 pointer-events-none select-none flex flex-col items-start gap-1" style={{ zIndex: Z.HEADER, fontFamily: FONT_FAMILY, maxWidth: 'calc(100% - 90px)' }}>
-         <div className="flex items-center gap-2 max-w-full min-w-0">
+         {/* Header row (symbol, timeframe, market status, OHLC) is one clickable unit:
+             double-click → Settings (Canvas), right-click → header toggles menu */}
+         <div
+           className="flex items-center gap-2 max-w-full min-w-0 pointer-events-auto cursor-pointer border border-transparent hover:border-(--color-text-dim)"
+           style={{ borderRadius: RADIUS.SM, padding: 1, margin: -2 }}
+           title="Double-click for settings, right-click to choose what's shown"
+           onDoubleClick={() => openChartSettings('canvas')}
+           onContextMenu={(e) => { e.preventDefault(); setHeaderMenu({ x: e.clientX, y: e.currentTarget.getBoundingClientRect().bottom + 4 }); }}
+         >
           <div
             ref={instrumentLabelRef}
             className="text-(--color-text) text-xs font-medium leading-tight whitespace-nowrap shrink-0 inline-flex items-center gap-1"
@@ -491,11 +499,8 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
           <MarketStatusBadge contract={contract} />
           <div
             ref={ohlcRef}
-            className="text-xs font-medium leading-tight overflow-hidden whitespace-nowrap min-w-0 pointer-events-auto cursor-default border border-transparent hover:border-(--color-border)"
+            className="text-xs font-medium leading-tight overflow-hidden whitespace-nowrap min-w-0"
             style={{ background: '#00000080', borderRadius: RADIUS.SM, padding: '1px 3px' }}
-            title="Double-click for settings, right-click to choose values"
-            onDoubleClick={() => openChartSettings('canvas')}
-            onContextMenu={(e) => { e.preventDefault(); setHeaderMenu({ x: e.clientX, y: e.currentTarget.getBoundingClientRect().bottom + 4 }); }}
           />
           {loading && (
             <span className="flex items-center gap-[3px]">

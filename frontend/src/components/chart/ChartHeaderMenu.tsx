@@ -7,6 +7,8 @@ import { openChartSettings } from './chartSettingsEvents';
 
 /** Chart-header values that can be toggled from the right-click menu. */
 const HEADER_TOGGLES = [
+  { key: 'showSymbol', label: 'Symbol' },
+  { key: 'showTimeframe', label: 'Timeframe' },
   { key: 'showOhlc', label: 'OHLC values' },
   { key: 'showChangePoints', label: 'Change (points)' },
   { key: 'showChangePct', label: 'Change (%)' },
@@ -18,7 +20,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** Right-click menu on the chart header's OHLC values: show/hide each value group. */
+/** Right-click menu on the chart header row: show/hide each header item. */
 export function ChartHeaderMenu({ x, y, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const chartSettings = useStore((s) => s.chartSettings);

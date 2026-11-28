@@ -357,7 +357,7 @@
         { "event": "click", "element": "Checkbox / Toggle controls", "purpose": "toggle individual chart settings" },
         { "event": "click", "element": "ColorSwatchButton", "purpose": "open color picker for color settings" }
       ],
-      "notes": "ChartSettingsButton quick menu: 'Plus button' item (showQuickOrder) is disabled + greyed with a hint when the viewOnly prop is true (view-only instruments). Open the dialog from anywhere with openChartSettings(category?) (chartSettingsEvents.ts) — candle double-click opens Bars, OHLC header double-click opens Canvas. Right-click on the OHLC header opens ChartHeaderMenu (toggle OHLC / change points / change % + More settings)."
+      "notes": "ChartSettingsButton quick menu: 'Plus button' item (showQuickOrder) is disabled + greyed with a hint when the viewOnly prop is true (view-only instruments). Open the dialog from anywhere with openChartSettings(category?) (chartSettingsEvents.ts) — candle double-click opens Bars, chart header row double-click opens Canvas. Right-click on the header row (symbol, timeframe, market status, OHLC) opens ChartHeaderMenu (toggle symbol / timeframe / OHLC / change points / change % + More settings)."
     },
     {
       "name": "SpinnerInput",

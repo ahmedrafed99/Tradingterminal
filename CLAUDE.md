@@ -49,6 +49,9 @@ selected item in a list / picker / menu / set of choices = grey row + orange tex
 
 search fields: use `shared/SearchInput.tsx` (magnifier icon, neutral fill, grey focus border). other dialog text boxes: `INPUT_SURFACE` from `constants/styles.ts`.
 
+### Cursor (hard rule)
+anything clickable never shows the default arrow cursor: `cursor-pointer` (or a fitting one: `grab`, `text`, `col-resize`…). Disabled = `cursor-not-allowed`. A global base rule in `index.css` covers buttons, links, labels and selects; clickable `div`/`span` (onClick, onDoubleClick, onContextMenu) need `cursor-pointer` set explicitly. Never put `cursor-default` on something clickable.
+
 ### Hover state
 use CSS / Tailwind `hover:` classes. never `onMouseEnter`/`onMouseLeave` to swap inline styles.
 
