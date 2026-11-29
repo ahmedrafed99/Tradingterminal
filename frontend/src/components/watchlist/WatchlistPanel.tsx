@@ -98,7 +98,7 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
         // Inline background (same as the hovered row) so the value underneath is fully hidden
         style={{ top: -7, bottom: -7, right: -12, left: lastIndex === 0 ? 'auto' : -4, padding: '0 12px', border: 'none', borderRadius: 0, background: 'var(--color-hover-soft)' }}
       >
-        <TrashIcon size={14} />
+        <TrashIcon size={16} />
       </Button>
     </div>
   );

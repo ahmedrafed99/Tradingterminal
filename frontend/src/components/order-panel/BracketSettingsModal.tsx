@@ -490,7 +490,7 @@ function TakeProfitRow({
             className="text-(--color-text) hover:text-(--color-error) transition-colors cursor-pointer"
             title="Delete"
           >
-            <TrashIcon size={13} />
+            <TrashIcon size={15} />
           </button>
         </div>
         <SpinnerInput
@@ -679,7 +679,7 @@ function ConditionRow({
           style={{ padding: '4px' }}
           title="Delete"
         >
-          <TrashIcon size={15} />
+          <TrashIcon size={17} />
         </button>
       </div>
 

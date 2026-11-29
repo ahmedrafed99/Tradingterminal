@@ -75,7 +75,7 @@ export function OpenWatchlistModal({ onRename, onDelete, onClose }: Props) {
                 disabled={lists.length <= 1}
                 onClick={() => onDelete(w.id)}
               >
-                <TrashIcon size={15} />
+                <TrashIcon size={17} />
               </Button>
             </div>
           </div>

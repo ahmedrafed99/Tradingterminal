@@ -99,7 +99,7 @@ export function ShareAnalysisModal({ analysisId, onClose, sample }: {
                     style={{ width: 96 }}
                   />
                   <Button variant="ghost" tone="danger" title="Remove" disabled={busy} onClick={() => void run(() => analysisService.removeMember(analysisId, m.userId))} style={{ padding: 6, border: 'none' }}>
-                    <TrashIcon size={13} />
+                    <TrashIcon size={15} />
                   </Button>
                 </>
               )}
@@ -111,7 +111,7 @@ export function ShareAnalysisModal({ analysisId, onClose, sample }: {
               <span className="flex-1 min-w-0 truncate text-[13px] text-(--color-text)">{inv.email}</span>
               <span className="text-xs text-(--color-text-muted)">Invited · {inv.role === 'editor' ? 'Editor' : 'Viewer'}</span>
               <Button variant="ghost" tone="danger" title="Cancel invite" disabled={busy} onClick={() => void run(() => analysisService.cancelInvite(analysisId, inv.email))} style={{ padding: 6, border: 'none' }}>
-                <TrashIcon size={13} />
+                <TrashIcon size={15} />
               </Button>
             </div>
           ))}

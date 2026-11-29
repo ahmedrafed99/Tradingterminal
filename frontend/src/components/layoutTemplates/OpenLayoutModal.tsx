@@ -83,7 +83,7 @@ export function OpenLayoutModal({ onOpen, onRename, onClose }: Props) {
                     <PencilIcon size={15} />
                   </Button>
                   <Button variant="ghost" className={`${ICON_BTN} opacity-0 group-hover:opacity-100 hover:text-(--color-error)`} style={ICON_BTN_STYLE} title="Delete" onClick={() => setConfirmDelete(t.id)}>
-                    <TrashIcon size={15} />
+                    <TrashIcon size={17} />
                   </Button>
                 </div>
               )}

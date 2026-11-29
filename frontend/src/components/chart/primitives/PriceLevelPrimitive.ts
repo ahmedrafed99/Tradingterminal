@@ -17,6 +17,7 @@ import { COLOR_LABEL_TEXT, COLOR_BG } from '../../../constants/colors';
 import { contrastText } from '../hooks/labelUtils';
 import type { IAxisCoordinator } from '../drawings/DrawingsPrimitive';
 import { debugLog } from '../../../utils/debugLog';
+import { TRASH_PATH } from '../../icons/TrashIcon';
 
 // ── Types ──────────────────────────────────────────────────────────
 export type LabelPosition = 'left' | 'mid' | 'right';
@@ -196,8 +197,6 @@ const ICON_PATHS: Record<'clock', { paths: string[]; width: number }> = {
   clock: { paths: ['M20 13a8 8 0 1 1-16 0a8 8 0 1 1 16 0', 'M12 9v4l2 2M5 3 2 6M22 6l-3-3'], width: 2.4 },
 };
 
-/** Same filled bin as the drawing toolbar's TrashIcon (28×28 viewBox). */
-const TRASH_PATH = 'M18 7h5v1h-2.01l-1.33 14.64a1.5 1.5 0 0 1-1.5 1.36H9.84a1.5 1.5 0 0 1-1.49-1.36L7.01 8H5V7h5V6c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v1Zm-6-2a1 1 0 0 0-1 1v1h6V6a1 1 0 0 0-1-1h-4ZM8.02 8l1.32 14.54a.5.5 0 0 0 .5.46h8.33a.5.5 0 0 0 .5-.46L19.99 8H8.02Z';
 const TRASH_SIZE = 16;
 
 function drawTrashIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string): void {

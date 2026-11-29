@@ -122,7 +122,7 @@ export function ShareWatchlistModal({ listId, onClose, sample }: {
                 <span className="shrink-0 rounded-full" style={{ width: 10, height: 10, background: personColor(f.userId) }} />
                 <span className="flex-1 min-w-0 truncate text-[13px] text-(--color-text)">{f.email}</span>
                 <Button variant="ghost" tone="danger" title="Remove" disabled={busy} onClick={() => void run(() => watchlistShareService.removeFollower(listId, f.userId))} style={{ padding: 6, border: 'none' }}>
-                  <TrashIcon size={13} />
+                  <TrashIcon size={15} />
                 </Button>
               </div>
             ))}
@@ -132,7 +132,7 @@ export function ShareWatchlistModal({ listId, onClose, sample }: {
                 <span className="flex-1 min-w-0 truncate text-[13px] text-(--color-text)">{inv.email}</span>
                 <span className="text-xs text-(--color-text-muted)">Invited</span>
                 <Button variant="ghost" tone="danger" title="Cancel invite" disabled={busy} onClick={() => void run(() => watchlistShareService.cancelInvite(listId, inv.email))} style={{ padding: 6, border: 'none' }}>
-                  <TrashIcon size={13} />
+                  <TrashIcon size={15} />
                 </Button>
               </div>
             ))}
