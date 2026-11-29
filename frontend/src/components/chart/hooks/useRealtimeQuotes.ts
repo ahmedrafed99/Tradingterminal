@@ -17,6 +17,7 @@ import { debugLog } from '../../../utils/debugLog';
 import type { BacktestConfig } from '../CandlestickChart';
 import { getSchedule } from '../../../utils/marketHours';
 import { isViewOnlyContract } from '../../../utils/viewOnly';
+import { addVolumeAtPrice } from '../drawings/frvpProfile';
 
 export function useRealtimeQuotes(
   refs: ChartRefs,
@@ -259,8 +260,7 @@ export function useRealtimeQuotes(
 
       // FRVP anchor-mode volume map (all timeframes)
       for (const tick of ticks) {
-        const key = Math.round(Math.round(tick.price / ts) * ts * 1e10) / 1e10;
-        tradeAnchorMapRef.current.set(key, (tradeAnchorMapRef.current.get(key) ?? 0) + tick.size);
+        addVolumeAtPrice(tradeAnchorMapRef.current, tick.price, tick.size, ts);
       }
 
       if (periodSec === 0) {

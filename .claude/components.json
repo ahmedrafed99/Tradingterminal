@@ -208,6 +208,7 @@
         "frontend/src/components/chart/drawings/FRVPRenderer.ts",
         "frontend/src/components/chart/drawings/DrawingsPrimitive.ts",
         "frontend/src/components/chart/drawings/frvpRangeVolume.ts",
+        "frontend/src/components/chart/drawings/frvpProfile.ts",
         "frontend/src/components/chart/DrawingEditToolbar.tsx",
         "frontend/src/components/chart/toolbar/FRVPToolbarPanel.tsx",
         "frontend/src/components/chart/toolbar/FRVPSettingsPopover.tsx",
@@ -221,7 +222,8 @@
         "drawingsSlice (drawing defaults, updateDrawing, selectedDrawingIds)",
         "useChartBars (live volume map accumulation from trade ticks)",
         "DrawingsPrimitive (pane view registration, setPreview/clearPreview slots, hover price relay); creation previews live in each <Type>Renderer.ts as a factory (ovalPreview, rectPreview, rulerPreview, frvpAnchorPreview, ...) built on PreviewPaneView in rendererUtils.ts",
-        "frvpRangeVolume (range-mode pMin/pMax bounds; buildVolumeAtPrice = fast difference-array per-tick volume map, also used by useHistoricalBars for the anchor-mode map)"
+        "frvpRangeVolume (range-mode pMin/pMax bounds; buildVolumeAtPrice = fast difference-array per-tick volume map, also used by useHistoricalBars for the anchor-mode map)",
+        "frvpProfile (cached profile rows from a dense snapshot of the volume map; renderer draw + hit test read only getProfile, never the map; live trades must use addVolumeAtPrice so the snapshot stays in sync)"
       ],
       "events": [
         { "event": "mousedown", "element": "chart container", "purpose": "start ctrl+drag selection, resize handle drag, drawing drag, or FRVP creation" },

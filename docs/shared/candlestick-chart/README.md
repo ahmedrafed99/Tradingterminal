@@ -306,6 +306,12 @@ Contract ID format: `CON.F.US.<PRODUCT>.<MONTH><YY>` (e.g. `CON.F.US.ENQ.M26`).
   skips drawing hit-tests when not in select mode, and uses
   `document.elementFromPoint` instead of looping `getBoundingClientRect` on
   every overlay target.
+- **FRVP profile cached**: `drawings/frvpProfile.ts` keeps a dense array
+  snapshot of each volume map (live trades go through `addVolumeAtPrice`, which
+  updates map + snapshot) and caches the drawn rows per map version / settings /
+  pixel height. Draw and hover no longer walk the map (~1M levels on BTC); tick
+  rows thinner than a pixel are merged to one row per pixel (max volume, so the
+  shape is unchanged).
 - **Overlay sync coalescing**: `useOverlayLabels` and `useConditionLinesSync`
   funnel all sync triggers (scroll, drag mousemove, lastPrice tick, resize,
   wheel) through a single `scheduleSync()` per hook with one RAF flag. This

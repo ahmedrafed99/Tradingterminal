@@ -6,6 +6,20 @@ import { COLOR_ACCENT, COLOR_LABEL_TEXT, COLOR_HANDLE_STROKE, COLOR_TEXT } from 
 import { FONT_FAMILY } from '../../../constants/layout';
 import { applyLineDash, PreviewPaneView, drawHandleDots } from './rendererUtils';
 import { hitTestRectEdges } from './hitTesting';
+import { getProfile, type ProfileOptions } from './frvpProfile';
+
+/** Row settings of a drawing → profile options (price rows win over row count). */
+function profileOptions(d: FRVPDrawing, tickSize: number): ProfileOptions {
+  const rowSizePrice = d.rowSizeMode === 'price' && (d.rowSizePrice ?? 0) > 0 ? d.rowSizePrice! : 0;
+  const numBars = !rowSizePrice && d.numBars && d.numBars > 1 ? d.numBars : 0;
+  return {
+    pMin: Math.min(d.pMin, d.pMax),
+    pMax: Math.max(d.pMin, d.pMax),
+    tickSize: tickSize > 0 ? tickSize : 0.01,
+    rowSizePrice,
+    numBars,
+  };
+}
 
 /** Vertical expansion (CSS px) added to hovered bar on each side */
 const EXPAND_PX = 3;
@@ -220,11 +234,6 @@ class FRVPRendererImpl implements IPrimitivePaneRenderer {
     const vmap = this._volumeMapRef.current;
     if (vmap.size === 0) return null;
 
-    const pMin = Math.min(this._drawing.pMin, this._drawing.pMax);
-    const pMax = Math.max(this._drawing.pMin, this._drawing.pMax);
-    const tickSize = this._tickSize > 0 ? this._tickSize : 0.01;
-    const isPriceMode = this._drawing.rowSizeMode === 'price' && (this._drawing.rowSizePrice ?? 0) > 0;
-    const numBars = (!isPriceMode && this._drawing.numBars && this._drawing.numBars > 1) ? this._drawing.numBars : 0;
     const showPoc = this._drawing.showPoc !== false;
     const pocColor = this._drawing.pocColor ?? COLOR_ACCENT;
     const extendPoc = this._drawing.extendPoc === true;
@@ -233,6 +242,9 @@ class FRVPRendererImpl implements IPrimitivePaneRenderer {
     const rightEdge = t2BitmapX ?? (anchorX + maxBarW);
     const effectiveMaxBarW = Math.max(maxBarW - offsetBitmap, 0);
     const centerX = (anchorX + rightEdge) / 2;
+
+    const profile = getProfile(vmap, profileOptions(this._drawing, this._tickSize), (bottomY - topY) / vpr);
+    if (!profile) return null;
 
     const [r, g, b] = parseColor(this._drawing.color);
     const barColor = rgba(r, g, b, 0.45);
@@ -247,179 +259,43 @@ class FRVPRendererImpl implements IPrimitivePaneRenderer {
     const allBars: { bitmapCenterY: number; volume: number }[] = [];
 
     let needsAnim = false;
+    const { rows, maxVol, pocIdx } = profile;
+    const gap = profile.raw ? 0 : 1;
 
-    if (isPriceMode) {
-      // ── Price mode: fixed price range per row ──
-      const bucketSize = this._drawing.rowSizePrice!;
-      const numBucketsCalc = Math.ceil((pMax - pMin) / bucketSize);
-      if (numBucketsCalc < 1) return null;
-      const buckets = new Float64Array(numBucketsCalc);
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const cssY = this._series.priceToCoordinate(row.mid);
+      if (cssY === null) continue;
+      const cssYLo = this._series.priceToCoordinate(row.lo);
+      const cssYHi = this._series.priceToCoordinate(row.hi);
+      const barH = cssYLo !== null && cssYHi !== null
+        ? Math.max(Math.abs(cssYHi - cssYLo) * vpr - gap, 1)
+        : 1;
 
-      for (const [price, vol] of vmap) {
-        if (price < pMin - 1e-9 || price > pMax + 1e-9) continue;
-        const idx = Math.min(Math.floor((price - pMin) / bucketSize), numBucketsCalc - 1);
-        buckets[idx] += vol;
+      const barCenterY = cssY * vpr;
+      if (barCenterY < topY - barH || barCenterY > bottomY + barH) continue;
+
+      const isHovered = hoverP !== null && hoverP >= row.lo && hoverP < row.hi;
+      const key = row.mid;
+      const curExpand = this._expandMap.get(key) ?? 0;
+      const targetExpand = isHovered ? EXPAND_PX * vpr : 0;
+      let expand = curExpand;
+      if (Math.abs(curExpand - targetExpand) < 0.3) {
+        if (curExpand !== targetExpand) this._expandMap.set(key, targetExpand);
+      } else {
+        expand = curExpand + (targetExpand - curExpand) * EXPAND_LERP;
+        this._expandMap.set(key, expand);
+        needsAnim = true;
       }
 
-      let maxVol = 0;
-      let pocIdx = 0;
-      for (let i = 0; i < numBucketsCalc; i++) {
-        if (buckets[i] > maxVol) { maxVol = buckets[i]; pocIdx = i; }
-      }
-      if (maxVol === 0) return null;
+      const barW = (row.vol / maxVol) * effectiveMaxBarW;
+      const barX = placement === 'right' ? rightEdge - barW - offsetBitmap : placement === 'middle' ? centerX : anchorX + offsetBitmap;
+      ctx.fillStyle = isHovered ? hoverColor : barColor;
+      ctx.fillRect(barX, barCenterY - barH / 2 - expand, barW, barH + expand * 2);
 
-      const hoverIdx = hoverP !== null
-        ? Math.min(Math.max(Math.floor((hoverP - pMin) / bucketSize), -1), numBucketsCalc)
-        : -1;
-
-      for (let i = 0; i < numBucketsCalc; i++) {
-        if (buckets[i] === 0) continue;
-
-        const bucketMidPrice = pMin + (i + 0.5) * bucketSize;
-        const cssY = this._series.priceToCoordinate(bucketMidPrice);
-        if (cssY === null) continue;
-
-        const cssYLo = this._series.priceToCoordinate(pMin + i * bucketSize);
-        const cssYHi = this._series.priceToCoordinate(pMin + (i + 1) * bucketSize);
-        const barH = cssYLo !== null && cssYHi !== null
-          ? Math.max(Math.abs(cssYHi - cssYLo) * vpr - 1, 1)
-          : Math.max((bottomY - topY) / numBucketsCalc - 1, 1);
-
-        const barCenterY = cssY * vpr;
-        if (barCenterY < topY - barH || barCenterY > bottomY + barH) continue;
-
-        const isHovered = i === hoverIdx;
-        const key = bucketMidPrice;
-        const curExpand = this._expandMap.get(key) ?? 0;
-        const targetExpand = isHovered ? EXPAND_PX * vpr : 0;
-        let expand = curExpand;
-        if (Math.abs(curExpand - targetExpand) < 0.3) {
-          if (curExpand !== targetExpand) this._expandMap.set(key, targetExpand);
-        } else {
-          expand = curExpand + (targetExpand - curExpand) * EXPAND_LERP;
-          this._expandMap.set(key, expand);
-          needsAnim = true;
-        }
-
-        const barW = (buckets[i] / maxVol) * effectiveMaxBarW;
-        const barX = placement === 'right' ? rightEdge - barW - offsetBitmap : placement === 'middle' ? centerX : anchorX + offsetBitmap;
-        ctx.fillStyle = isHovered ? hoverColor : barColor;
-        ctx.fillRect(barX, barCenterY - barH / 2 - expand, barW, barH + expand * 2);
-
-        allBars.push({ bitmapCenterY: barCenterY, volume: buckets[i] });
-        if (i === pocIdx) { pocLine = { y: barCenterY, w: barW }; pocResult = { bitmapCenterY: barCenterY, volume: buckets[i] }; }
-        if (isHovered) hoveredResult = { bitmapCenterY: barCenterY, volume: buckets[i] };
-      }
-    } else if (numBars > 0) {
-      // ── Aggregated mode: divide [pMin, pMax] into numBars equal-height buckets ──
-      const bucketSize = (pMax - pMin) / numBars;
-      const buckets = new Float64Array(numBars);
-
-      for (const [price, vol] of vmap) {
-        if (price < pMin - 1e-9 || price > pMax + 1e-9) continue;
-        const idx = Math.min(Math.floor((price - pMin) / bucketSize), numBars - 1);
-        buckets[idx] += vol;
-      }
-
-      let maxVol = 0;
-      let pocIdx = 0;
-      for (let i = 0; i < numBars; i++) {
-        if (buckets[i] > maxVol) { maxVol = buckets[i]; pocIdx = i; }
-      }
-      if (maxVol === 0) return null;
-
-      // Determine which bucket index is hovered
-      const hoverIdx = hoverP !== null
-        ? Math.min(Math.max(Math.floor((hoverP - pMin) / bucketSize), -1), numBars)
-        : -1;
-
-      for (let i = 0; i < numBars; i++) {
-        if (buckets[i] === 0) continue;
-
-        const bucketMidPrice = pMin + (i + 0.5) * bucketSize;
-        const cssY = this._series.priceToCoordinate(bucketMidPrice);
-        if (cssY === null) continue;
-
-        const cssYLo = this._series.priceToCoordinate(pMin + i * bucketSize);
-        const cssYHi = this._series.priceToCoordinate(pMin + (i + 1) * bucketSize);
-        const barH = cssYLo !== null && cssYHi !== null
-          ? Math.max(Math.abs(cssYHi - cssYLo) * vpr - 1, 1)
-          : Math.max((bottomY - topY) / numBars - 1, 1);
-
-        const barCenterY = cssY * vpr;
-        if (barCenterY < topY - barH || barCenterY > bottomY + barH) continue;
-
-        const isHovered = i === hoverIdx;
-        const key = bucketMidPrice;
-        const curExpand = this._expandMap.get(key) ?? 0;
-        const targetExpand = isHovered ? EXPAND_PX * vpr : 0;
-        let expand = curExpand;
-        if (Math.abs(curExpand - targetExpand) < 0.3) {
-          if (curExpand !== targetExpand) this._expandMap.set(key, targetExpand);
-        } else {
-          expand = curExpand + (targetExpand - curExpand) * EXPAND_LERP;
-          this._expandMap.set(key, expand);
-          needsAnim = true;
-        }
-
-        const barW = (buckets[i] / maxVol) * effectiveMaxBarW;
-        const barX = placement === 'right' ? rightEdge - barW - offsetBitmap : placement === 'middle' ? centerX : anchorX + offsetBitmap;
-        ctx.fillStyle = isHovered ? hoverColor : barColor;
-        ctx.fillRect(barX, barCenterY - barH / 2 - expand, barW, barH + expand * 2);
-
-        allBars.push({ bitmapCenterY: barCenterY, volume: buckets[i] });
-        if (i === pocIdx) { pocLine = { y: barCenterY, w: barW }; pocResult = { bitmapCenterY: barCenterY, volume: buckets[i] }; }
-        if (isHovered) hoveredResult = { bitmapCenterY: barCenterY, volume: buckets[i] };
-      }
-    } else {
-      // ── Raw mode: one bar per tick-level price ──
-      let maxVol = 0;
-      let pocPrice = 0;
-      const entries: { price: number; vol: number }[] = [];
-
-      for (const [price, vol] of vmap) {
-        if (price < pMin - 1e-9 || price > pMax + 1e-9) continue;
-        entries.push({ price, vol });
-        if (vol > maxVol) { maxVol = vol; pocPrice = price; }
-      }
-      if (maxVol === 0 || entries.length === 0) return null;
-
-      const tickPixels = (() => {
-        const yLo = this._series.priceToCoordinate(pMin);
-        const yHi = this._series.priceToCoordinate(pMin + tickSize);
-        if (yLo === null || yHi === null) return 1;
-        return Math.abs(yHi - yLo) * vpr;
-      })();
-      const barH = Math.max(tickPixels, 1);
-
-      for (const { price, vol } of entries) {
-        const cssY = this._series.priceToCoordinate(price);
-        if (cssY === null) continue;
-
-        const barCenterY = cssY * vpr;
-        if (barCenterY < topY - barH || barCenterY > bottomY + barH) continue;
-
-        const isHovered = hoverP !== null && Math.abs(price - hoverP) < tickSize * 0.5 + 1e-9;
-        const curExpand = this._expandMap.get(price) ?? 0;
-        const targetExpand = isHovered ? EXPAND_PX * vpr : 0;
-        let expand = curExpand;
-        if (Math.abs(curExpand - targetExpand) < 0.3) {
-          if (curExpand !== targetExpand) this._expandMap.set(price, targetExpand);
-        } else {
-          expand = curExpand + (targetExpand - curExpand) * EXPAND_LERP;
-          this._expandMap.set(price, expand);
-          needsAnim = true;
-        }
-
-        const barW = (vol / maxVol) * effectiveMaxBarW;
-        const barX = placement === 'right' ? rightEdge - barW - offsetBitmap : placement === 'middle' ? centerX : anchorX + offsetBitmap;
-        ctx.fillStyle = isHovered ? hoverColor : barColor;
-        ctx.fillRect(barX, barCenterY - barH / 2 - expand, barW, barH + expand * 2);
-
-        allBars.push({ bitmapCenterY: barCenterY, volume: vol });
-        if (Math.abs(price - pocPrice) < tickSize * 0.5) { pocLine = { y: barCenterY, w: barW }; pocResult = { bitmapCenterY: barCenterY, volume: vol }; }
-        if (isHovered) hoveredResult = { bitmapCenterY: barCenterY, volume: vol };
-      }
+      allBars.push({ bitmapCenterY: barCenterY, volume: row.vol });
+      if (i === pocIdx) { pocLine = { y: barCenterY, w: barW }; pocResult = { bitmapCenterY: barCenterY, volume: row.vol }; }
+      if (isHovered) hoveredResult = { bitmapCenterY: barCenterY, volume: row.vol };
     }
 
     // ── POC line: thin horizontal line centered on the POC bar, drawn on top ──
@@ -541,9 +417,6 @@ export class FRVPPaneView implements IPrimitivePaneView {
     if (vmap.size === 0) return false;
     if (mouseY < top - 6 || mouseY > bottom + 6) return false;
 
-    const pMin = Math.min(this._drawing.pMin, this._drawing.pMax);
-    const pMax = Math.max(this._drawing.pMin, this._drawing.pMax);
-
     const maxBarWCss = t2XCss !== null ? Math.abs(t2XCss - anchorXCss) : MAX_BAR_WIDTH_CSS;
     const scaledMaxBarWCss = maxBarWCss * barLengthScale;
     const barOffsetCss = this._drawing.barOffset ?? 0;
@@ -552,87 +425,22 @@ export class FRVPPaneView implements IPrimitivePaneView {
     const centerXCss = (anchorXCss + rightEdgeCss) / 2;
     const TOL = 4;
 
-    const isPriceMode = this._drawing.rowSizeMode === 'price' && (this._drawing.rowSizePrice ?? 0) > 0;
-    const numBars = (!isPriceMode && this._drawing.numBars && this._drawing.numBars > 1) ? this._drawing.numBars : 0;
+    const profile = getProfile(vmap, profileOptions(this._drawing, this._tickSize), bottom - top);
+    if (!profile) return false;
+    const gap = profile.raw ? 0 : 1;
 
-    const checkBar = (cssY: number, barH: number, vol: number, maxVol: number): boolean => {
-      if (mouseY < cssY - barH / 2 - TOL || mouseY > cssY + barH / 2 + TOL) return false;
-      const barWCss = (vol / maxVol) * effectiveMaxBarWCss;
+    for (const row of profile.rows) {
+      const cssY = this._series.priceToCoordinate(row.mid);
+      if (cssY === null) continue;
+      const yLo = this._series.priceToCoordinate(row.lo);
+      const yHi = this._series.priceToCoordinate(row.hi);
+      const barH = yLo !== null && yHi !== null ? Math.max(Math.abs(yHi - yLo) - gap, 1) : 1;
+      if (mouseY < cssY - barH / 2 - TOL || mouseY > cssY + barH / 2 + TOL) continue;
+      const barWCss = (row.vol / profile.maxVol) * effectiveMaxBarWCss;
       const barXCss = placement === 'right'
         ? rightEdgeCss - barWCss - barOffsetCss
         : placement === 'middle' ? centerXCss : anchorXCss + barOffsetCss;
-      return mouseX >= barXCss - TOL && mouseX <= barXCss + barWCss + TOL;
-    };
-
-    if (isPriceMode) {
-      const bucketSize = this._drawing.rowSizePrice!;
-      const numBucketsCalc = Math.ceil((pMax - pMin) / bucketSize);
-      if (numBucketsCalc < 1) return false;
-      const buckets = new Float64Array(numBucketsCalc);
-      let maxVol = 0;
-      for (const [price, vol] of vmap) {
-        if (price < pMin - 1e-9 || price > pMax + 1e-9) continue;
-        const idx = Math.min(Math.floor((price - pMin) / bucketSize), numBucketsCalc - 1);
-        buckets[idx] += vol;
-      }
-      for (let i = 0; i < numBucketsCalc; i++) { if (buckets[i] > maxVol) maxVol = buckets[i]; }
-      if (maxVol === 0) return false;
-      for (let i = 0; i < numBucketsCalc; i++) {
-        if (buckets[i] === 0) continue;
-        const cssY = this._series.priceToCoordinate(pMin + (i + 0.5) * bucketSize);
-        if (cssY === null) continue;
-        const yLo = this._series.priceToCoordinate(pMin + i * bucketSize);
-        const yHi = this._series.priceToCoordinate(pMin + (i + 1) * bucketSize);
-        const barH = yLo !== null && yHi !== null
-          ? Math.max(Math.abs(yHi - yLo) - 1, 1)
-          : Math.max((bottom - top) / numBucketsCalc - 1, 1);
-        if (checkBar(cssY, barH, buckets[i], maxVol)) return true;
-      }
-      return false;
-    }
-
-    if (numBars > 0) {
-      const bucketSize = (pMax - pMin) / numBars;
-      const buckets = new Float64Array(numBars);
-      let maxVol = 0;
-      for (const [price, vol] of vmap) {
-        if (price < pMin - 1e-9 || price > pMax + 1e-9) continue;
-        const idx = Math.min(Math.floor((price - pMin) / bucketSize), numBars - 1);
-        buckets[idx] += vol;
-      }
-      for (let i = 0; i < numBars; i++) { if (buckets[i] > maxVol) maxVol = buckets[i]; }
-      if (maxVol === 0) return false;
-      for (let i = 0; i < numBars; i++) {
-        if (buckets[i] === 0) continue;
-        const cssY = this._series.priceToCoordinate(pMin + (i + 0.5) * bucketSize);
-        if (cssY === null) continue;
-        const yLo = this._series.priceToCoordinate(pMin + i * bucketSize);
-        const yHi = this._series.priceToCoordinate(pMin + (i + 1) * bucketSize);
-        const barH = yLo !== null && yHi !== null
-          ? Math.max(Math.abs(yHi - yLo) - 1, 1)
-          : Math.max((bottom - top) / numBars - 1, 1);
-        if (checkBar(cssY, barH, buckets[i], maxVol)) return true;
-      }
-      return false;
-    }
-
-    // Raw mode: one bar per tick-level price
-    const tickSize = this._tickSize > 0 ? this._tickSize : 0.01;
-    let maxVol = 0;
-    const entries: { price: number; vol: number }[] = [];
-    for (const [price, vol] of vmap) {
-      if (price < pMin - 1e-9 || price > pMax + 1e-9) continue;
-      entries.push({ price, vol });
-      if (vol > maxVol) maxVol = vol;
-    }
-    if (maxVol === 0 || entries.length === 0) return false;
-    const yLo = this._series.priceToCoordinate(pMin);
-    const yHi = this._series.priceToCoordinate(pMin + tickSize);
-    const barHCss = yLo !== null && yHi !== null ? Math.max(Math.abs(yHi - yLo), 1) : 1;
-    for (const { price, vol } of entries) {
-      const cssY = this._series.priceToCoordinate(price);
-      if (cssY === null) continue;
-      if (checkBar(cssY, barHCss, vol, maxVol)) return true;
+      if (mouseX >= barXCss - TOL && mouseX <= barXCss + barWCss + TOL) return true;
     }
     return false;
   }
