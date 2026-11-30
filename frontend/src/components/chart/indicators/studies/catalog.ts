@@ -56,8 +56,6 @@ export interface StudyDef {
   outputs: OutputDef[];
   /** Horizontal reference lines (pane studies). */
   levels?: number[];
-  /** Fixed value range of the pane scale (e.g. 0–100). */
-  range?: [number, number];
   compute: (d: BarArrays, p: ParamValues) => Record<string, Arr>;
 }
 
@@ -308,7 +306,7 @@ export const STUDIES: StudyDef[] = [
   {
     id: 'rsi', name: 'Relative Strength Index', short: 'RSI', category: 'Oscillators', pane: true,
     params: [len('length', 14), src], outputs: [line('rsi', 'RSI', C_PURPLE)],
-    levels: [70, 30], range: [0, 100],
+    levels: [70, 30],
     compute: (d, p) => ({ rsi: rsi(srcOf(d, p), int(p, 'length')) }),
   },
   {
@@ -329,7 +327,7 @@ export const STUDIES: StudyDef[] = [
     id: 'stoch', name: 'Stochastic', short: 'Stoch', category: 'Oscillators', pane: true,
     params: [len('k', 14, '%K length'), len('smoothK', 3, '%K smoothing'), len('d', 3, '%D smoothing')],
     outputs: [line('k', '%K', C_BLUE), line('d', '%D', C_ORANGE)],
-    levels: [80, 20], range: [0, 100],
+    levels: [80, 20],
     compute: (d, p) => {
       const k = sma(stoch(d.c, d.h, d.l, int(p, 'k')), int(p, 'smoothK'));
       return { k, d: sma(k, int(p, 'd')) };
@@ -339,7 +337,7 @@ export const STUDIES: StudyDef[] = [
     id: 'stochrsi', name: 'Stochastic RSI', short: 'Stoch RSI', category: 'Oscillators', pane: true,
     params: [len('rsiLength', 14, 'RSI length'), len('stochLength', 14, 'Stoch length'), len('smoothK', 3, '%K smoothing'), len('d', 3, '%D smoothing'), src],
     outputs: [line('k', '%K', C_BLUE), line('d', '%D', C_ORANGE)],
-    levels: [80, 20], range: [0, 100],
+    levels: [80, 20],
     compute: (d, p) => {
       const r = rsi(srcOf(d, p), int(p, 'rsiLength'));
       const k = sma(stoch(r, r, r, int(p, 'stochLength')), int(p, 'smoothK'));
@@ -363,7 +361,7 @@ export const STUDIES: StudyDef[] = [
   {
     id: 'willr', name: 'Williams %R', short: '%R', category: 'Oscillators', pane: true,
     params: [len('length', 14)], outputs: [line('r', '%R', C_PURPLE)],
-    levels: [-20, -80], range: [-100, 0],
+    levels: [-20, -80],
     compute: (d, p) => {
       const k = stoch(d.c, d.h, d.l, int(p, 'length'));
       return { r: combine(k.length, (i) => k[i] - 100) };
@@ -401,7 +399,7 @@ export const STUDIES: StudyDef[] = [
   {
     id: 'mfi', name: 'Money Flow Index', short: 'MFI', category: 'Volume', pane: true,
     params: [len('length', 14)], outputs: [line('mfi', 'MFI', C_PURPLE)],
-    levels: [80, 20], range: [0, 100],
+    levels: [80, 20],
     compute: (d, p) => {
       const tp = source(d, 'hlc3'), n = tp.length;
       const pos = new Float64Array(n), neg = new Float64Array(n);

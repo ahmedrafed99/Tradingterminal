@@ -9,6 +9,7 @@ import type { MarketDepthPrimitive } from '../MarketDepthPrimitive';
 import type { NewsEventsPrimitive } from '../primitives/NewsEventsPrimitive';
 import type { BidAskPrimitive } from '../BidAskPrimitive';
 import type { VolumePrimitive } from '../VolumePrimitive';
+import type { StudiesController } from '../indicators/studies/StudiesController';
 import type { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 
 /** Which chart a hook serves: an index into the layout's chart panes, or the Strategy Lab chart. */
@@ -90,6 +91,8 @@ export interface ChartRefs {
   newsEventsPrimitive: React.MutableRefObject<NewsEventsPrimitive | null>;
   bidAskPrimitive: React.MutableRefObject<BidAskPrimitive | null>;
   volumePrimitive: React.MutableRefObject<VolumePrimitive | null>;
+  /** Technical indicators (studies) drawn on this chart. */
+  studies: React.MutableRefObject<StudiesController | null>;
 
   // DOM elements
   ohlc: React.RefObject<HTMLDivElement | null>;

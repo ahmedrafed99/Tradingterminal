@@ -7,10 +7,13 @@ Library of classic technical indicators that can be added to any chart.
 ## Behaviour
 
 - Toolbar → **Indicators**. The popup lists the built-in chart indicators (Market Depth, Bid/Ask Footprint, Volume) and then every study, grouped by section. Search matches name and section.
-- Ticking a study adds it to the selected chart with default settings; unticking removes every copy of it.
-- Hovering a ticked study shows **+** (add another copy, e.g. EMA 20 and EMA 200). Extra copies of single-line studies get a different colour.
+- No checkboxes: click a study's row to add it to the selected chart with default settings. Each click adds another copy (e.g. EMA 20 and EMA 200); extra copies of single-line studies get a different colour. Built-in rows (Market Depth, Bid/Ask, Volume) toggle on/off on click.
+- Indicators on the chart have an orange name (no row background), with `×2` when there are copies. Hover shows **+** (add another) and a bin that removes every copy (settings open from the chart legend). Each icon has a fixed slot, so the icons line up on every row.
 - Studies are per chart and saved with the layout (survive refresh).
-- Studies on the price chart are drawn over the candles. Oscillators get their own pane under the chart (dividers can be dragged to resize).
+- Studies on the price chart are drawn over the candles. Oscillators get their own pane under the chart (dividers can be dragged to resize). Dividers are a faint line, brighter on hover.
+- Oscillator panes fit their scale to the visible values, always keeping the reference lines (RSI 70/30, Stochastic 80/20...) in view.
+- Legend: price-chart studies are listed under the symbol; each pane study's legend sits at the top-left of its own pane (like TradingView). Each row shows the study's values in its line colours: at the crosshair, or the last bar when the cursor is off the chart.
+- Double-click a study line on the price chart (within ~6px), or anywhere in a study's pane → that study's settings. A double-click on a candle away from any study line still opens the chart settings.
 - The on-chart legend lists each study with its inputs (e.g. `EMA 20`, `BB 20 2`). Hover outlines the row (see-through, TradingView style) and shows settings / bin icons, lined up in one column on every row (rows never move or resize). Click a row → Settings / Remove menu. Double-click → settings.
 - Settings dialog: **Inputs** (lengths, multipliers, source) and **Style** (one colour per line; histograms have an up and a down colour). Cancel reverts, Reset restores defaults.
 - Values update live with each tick (throttled to 4×/s), follow history paging, and respect bar replay.
@@ -43,8 +46,10 @@ Each study output is a chart-library series (line, dots or histogram). Values ar
 | `frontend/src/components/chart/indicators/studies/math.ts` | Numeric helpers |
 | `frontend/src/components/chart/indicators/studies/StudiesController.ts` | Creates series/panes, recomputes on bar changes |
 | `frontend/src/components/chart/indicators/studies/useChartStudies.ts` | Syncs the chart's saved studies to the controller |
+| `frontend/src/components/chart/indicators/studies/studyLegendStore.ts` | Live legend values + pane positions (controller → legends) |
 | `frontend/src/components/chart/indicators/StudySettingsPopover.tsx` | Settings dialog |
 | `frontend/src/components/chart/indicators/useChartIndicators.ts` | Popup rows and legend items (built-ins + studies) |
-| `frontend/src/components/chart/indicators/IndicatorLegend.tsx` | On-chart legend |
+| `frontend/src/components/chart/indicators/IndicatorLegend.tsx` | On-chart legend (`IndicatorLegend` under the symbol, `StudyPaneLegends` inside study panes) |
+| `frontend/src/components/chart/hooks/useChartInteraction.ts` | Candle double-click → chart settings (skipped when on a study line) |
 | `frontend/src/components/chart/ChartToolbar.tsx` | Indicators popup (sections, add another, settings) |
 | `frontend/src/store/slices/chartPanesSlice.ts` | `ChartPane.studies`, `addChartStudy` / `updateChartStudy` / `removeChartStudy` |

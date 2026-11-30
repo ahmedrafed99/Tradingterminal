@@ -7,6 +7,7 @@ import { TrashIcon } from '../../icons/TrashIcon';
 import { ChevronUp } from '../../icons/ChevronUp';
 import { ChevronDown } from '../../icons/ChevronDown';
 import { useChartLegendItems, type LegendItem } from './useChartIndicators';
+import { useStudyLegendStore, type StudyLegendStore, type LegendValue } from './studies/studyLegendStore';
 
 const PILL_BG = '#00000080';
 const ICON_SIZE = 13;
@@ -16,8 +17,9 @@ const ACTION_ICON_SIZE = 16;
 const ACTION_BUTTON_STYLE: React.CSSProperties = { padding: 2, border: 'none', borderRadius: RADIUS.SM, background: 'transparent' };
 /** Fixed row height: tall enough for the action icons, so hovering never changes it. */
 const ROW_HEIGHT = 24;
-const SWATCH_SIZE = 8;
 const MENU_WIDTH = 160;
+/** Gap between a study pane's top edge and its legend. */
+const PANE_LEGEND_OFFSET = 4;
 
 interface MenuState { key: string; x: number; y: number }
 
@@ -27,9 +29,12 @@ interface MenuState { key: string; x: number; y: number }
  * remove icons. Rows share one width and a fixed height, so nothing moves and the
  * icons line up in one column. Clicking a row opens a Settings / Remove menu.
  * The chevron collapses the list to a single button showing the count.
+ * Studies drawn in their own pane (RSI, MACD...) are listed inside that pane instead
+ * (see StudyPaneLegends).
  */
-export function IndicatorLegend({ chartIndex }: { chartIndex: number }) {
-  const items = useChartLegendItems(chartIndex);
+export function IndicatorLegend({ chartIndex, legendStore }: { chartIndex: number; legendStore: StudyLegendStore }) {
+  useStudyLegendStore(legendStore);
+  const items = useChartLegendItems(chartIndex).filter((i) => !i.pane);
   const [collapsed, setCollapsed] = useState(false);
   const [menu, setMenu] = useState<MenuState | null>(null);
   if (items.length === 0) return null;
@@ -45,6 +50,7 @@ export function IndicatorLegend({ chartIndex }: { chartIndex: number }) {
             <LegendRow
               key={item.key}
               item={item}
+              values={legendStore.values(item.key)}
               menuOpen={menu?.key === item.key}
               onToggleMenu={(rect) => setMenu((m) => (m?.key === item.key ? null : { key: item.key, x: rect.left, y: rect.bottom + 3 }))}
             />
@@ -69,8 +75,48 @@ export function IndicatorLegend({ chartIndex }: { chartIndex: number }) {
   );
 }
 
-function LegendRow({ item, menuOpen, onToggleMenu }: {
+/**
+ * Legend of each study drawn in its own pane (RSI, MACD...), at the top-left of
+ * that pane, like TradingView. Same row look and actions as the main legend.
+ */
+export function StudyPaneLegends({ chartIndex, legendStore }: { chartIndex: number; legendStore: StudyLegendStore }) {
+  useStudyLegendStore(legendStore);
+  const items = useChartLegendItems(chartIndex).filter((i) => i.pane);
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const menuItem = menu ? items.find((i) => i.key === menu.key) : undefined;
+
+  return (
+    <>
+      {items.map((item) => {
+        const top = legendStore.paneTop(item.key);
+        if (top === undefined) return null;
+        return (
+          <div
+            key={item.key}
+            className="absolute left-2 pointer-events-none select-none"
+            style={{ top: top + PANE_LEGEND_OFFSET, zIndex: Z.HEADER }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <LegendRow
+              item={item}
+              values={legendStore.values(item.key)}
+              menuOpen={menu?.key === item.key}
+              onToggleMenu={(rect) => setMenu((m) => (m?.key === item.key ? null : { key: item.key, x: rect.left, y: rect.bottom + 3 }))}
+            />
+          </div>
+        );
+      })}
+      {menu && menuItem && (
+        <LegendMenu menu={menu} item={menuItem} onClose={() => setMenu(null)} />
+      )}
+    </>
+  );
+}
+
+function LegendRow({ item, values, menuOpen, onToggleMenu }: {
   item: LegendItem;
+  /** Values at the crosshair (or the last bar), in the study's line colours. */
+  values?: LegendValue[];
   menuOpen: boolean;
   onToggleMenu: (rect: DOMRect) => void;
 }) {
@@ -88,10 +134,10 @@ function LegendRow({ item, menuOpen, onToggleMenu }: {
         className={`flex items-center gap-1 text-xs font-medium leading-tight text-(--color-text) whitespace-nowrap transition-colors ${menuOpen ? '' : 'bg-black/50 group-hover:bg-transparent'}`}
         style={{ borderRadius: RADIUS.SM, padding: '1px 3px' }}
       >
-        {item.color && (
-          <span style={{ width: SWATCH_SIZE, height: SWATCH_SIZE, borderRadius: 2, background: item.color, flexShrink: 0 }} />
-        )}
         <span>{item.label}</span>
+        {values?.map((v, i) => (
+          <span key={i} className="tabular-nums" style={{ color: v.color, marginLeft: i === 0 ? 4 : 0 }}>{v.text}</span>
+        ))}
       </div>
 
       {/* Actions: always in the layout (hidden until hover) so the row width never changes;

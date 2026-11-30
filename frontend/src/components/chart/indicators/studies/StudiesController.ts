@@ -1,13 +1,14 @@
 import {
   LineSeries, HistogramSeries, LineStyle,
   type IChartApi, type ISeriesApi, type ISeriesPrimitive, type Time, type UTCTimestamp,
-  type PriceFormat, type LineData, type HistogramData, type WhitespaceData,
+  type PriceFormat, type LineData, type HistogramData, type WhitespaceData, type MouseEventParams, type AutoscaleInfo,
 } from 'lightweight-charts';
 import type { Bar } from '../../../../services/marketDataService';
 import type { StudyInstance } from '../../../../store/slices/chartPanesSlice';
 import { firstIndexAtOrAfter } from '../../barWindow';
 import { getStudyDef, type BarArrays, type StudyDef, type OutputDef } from './catalog';
 import type { Arr } from './math';
+import type { StudyLegendStore, LegendValue } from './studyLegendStore';
 
 /**
  * Draws a chart's studies (indicators) with the chart library's own series:
@@ -20,6 +21,9 @@ import type { Arr } from './math';
  * a cheap fingerprint of the bars decides whether anything needs recomputing,
  * so live ticks, history paging, window expansion and bar replay all flow in
  * without extra wiring.
+ *
+ * It also feeds the legends (values under the crosshair, where each study pane
+ * starts) and opens a study's settings when its line or pane is double-clicked.
  */
 
 /** Minimum time between recomputes while live ticks stream in. */
@@ -27,6 +31,8 @@ const LIVE_THROTTLE_MS = 250;
 /** Relative height of the price pane vs. one study pane. */
 const MAIN_PANE_STRETCH = 4;
 const LEVEL_COLOR = '#787b86';
+/** How close (px) a double-click must be to a study line on the price chart to hit it. */
+const LINE_HIT_PX = 6;
 const PANE_PRICE_FORMAT: PriceFormat = { type: 'price', precision: 2, minMove: 0.01 };
 
 type StudySeries = ISeriesApi<'Line'> | ISeriesApi<'Histogram'>;
@@ -35,20 +41,26 @@ interface Entry {
   inst: StudyInstance;
   def: StudyDef;
   series: { out: OutputDef; api: StudySeries }[];
+  /** Chart pane the study is drawn in (0 = price chart). */
+  pane: number;
 }
+
+interface PointValue { value: number; color: string }
 
 interface Sources {
   getBars: () => Bar[];
   getWindowStartSec: () => number;
   getEndSec: () => number;
   getMainPriceFormat: () => PriceFormat;
+  legend: StudyLegendStore;
+  /** Double-click on a study's line or pane. */
+  onOpenSettings: (uid: string) => void;
 }
 
 export class StudiesController {
   private _chart: IChartApi;
   private _src: Sources;
   private _entries: Entry[] = [];
-  private _structureKey = '';
   private _dirty = false;
   private _fingerprint = '';
   private _prev = { n: 0, firstT: '', windowStart: 0, endSec: Infinity };
@@ -57,55 +69,110 @@ export class StudiesController {
   private _times = new Float64Array(0);
   private _timesFirst = '';
   private _disposed = false;
+  /** Last-bar value of each series (legend when the crosshair is off the chart). */
+  private _lastValues = new Map<StudySeries, PointValue>();
+  /** Values at the crosshair, or null when it is off the chart. */
+  private _hoverValues: Map<StudySeries, PointValue> | null = null;
+  private _lastCrosshair: MouseEventParams<Time> | null = null;
 
   constructor(chart: IChartApi, sources: Sources) {
     this._chart = chart;
     this._src = sources;
+    chart.subscribeCrosshairMove(this._onCrosshair);
+    chart.subscribeDblClick(this._onDblClick);
   }
 
   /** Primitive to attach to the candle series: its redraws drive `requestSync`. */
   createSyncPrimitive(): ISeriesPrimitive<Time> {
     return {
-      paneViews: () => { this.requestSync(); return []; },
+      paneViews: () => { this.requestSync(); this._publishPaneTops(); return []; },
       updateAllViews: () => {},
     };
   }
 
+  /**
+   * Brings the chart in line with the saved studies, touching only what changed:
+   * removed studies lose their series, new ones are added, edited inputs rebuild
+   * just that study, colour edits restyle in place. Never rebuilds the others,
+   * so adding / removing / editing one study doesn't make the chart blink.
+   */
   setStudies(instances: StudyInstance[]): void {
     const valid = instances.filter((i) => getStudyDef(i.type));
-    const key = valid.map((i) => `${i.uid}:${i.type}:${JSON.stringify(i.params)}`).join('|');
-    if (key === this._structureKey) {
-      // Only colours may have changed
-      for (const e of this._entries) {
-        const inst = valid.find((i) => i.uid === e.inst.uid);
-        if (!inst) continue;
-        e.inst = inst;
-        for (const s of e.series) s.api.applyOptions({ color: this._color(e, s.out) });
-      }
-      this._dirty = true;
-      this.requestSync();
-      return;
+    const wanted = new Map(valid.map((i) => [i.uid, i]));
+    const structural = (i: StudyInstance) => `${i.type}:${JSON.stringify(i.params)}`;
+    const panesBefore = this._chart.panes().length;
+    const byUid = new Map(this._entries.map((e) => [e.inst.uid, e]));
+    let changed = false;
+
+    // Removed studies
+    for (const e of this._entries) {
+      if (!wanted.has(e.inst.uid)) { this._removeEntry(e); byUid.delete(e.inst.uid); changed = true; }
     }
-    this._structureKey = key;
-    this._removeAll();
-    let paneIndex = 0;
+
+    const next: Entry[] = [];
     for (const inst of valid) {
-      const def = getStudyDef(inst.type)!;
-      const pane = def.pane ? ++paneIndex : 0;
-      const entry: Entry = { inst, def, series: [] };
-      for (const out of def.outputs) entry.series.push({ out, api: this._addSeries(entry, out, pane) });
-      for (const level of def.levels ?? []) {
-        entry.series[0]?.api.createPriceLine({
-          price: level, color: LEVEL_COLOR, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false,
-        });
+      const old = byUid.get(inst.uid);
+      if (!old) {
+        next.push(this._createEntry(inst, null));
+        changed = true;
+      } else if (structural(old.inst) !== structural(inst)) {
+        // Inputs changed: rebuild this study in the same pane
+        const pane = old.def.pane ? this._paneOf(old) : 0;
+        const paneApi = pane > 0 ? this._chart.panes()[pane] : undefined;
+        paneApi?.setPreserveEmptyPane(true);
+        this._removeEntry(old);
+        next.push(this._createEntry(inst, pane));
+        paneApi?.setPreserveEmptyPane(false);
+        changed = true;
+      } else {
+        // Same inputs: only colours may differ
+        old.inst = inst;
+        for (const s of old.series) s.api.applyOptions({ color: this._color(old, s.out) });
+        next.push(old);
       }
-      this._entries.push(entry);
     }
+    this._entries = next;
+    for (const e of this._entries) e.pane = this._paneOf(e);
+
+    // Give brand-new panes their default size; leave panes the user already resized alone
     const panes = this._chart.panes();
-    if (panes.length > 1) panes[0].setStretchFactor(MAIN_PANE_STRETCH);
-    for (let i = 1; i < panes.length; i++) panes[i].setStretchFactor(1);
+    if (panes.length > panesBefore) {
+      if (panesBefore <= 1) panes[0].setStretchFactor(MAIN_PANE_STRETCH);
+      for (let i = Math.max(1, panesBefore); i < panes.length; i++) panes[i].setStretchFactor(1);
+    }
+
     this._dirty = true;
+    if (changed) this._fingerprint = '';
     this.requestSync();
+    this._publishValues();
+  }
+
+  private _createEntry(inst: StudyInstance, pane: number | null): Entry {
+    const def = getStudyDef(inst.type)!;
+    // New pane studies go in a new pane at the bottom
+    const paneIndex = def.pane ? (pane ?? this._chart.panes().length) : 0;
+    const entry: Entry = { inst, def, series: [], pane: paneIndex };
+    for (const out of def.outputs) entry.series.push({ out, api: this._addSeries(entry, out, paneIndex) });
+    for (const level of def.levels ?? []) {
+      entry.series[0]?.api.createPriceLine({
+        price: level, color: LEVEL_COLOR, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false,
+      });
+    }
+    return entry;
+  }
+
+  private _removeEntry(e: Entry): void {
+    for (const s of e.series) {
+      this._lastValues.delete(s.api);
+      try { this._chart.removeSeries(s.api); } catch { /* chart already removed */ }
+    }
+    e.series = [];
+  }
+
+  /** Pane the study's series currently sit in (indices shift when a pane above is removed). */
+  private _paneOf(e: Entry): number {
+    const s = e.series[0]?.api;
+    try { return s ? s.getPane().paneIndex() : e.pane; } catch { return e.pane; }
   }
 
   /** Recompute soon if the bars changed (throttled while ticks stream in). */
@@ -120,7 +187,90 @@ export class StudiesController {
     this._disposed = true;
     if (this._timer) clearTimeout(this._timer);
     this._timer = null;
+    this._chart.unsubscribeCrosshairMove(this._onCrosshair);
+    this._chart.unsubscribeDblClick(this._onDblClick);
     this._removeAll();
+  }
+
+  // -- Legend + double-click ------------------------------------------------
+
+  /** True when the cursor is on a study line on the price chart (its double-click opens the study, not the chart settings). */
+  isOverStudyLine(): boolean {
+    const p = this._lastCrosshair;
+    return !!p && (p.paneIndex ?? 0) === 0 && !!this._hitEntry(p);
+  }
+
+  private _onCrosshair = (param: MouseEventParams<Time>): void => {
+    this._lastCrosshair = param;
+    if (this._entries.length === 0) return;
+    if (param.time === undefined) {
+      if (this._hoverValues === null) return;
+      this._hoverValues = null;
+    } else {
+      const hv = new Map<StudySeries, PointValue>();
+      for (const e of this._entries) {
+        for (const s of e.series) {
+          const d = param.seriesData.get(s.api) as { value?: number; color?: string } | undefined;
+          if (d && typeof d.value === 'number') hv.set(s.api, { value: d.value, color: d.color ?? this._color(e, s.out) });
+        }
+      }
+      this._hoverValues = hv;
+    }
+    this._publishValues();
+  };
+
+  private _onDblClick = (param: MouseEventParams<Time>): void => {
+    const entry = this._hitEntry(param);
+    if (entry) this._src.onOpenSettings(entry.inst.uid);
+  };
+
+  /** Study under the cursor: anywhere in a study pane, or near a study line on the price chart. */
+  private _hitEntry(param: MouseEventParams<Time>): Entry | undefined {
+    const paneIndex = param.paneIndex ?? 0;
+    if (paneIndex > 0) return this._entries.find((e) => e.pane === paneIndex);
+    const y = param.point?.y;
+    if (y == null) return undefined;
+    let best: Entry | undefined;
+    let bestDist = LINE_HIT_PX;
+    for (const e of this._entries) {
+      if (e.pane !== 0) continue;
+      for (const s of e.series) {
+        const d = param.seriesData.get(s.api) as { value?: number } | undefined;
+        if (typeof d?.value !== 'number') continue;
+        const sy = s.api.priceToCoordinate(d.value);
+        if (sy == null) continue;
+        const dist = Math.abs(sy - y);
+        if (dist <= bestDist) { bestDist = dist; best = e; }
+      }
+    }
+    return best;
+  }
+
+  private _publishValues(): void {
+    const mainPrecision = (this._src.getMainPriceFormat() as { precision?: number }).precision ?? 2;
+    const out = new Map<string, LegendValue[]>();
+    for (const e of this._entries) {
+      const vals: LegendValue[] = [];
+      for (const s of e.series) {
+        const v = (this._hoverValues ?? this._lastValues).get(s.api);
+        if (v) vals.push({ text: formatValue(v.value, e.pane === 0 ? mainPrecision : null), color: v.color });
+      }
+      out.set(e.inst.uid, vals);
+    }
+    this._src.legend.setValues(out);
+  }
+
+  /** Where each study pane starts, so its legend can sit inside it. */
+  private _publishPaneTops(): void {
+    const tops = new Map<string, number>();
+    const chartTop = this._chart.chartElement().getBoundingClientRect().top;
+    const panes = this._chart.panes();
+    for (const e of this._entries) {
+      if (e.pane === 0) continue;
+      const el = panes[e.pane]?.getHTMLElement();
+      if (el) tops.set(e.inst.uid, Math.round(el.getBoundingClientRect().top - chartTop));
+    }
+    this._src.legend.setPaneTops(tops);
   }
 
   // -------------------------------------------------------------------------
@@ -130,13 +280,26 @@ export class StudiesController {
   }
 
   private _addSeries(e: Entry, out: OutputDef, pane: number): StudySeries {
-    const range = e.def.range;
+    // Scale fits the visible values, always keeping the reference levels (RSI 70/30...) in view
+    const levels = e.def.levels ?? [];
     const common = {
       priceLineVisible: false,
       // Multi-line studies on the price chart (bands, Supertrend) would crowd the price axis
       lastValueVisible: pane !== 0 || e.def.outputs.length === 1,
       priceFormat: pane === 0 ? this._src.getMainPriceFormat() : PANE_PRICE_FORMAT,
-      ...(range ? { autoscaleInfoProvider: () => ({ priceRange: { minValue: range[0], maxValue: range[1] } }) } : {}),
+      ...(levels.length && pane !== 0 ? {
+        autoscaleInfoProvider: (base: () => AutoscaleInfo | null) => {
+          const info = base();
+          if (!info?.priceRange) return info;
+          return {
+            ...info,
+            priceRange: {
+              minValue: Math.min(info.priceRange.minValue, ...levels),
+              maxValue: Math.max(info.priceRange.maxValue, ...levels),
+            },
+          };
+        },
+      } : {}),
     };
     if (out.style === 'histogram') {
       return this._chart.addSeries(HistogramSeries, { ...common, color: this._color(e, out) }, pane);
@@ -151,14 +314,12 @@ export class StudiesController {
   }
 
   private _removeAll(): void {
-    for (const e of this._entries) {
-      for (const s of e.series) {
-        try { this._chart.removeSeries(s.api); } catch { /* chart already removed */ }
-      }
-    }
+    for (const e of this._entries) this._removeEntry(e);
     this._entries = [];
-    this._structureKey = '';
+    this._lastValues.clear();
+    this._hoverValues = null;
   }
+
 
   private _makeFingerprint(): string {
     const bars = this._src.getBars();
@@ -218,6 +379,10 @@ export class StudiesController {
       for (const s of e.series) {
         const arr = values[s.out.key];
         if (!arr) continue;
+        const last = to > 0 ? this._point(d.t, arr, to - 1, e, s.out) : null;
+        const lastPoint = last as { value?: number; color?: string } | null;
+        if (typeof lastPoint?.value === 'number') this._lastValues.set(s.api, { value: lastPoint.value, color: lastPoint.color ?? this._color(e, s.out) });
+        else this._lastValues.delete(s.api);
         if (incremental) {
           // The library only lets the last point change: re-send it, plus the new bar if one opened
           const start = Math.max(from, n === prev.n ? n - 1 : n - 2);
@@ -229,6 +394,7 @@ export class StudiesController {
         }
       }
     }
+    this._publishValues();
   }
 
   private _point(t: Arr, arr: Arr, i: number, e: Entry, out: OutputDef): LineData | HistogramData | WhitespaceData {
@@ -242,4 +408,14 @@ export class StudiesController {
     const color = up ? this._color(e, out) : (e.inst.colors?.[`${out.key}Down`] ?? out.colorDown ?? this._color(e, out));
     return { time, value, color };
   }
+}
+
+/** Legend number: price precision on the price chart, compact K/M for big pane values (OBV...). */
+function formatValue(v: number, precision: number | null): string {
+  if (precision !== null) return v.toFixed(precision);
+  const a = Math.abs(v);
+  if (a >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
+  if (a >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
+  if (a >= 1e4) return `${(v / 1e3).toFixed(2)}K`;
+  return v.toFixed(2);
 }

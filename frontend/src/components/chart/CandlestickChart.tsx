@@ -28,7 +28,9 @@ import { useBarReplay } from './replay/useBarReplay';
 import { BarReplayOverlay } from './replay/BarReplayOverlay';
 import { useChartDrawings } from './hooks/useChartDrawings';
 import { AnalysisLabel } from '../analyses/AnalysisLabel';
-import { IndicatorLegend } from './indicators/IndicatorLegend';
+import { IndicatorLegend, StudyPaneLegends } from './indicators/IndicatorLegend';
+import { StudyLegendStore } from './indicators/studies/studyLegendStore';
+import { openStudySettings } from './indicators/useChartIndicators';
 import { StudiesController } from './indicators/studies/StudiesController';
 import { useChartStudies } from './indicators/studies/useChartStudies';
 import { useChartContextMenu } from './hooks/useChartContextMenu';
@@ -117,6 +119,8 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   const volumePrimitiveRef = useRef<VolumePrimitive | null>(null);
   const newsEventsPrimitiveRef = useRef<NewsEventsPrimitive | null>(null);
   const studiesRef = useRef<StudiesController | null>(null);
+  // Live legend values + study pane positions; outlives chart re-creation
+  const [studyLegend] = useState(() => new StudyLegendStore());
   const ohlcRef = useRef<HTMLDivElement>(null);
   const instrumentLabelRef = useRef<HTMLDivElement>(null);
   const qoHoveredRef = useRef(false);
@@ -178,6 +182,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
     domPrimitive: domPrimitiveRef,
     bidAskPrimitive: bidAskPrimitiveRef,
     volumePrimitive: volumePrimitiveRef,
+    studies: studiesRef,
     newsEventsPrimitive: newsEventsPrimitiveRef,
     ohlc: ohlcRef,
     instrumentLabel: instrumentLabelRef,
@@ -278,6 +283,8 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       getWindowStartSec: () => windowStartSecRef.current,
       getEndSec: () => replayRef.current?.endSec ?? Infinity,
       getMainPriceFormat: () => series.options().priceFormat,
+      legend: studyLegend,
+      onOpenSettings: (uid) => { if (chartId !== 'backtest') openStudySettings({ chartIndex: chartId, uid }); },
     });
     series.attachPrimitive(studies.createSyncPrimitive());
     studiesRef.current = studies;
@@ -351,7 +358,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       newsEventsPrimitiveRef.current = null;
       el.removeEventListener('mousedown', onSelectClick);
     };
-  }, [chartId]);
+  }, [chartId, studyLegend]);
 
   // -- Widgets: trade zones, OHLC tooltip, crosshair label, scroll button --
   const { showScrollBtn, scrollBtnPos } = useChartWidgets(refs, contract, timeframe, chartId);
@@ -499,6 +506,8 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
         </div>
       )}
       <div ref={containerRef} className="w-full h-full" />
+      {/* Legends of studies drawn in their own pane (RSI, MACD...), inside that pane */}
+      {chartId !== 'backtest' && <StudyPaneLegends chartIndex={chartId} legendStore={studyLegend} />}
       {contract && (
         <div className="absolute top-2 left-2 pointer-events-none select-none flex flex-col items-start gap-1" style={{ zIndex: Z.HEADER, fontFamily: FONT_FAMILY, maxWidth: 'calc(100% - 90px)' }}>
          {/* Header row (symbol, timeframe, market status, OHLC) is one clickable unit:
@@ -548,7 +557,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
           {/* Analysis name, under the instrument */}
           {chartId !== 'backtest' && <AnalysisLabel chartIndex={chartId} contract={contract} analysisId={analysisId} />}
           {/* Indicators on this chart, under the instrument */}
-          {chartId !== 'backtest' && <IndicatorLegend chartIndex={chartId} />}
+          {chartId !== 'backtest' && <IndicatorLegend chartIndex={chartId} legendStore={studyLegend} />}
         </div>
       )}
       {priceLimitBlocked && chartId !== 'backtest' && (

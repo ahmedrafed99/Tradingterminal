@@ -12,7 +12,10 @@ const NO_STUDIES: StudyInstance[] = [];
 const SOURCE_OPTIONS = SOURCES.map((s) => ({ value: s, label: /\d/.test(s) ? s.toUpperCase() : s[0].toUpperCase() + s.slice(1) }));
 
 const labelStyle: React.CSSProperties = { fontSize: 13, color: 'var(--color-text)', whiteSpace: 'nowrap' };
-const gridStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr auto', rowGap: 14, columnGap: 12, alignItems: 'center' };
+/** Every input (number box, dropdown) has this size, so the fields line up in one column. */
+const FIELD_WIDTH = 130;
+const FIELD_HEIGHT = 31;
+const gridStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: `1fr ${FIELD_WIDTH}px`, rowGap: 14, columnGap: 12, alignItems: 'center' };
 
 interface StudySettingsPopoverProps {
   chartIndex: number;
@@ -79,7 +82,8 @@ export function StudySettingsPopover({ chartIndex, uid, onClose, preview }: Stud
                 value={String(inst.params[p.key] ?? p.default)}
                 options={SOURCE_OPTIONS}
                 onChange={(v) => setParam(p.key, v)}
-                style={{ width: 110 }}
+                style={{ width: '100%', height: FIELD_HEIGHT }}
+                padding="5px 10px"
                 fontSize={13}
               />
             ) : (
@@ -90,7 +94,9 @@ export function StudySettingsPopover({ chartIndex, uid, onClose, preview }: Stud
                 max={p.max}
                 step={p.step ?? 1}
                 decimals={p.kind === 'int' ? 0 : decimalsOf(p.step)}
-                inputWidth={74}
+                fullWidth
+                height={FIELD_HEIGHT}
+                textAlign="left"
               />
             )}
           </ParamRow>
@@ -110,7 +116,7 @@ function ParamRow({ label, children }: { label: string; children: React.ReactNod
   return (
     <>
       <span style={labelStyle}>{label}</span>
-      <div style={{ justifySelf: 'end' }}>{children}</div>
+      <div style={{ width: '100%' }}>{children}</div>
     </>
   );
 }

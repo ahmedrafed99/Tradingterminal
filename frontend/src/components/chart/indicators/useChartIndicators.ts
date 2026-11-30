@@ -23,9 +23,10 @@ export interface ChartIndicator {
 export interface LegendItem {
   key: string;
   label: string;
-  color: string | null;
   openSettings: (() => void) | null;
   remove: () => void;
+  /** Drawn in its own pane under the chart (its legend sits inside that pane). */
+  pane: boolean;
 }
 
 /** Event the Indicators popup listens to for opening Market Depth settings (edits the selected chart). */
@@ -141,9 +142,9 @@ export function useChartLegendItems(chartIndex: number): LegendItem[] {
     .map((ind) => ({
       key: ind.id,
       label: ind.label,
-      color: null,
       openSettings: ind.openSettings,
       remove: () => ind.setEnabled(false),
+      pane: false,
     }));
 
   const studyItems: LegendItem[] = [];
@@ -153,9 +154,9 @@ export function useChartLegendItems(chartIndex: number): LegendItem[] {
     studyItems.push({
       key: inst.uid,
       label: studyLabel(def, inst.params),
-      color: firstColor(inst, def),
       openSettings: () => openStudySettings({ chartIndex, uid: inst.uid }),
       remove: () => store().removeChartStudy(chartIndex, { uid: inst.uid }),
+      pane: def.pane,
     });
   }
 

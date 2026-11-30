@@ -257,6 +257,12 @@ export function useChartWidgets(
       // Mouse is on the chart canvas — let LightweightCharts handle natively (incl. MagnetOHLC)
       if (container.contains(e.target as Node)) return;
 
+      // Over an indicator legend row: keep the crosshair hidden
+      if ((e.target as Element).closest?.('[data-legend-row]')) {
+        chart.clearCrosshairPosition();
+        return;
+      }
+
       const rect = container.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;

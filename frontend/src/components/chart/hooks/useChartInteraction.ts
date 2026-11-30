@@ -33,6 +33,8 @@ export function useChartInteraction(refs: ChartRefs): void {
       // Only fire when the crosshair is over an actual candle body/wick
       if (lastCrosshairTime == null || lastCrosshairY == null) return;
       if (!isOverCandle(lastCrosshairTime, lastCrosshairY)) return;
+      // On an indicator line: its own double-click opens the indicator's settings
+      if (refs.studies.current?.isOverStudyLine()) return;
 
       // If hovering a market depth bar, let that handler take priority
       const vp = refs.domPrimitive.current;

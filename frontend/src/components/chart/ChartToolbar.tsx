@@ -3,11 +3,9 @@ import { StrategyLabView } from '../backtest/StrategyLabView';
 import { useIsAdmin } from '../../hooks/useIsAdmin';
 import { useStore } from '../../store/useStore';
 import { TimeframePicker } from '../shared/TimeframePicker';
-import { Checkbox } from '../shared/Checkbox';
 import { Popover } from '../shared/Popover';
 import { InstrumentSelectorPopover } from '../InstrumentSelectorPopover';
 import { SettingsIcon } from '../icons/SettingsIcon';
-import { ChartSettingsIcon } from '../icons/ChartSettingsIcon';
 import { AccountMenu } from '../auth/AccountMenu';
 import { getChartEntry, type ChartEntry, type ScreenshotOptions } from './screenshot/chartRegistry';
 import { addTimeBanner } from './screenshot/addTimeBanner';
@@ -29,7 +27,8 @@ import { StudySettingsPopover } from './indicators/StudySettingsPopover';
 import { PlusIcon } from '../icons/PlusIcon';
 import { useReplayStore } from './replay/replayStore';
 import { Button } from '../shared/Button';
-import { SELECTED_COLOR } from '../../constants/styles';
+import { SELECTED_COLOR, SELECTED_TEXT } from '../../constants/styles';
+import { TrashIcon } from '../icons/TrashIcon';
 
 const SnapshotPreview = lazy(() => import('./screenshot/SnapshotPreview').then(m => ({ default: m.SnapshotPreview })));
 
@@ -113,7 +112,7 @@ export function IndicatorsPopover({ defaultOpen = false }: { defaultOpen?: boole
                   {g.category}
                 </div>
                 {g.items.map((ind) => (
-                  <IndicatorRow key={ind.id} ind={ind} onOpenSettings={() => { setOpen(false); ind.openSettings?.(); }} />
+                  <IndicatorRow key={ind.id} ind={ind} />
                 ))}
               </div>
             ))}
@@ -139,36 +138,54 @@ export function IndicatorsPopover({ defaultOpen = false }: { defaultOpen?: boole
 
 
 const ROW_ICON_BUTTON: React.CSSProperties = { padding: 3, border: 'none', borderRadius: RADIUS.SM };
+const ICON_SLOT_SIZE = 24;
 
-/** One row of the Indicators popup: checkbox, name, copies count, add-another and settings buttons. */
-function IndicatorRow({ ind, onOpenSettings }: { ind: ChartIndicator; onOpenSettings: () => void }) {
+/** Fixed-size spot for one row icon (empty when the row has no such action). */
+function IconSlot({ children }: { children?: React.ReactNode }) {
+  return <span className="flex items-center justify-center" style={{ width: ICON_SLOT_SIZE, height: ICON_SLOT_SIZE }}>{children}</span>;
+}
+
+/**
+ * One row of the Indicators popup. Click the row to add the indicator (studies:
+ * each click adds another copy) or, for the chart's built-in ones (Market Depth,
+ * Bid/Ask, Volume), to turn it on / off. Indicators on the chart have an orange
+ * name. Hover shows + (add another) and a bin (removes every copy); settings
+ * open from the indicator's row in the chart legend;
+ * each icon has a fixed slot, so the icons line up on every row.
+ */
+function IndicatorRow({ ind }: { ind: ChartIndicator }) {
+  const isStudy = !!ind.addAnother;
+  const onRowClick = () => (isStudy ? ind.addAnother?.() : ind.setEnabled(!ind.enabled));
+  const stop = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn(); };
+
   return (
-    <div className="group flex items-center hover:bg-(--color-hover-soft) transition-colors rounded-lg" style={{ padding: '7px 12px' }}>
-      <Checkbox checked={ind.enabled} onChange={ind.setEnabled} />
-      <span
-        className="flex-1 text-[13px] text-(--color-text) cursor-pointer select-none"
-        style={{ marginLeft: 10 }}
-        onClick={() => ind.setEnabled(!ind.enabled)}
-      >
+    <div
+      className="group flex items-center transition-colors rounded-lg cursor-pointer select-none hover:bg-(--color-hover-soft)"
+      style={{ padding: '7px 12px', minHeight: 36 }}
+      title={isStudy ? 'Add to chart' : ind.enabled ? 'Remove from chart' : 'Add to chart'}
+      onClick={onRowClick}
+    >
+      <span className={`flex-1 text-[13px] ${ind.enabled ? SELECTED_TEXT : 'text-(--color-text)'}`}>
         {ind.label}
         {(ind.count ?? 0) > 1 && <span className="text-(--color-text-muted)" style={{ marginLeft: 6 }}>×{ind.count}</span>}
       </span>
 
-      {ind.color && (
-        <div style={{ width: 12, height: 12, borderRadius: RADIUS.SM, flexShrink: 0, background: ind.color, border: '1px solid var(--color-border)', marginRight: 8 }} />
-      )}
-
-      {ind.enabled && ind.addAnother && (
-        <Button variant="ghost" style={ROW_ICON_BUTTON} className="invisible group-hover:visible" title="Add another" onClick={(e) => { e.stopPropagation(); ind.addAnother?.(); }}>
-          <PlusIcon size={13} />
-        </Button>
-      )}
-
-      {ind.openSettings && (
-        <Button variant="ghost" style={ROW_ICON_BUTTON} title="Settings" onClick={(e) => { e.stopPropagation(); onOpenSettings(); }}>
-          <ChartSettingsIcon size={15} />
-        </Button>
-      )}
+      <span className="flex items-center gap-0.5">
+        <IconSlot>
+          {isStudy && (
+            <Button variant="ghost" style={ROW_ICON_BUTTON} className="invisible group-hover:visible" title="Add another" onClick={stop(() => ind.addAnother?.())}>
+              <PlusIcon size={13} />
+            </Button>
+          )}
+        </IconSlot>
+        <IconSlot>
+          {ind.enabled && (
+            <Button variant="ghost" tone="danger" style={ROW_ICON_BUTTON} className="invisible group-hover:visible" title={(ind.count ?? 0) > 1 ? 'Remove all from chart' : 'Remove from chart'} onClick={stop(() => ind.setEnabled(false))}>
+              <TrashIcon size={15} />
+            </Button>
+          )}
+        </IconSlot>
+      </span>
     </div>
   );
 }

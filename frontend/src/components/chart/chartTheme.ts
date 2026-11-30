@@ -55,6 +55,10 @@ export const PRICE_SCALE_FONT_SIZE = 12;
 /** Pixel height of a standard LWC price-axis label (font + 4px top/bottom padding). */
 export const PRICE_AXIS_LABEL_H = PRICE_SCALE_FONT_SIZE + 8;
 
+/** Divider between the price chart and indicator panes. */
+const PANE_SEPARATOR_COLOR = '#1a1d26';
+const PANE_SEPARATOR_HOVER_COLOR = 'rgba(120, 123, 134, 0.25)';
+
 export const CHART_OPTIONS: DeepPartial<ChartOptions> = {
   autoSize: true,
   layout: {
@@ -63,7 +67,8 @@ export const CHART_OPTIONS: DeepPartial<ChartOptions> = {
     fontSize: PRICE_SCALE_FONT_SIZE,
     fontFamily: FONT_FAMILY,
     // Dividers between the price chart and indicator panes (RSI, MACD...)
-    panes: { separatorColor: COLOR_BORDER, separatorHoverColor: COLOR_BORDER },
+    // Kept subtle (like TradingView): a faint line, a bit brighter on hover to show it can be dragged
+    panes: { separatorColor: PANE_SEPARATOR_COLOR, separatorHoverColor: PANE_SEPARATOR_HOVER_COLOR },
   },
   grid: {
     vertLines: { visible: false },

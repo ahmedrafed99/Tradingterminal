@@ -850,7 +850,7 @@
     {
       "name": "TechnicalIndicators",
       "description": "Library of 30 technical studies (MA/EMA/BB/RSI/MACD/Stoch/ATR...) per chart: catalog-driven compute, drawn as chart series (overlays on price pane, oscillators in own panes), legend + settings dialog. Docs: docs/shared/candlestick-chart/indicators/studies/",
-      "keywords": ["indicators", "studies", "study", "technical indicator", "moving average", "sma", "ema", "wma", "hma", "vwap", "bollinger", "keltner", "donchian", "envelopes", "parabolic sar", "supertrend", "rsi", "macd", "stochastic", "stoch rsi", "cci", "williams", "roc", "momentum", "adx", "dmi", "awesome oscillator", "obv", "mfi", "cmf", "atr", "volatility", "indicator pane", "study settings", "add another indicator"],
+      "keywords": ["indicators", "studies", "study", "technical indicator", "moving average", "sma", "ema", "wma", "hma", "vwap", "bollinger", "keltner", "donchian", "envelopes", "parabolic sar", "supertrend", "rsi", "macd", "stochastic", "stoch rsi", "cci", "williams", "roc", "momentum", "adx", "dmi", "awesome oscillator", "obv", "mfi", "cmf", "atr", "volatility", "indicator pane", "study settings", "add another indicator", "pane legend", "indicator values", "double-click indicator", "pane separator"],
       "files": [
         "frontend/src/components/chart/indicators/studies/catalog.ts",
         "frontend/src/components/chart/indicators/studies/math.ts",
@@ -861,13 +861,19 @@
         "frontend/src/components/chart/indicators/IndicatorLegend.tsx",
         "frontend/src/components/chart/ChartToolbar.tsx",
         "frontend/src/components/chart/CandlestickChart.tsx",
-        "frontend/src/store/slices/chartPanesSlice.ts"
+        "frontend/src/store/slices/chartPanesSlice.ts",
+        "frontend/src/components/chart/indicators/studies/studyLegendStore.ts",
+        "frontend/src/components/chart/hooks/useChartInteraction.ts",
+        "frontend/src/components/icons/ChartSettingsIcon.tsx"
       ],
       "notes": [
         "add a study = one entry in STUDIES (catalog.ts); popup/legend/settings/renderer read from it",
         "StudiesController: computes over full refs.bars, draws only the rendered window (windowStartSec..replay endSec); recompute triggered by a fingerprint check in a sync primitive on the candle series; live ticks use series.update on the last point (throttled 250ms)",
         "pane studies get panes 1..N in add order; main pane stretch 4",
-        "settings open via OPEN_STUDY_SETTINGS_EVENT, handled by IndicatorsPopover"
+        "settings open via OPEN_STUDY_SETTINGS_EVENT, handled by IndicatorsPopover",
+        "legend values + pane tops flow controller -> StudyLegendStore -> IndicatorLegend / StudyPaneLegends (useSyncExternalStore)",
+        "double-click: own hit test (|line y - cursor y| <= 6px on pane 0, whole pane for pane studies); useChartInteraction skips chart settings via refs.studies.isOverStudyLine()",
+        "pane scale: autoscaleInfoProvider widens to include def.levels"
       ]
     }
   ]
