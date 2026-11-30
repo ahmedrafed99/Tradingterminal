@@ -92,7 +92,7 @@ export function useChartWidgets(
     const fmt = (v: number) => nf.format(v);
 
     // Pre-create spans once instead of rebuilding DOM via innerHTML every frame
-    const makeLabel = (text: string) => { const spanEl = document.createElement('span'); spanEl.style.color = COLOR_TEXT; spanEl.textContent = text; return spanEl; };
+    const makeLabel = (text: string) => { const spanEl = document.createElement('span'); spanEl.style.color = COLOR_TEXT; spanEl.style.marginRight = '2px'; spanEl.textContent = text; return spanEl; };
     const makeVal = () => { const spanEl = document.createElement('span'); return spanEl; };
     const oSpan = makeVal(); const hSpan = makeVal(); const lSpan = makeVal(); const cSpan = makeVal(); const chgSpan = makeVal(); const pctSpan = makeVal();
     el.textContent = '';
