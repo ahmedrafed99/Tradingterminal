@@ -28,6 +28,7 @@ import drawingRoutes from './routes/drawingRoutes';
 import blacklistRoutes from './routes/blacklistRoutes';
 import lockoutRoutes from './routes/lockoutRoutes';
 import logRoutes from './routes/logRoutes';
+import partnerRoutes from './routes/partnerRoutes';
 import backtestRoutes from './routes/backtestRoutes';
 import liveStrategyRoutes from './routes/liveStrategyRoutes';
 import * as liveStrategyManager from './services/liveStrategyManager';
@@ -74,7 +75,9 @@ const ALLOWED_ORIGINS = new Set<string>(
   [
     ...(process.env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     originOf(process.env.APP_URL),
+    originOf(process.env.WEBSITE_URL),
     IS_PROD ? null : 'http://localhost:5173',
+    IS_PROD ? null : 'http://localhost:8080', // public website (website/) served locally
   ].filter((o): o is string => !!o),
 );
 
@@ -157,7 +160,8 @@ for (const p of [
 // ---------------------------------------------------------------------------
 // REST routes
 //
-// Open to guests:     /identity (sign-in), /public (view-only exchange data), /news, /holidays
+// Open to guests:     /identity (sign-in), /public (view-only exchange data), /news, /holidays,
+//                     /partners (public website's "list your exchange" form)
 // Signed-in users:    everything about their own broker connections and data
 // Admins only:        server-wide tools (candle database, backtests, live strategies)
 // ---------------------------------------------------------------------------
@@ -165,6 +169,7 @@ app.use('/identity', identityRoutes);
 app.use('/public', publicMarketRoutes);
 app.use('/news', newsRoutes);
 app.use('/holidays', holidayRoutes);
+app.use('/partners', partnerRoutes);
 
 app.use('/auth', requireUser, authRoutes);
 app.use('/accounts', requireUser, accountRoutes);

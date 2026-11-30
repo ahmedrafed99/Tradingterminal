@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ChartingScope: every market, one terminal</title>
+  <meta name="description" content="Chart crypto and futures from every major exchange in one terminal. No sign-up needed to start. Exchanges and brokers: list your markets." />
+  <meta name="theme-color" content="#050506" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="config.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav__inner">
+      <a class="logo" href="#top"><img src="favicon.svg" alt="" width="26" height="26" /><span data-brand>ChartingScope</span></a>
+      <nav class="nav__links" aria-label="Sections">
+        <a href="#product">Product</a>
+        <a href="#markets">Markets</a>
+        <a href="#partners">For exchanges</a>
+      </nav>
+      <a class="btn btn--light btn--sm" data-app-link href="#">Open terminal</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="wrap hero__copy">
+        <p class="pill"><span class="pill__dot"></span><span>Live data from <span data-exchange-count>7</span> venues, free to watch</span></p>
+        <h1>Every market<br />One terminal</h1>
+        <p class="lede">Chart Binance, Bybit, OKX, Coinbase, Kraken, Hyperliquid and CME futures side by side. Draw, plan and trade from the chart, with no sign-up needed to start.</p>
+        <div class="actions">
+          <a class="btn btn--light" data-app-link href="#">Open the terminal</a>
+          <a class="btn btn--outline" href="#partners">List your exchange</a>
+        </div>
+      </div>
+      <div class="wrap">
+        <figure class="shot shot--hero">
+          <img src="assets/terminal.webp" width="1600" height="900" alt="The terminal showing a live Binance BTC perpetual chart with the watchlist panel" />
+        </figure>
+      </div>
+    </section>
+
+    <!-- Venue strip -->
+    <section class="strip" id="markets" aria-label="Connected venues">
+      <div class="wrap">
+        <p class="strip__label">Live market data from</p>
+        <ul class="strip__list" data-venue-strip></ul>
+      </div>
+    </section>
+
+    <!-- Feature: layouts -->
+    <section class="feature" id="product">
+      <div class="wrap">
+        <header class="feature__head">
+          <h2>Up to 16 charts<br />One screen</h2>
+          <p>Mix exchanges, symbols and timeframes in a single layout. Sync the symbol, interval, crosshair or time across every pane, then save the layout and share it with a link.</p>
+        </header>
+        <div class="feature__media feature__media--pair">
+          <figure class="shot"><img src="assets/layout-4.webp" width="1600" height="900" alt="Four live charts in a two-by-two layout" loading="lazy" /></figure>
+          <figure class="shot shot--float"><img src="assets/layout-picker.webp" width="380" height="617" alt="Layout picker with 1 to 16 chart grids and sync switches" loading="lazy" /></figure>
+        </div>
+        <ul class="ticks">
+          <li><b>40+ layouts</b><span>From 1 to 16 charts</span></li>
+          <li><b>Synced panes</b><span>Symbol, interval, crosshair, time</span></li>
+          <li><b>Saved templates</b><span>Autosave, default, share link</span></li>
+          <li><b>Chart data export</b><span>Download any chart's candles</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Feature: search -->
+    <section class="feature feature--split">
+      <div class="wrap split">
+        <header class="feature__head">
+          <h2>Every exchange<br />One search</h2>
+          <p>Find any perpetual, spot pair or futures contract across every connected venue from a single search. Filter by market type or exchange, and star symbols into your watchlist with live prices.</p>
+          <a class="link" data-app-link href="#">Try the search →</a>
+        </header>
+        <figure class="shot shot--tall"><img src="assets/symbol-search.webp" width="620" height="810" alt="Symbol search listing BTC perpetuals on Binance, Bybit, OKX and Hyperliquid" loading="lazy" /></figure>
+      </div>
+    </section>
+
+    <!-- Feature grid -->
+    <section class="feature">
+      <div class="wrap">
+        <header class="feature__head feature__head--center">
+          <h2>Built for active traders</h2>
+          <p>Everything you need to go from idea to order without leaving the chart.</p>
+        </header>
+        <div class="grid">
+          <article class="tile">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M7 14l4-4 3 3 5-6" /></svg>
+            <h3>Trade from the chart</h3>
+            <p>Place orders from the price scale, drag them to modify, and let stop-loss and take-profit brackets place themselves on fill.</p>
+          </article>
+          <article class="tile">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0" /></svg>
+            <h3>Server-side alerts</h3>
+            <p>Price-cross and candle-close alerts keep running after you close the tab. Toast, sound or desktop notification.</p>
+          </article>
+          <article class="tile">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M10 20V4M15 20v-7M20 20v-4" /></svg>
+            <h3>Strategy Lab</h3>
+            <p>Backtest scripted strategies on tick-accurate data and stream every trade onto the chart.</p>
+          </article>
+          <article class="tile">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="3" /><circle cx="17" cy="9" r="3" /><path d="M2.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M13.5 15c1-.4 2.2-.5 3.5-.5 2.5 0 4.2 1.5 5 4.5" /></svg>
+            <h3>Shared analyses</h3>
+            <p>Share drawings with viewers or editors and work on the same chart together, live.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Partners -->
+    <section class="partners" id="partners">
+      <div class="wrap">
+        <header class="feature__head feature__head--center">
+          <p class="eyebrow">For exchanges & brokers</p>
+          <h2>Offer your markets<br />to active traders</h2>
+          <p>We integrate your market data, and trading if you want it, so traders can chart your instruments next to the venues they already use.</p>
+        </header>
+
+        <div class="offer">
+          <article class="offer__card">
+            <h3>Market data listing</h3>
+            <p>Your public prices and candles appear in the terminal for everyone, with no account needed. The fastest way to put your symbols in front of traders.</p>
+            <ul><li>Symbol search and watchlists</li><li>Multi-chart layouts</li><li>Live candles and trades</li></ul>
+          </article>
+          <article class="offer__card">
+            <h3>Full trading integration</h3>
+            <p>Your users connect their account and trade straight from the chart, through your existing API.</p>
+            <ul><li>Orders and brackets from the chart</li><li>Positions and P&amp;L panels</li><li>Server-side protective orders</li></ul>
+          </article>
+        </div>
+
+        <div class="contact">
+          <div class="contact__steps">
+            <h3>How it works</h3>
+            <ol>
+              <li><b>Send the form.</b> We reply within a few business days.</li>
+              <li><b>We build the integration.</b> Market data first, trading after if you want it.</li>
+              <li><b>Go live.</b> Your symbols show up in search, watchlists and layouts.</li>
+            </ol>
+          </div>
+
+          <div class="formcard">
+            <form class="form" data-partner-form novalidate>
+              <h3>List your exchange</h3>
+              <div class="row">
+                <label class="field"><span>Company</span><input name="company" required maxlength="120" autocomplete="organization" /></label>
+                <label class="field"><span>Website</span><input name="website" maxlength="300" inputmode="url" placeholder="https://" autocomplete="url" /></label>
+              </div>
+              <div class="row">
+                <label class="field"><span>Your name</span><input name="name" required maxlength="120" autocomplete="name" /></label>
+                <label class="field"><span>Work email</span><input name="email" type="email" required maxlength="200" autocomplete="email" /></label>
+              </div>
+              <fieldset class="field"><legend>What do you operate?</legend><div class="chips" data-chips="venueType"></div></fieldset>
+              <fieldset class="field"><legend>What would you like to list?</legend><div class="chips" data-chips="interest"></div></fieldset>
+              <label class="field"><span>Anything else? <i>optional</i></span><textarea name="message" rows="4" maxlength="4000" placeholder="Markets, API docs, timeline…"></textarea></label>
+              <label class="trap" aria-hidden="true">Leave empty <input name="trap" tabindex="-1" autocomplete="off" /></label>
+              <p class="form__error" role="alert" data-form-error></p>
+              <button class="btn btn--light btn--block" type="submit"><span>Send request</span><span class="spinner" aria-hidden="true"></span></button>
+            </form>
+            <div class="sent" data-sent hidden>
+              <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" /><path d="M15 24.5l6 6 12-13" /></svg>
+              <h3>Request received</h3>
+              <p>Thanks. We'll reply to <strong data-sent-email></strong> within a few business days.</p>
+              <button class="btn btn--outline" type="button" data-send-another>Send another</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Closing CTA -->
+    <section class="cta">
+      <div class="wrap">
+        <h2>Start charting in seconds</h2>
+        <p>Free to watch every market. No account, no download.</p>
+        <a class="btn btn--light" data-app-link href="#">Open the terminal</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer__inner">
+      <a class="logo logo--sm" href="#top"><img src="favicon.svg" alt="" width="20" height="20" /><span data-brand>ChartingScope</span></a>
+      <nav class="footer__links" aria-label="Footer">
+        <a href="#product">Product</a><a href="#markets">Markets</a><a href="#partners">For exchanges</a><a data-app-link href="#">Open terminal</a>
+      </nav>
+      <p class="footer__legal">Charts are for information only and are not investment advice. Trading involves risk. © <span data-year></span> <span data-brand>ChartingScope</span>.</p>
+    </div>
+  </footer>
+
+  <script src="main.js"></script>
+</body>
+</html>

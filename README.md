@@ -90,6 +90,7 @@ docs/
 | User accounts: sign-up, sign-in, Google, email confirmation, password reset | `docs/shared/accounts/` |
 | Enabling Google sign-in / real email / running accounts locally | `docs/shared/accounts/` → Running locally |
 | Guest vs signed-in vs Pro: tiers, limits, sign-up popup timing, enforcement plan (design page, open `index.html`) | `docs/shared/access-tiers/index.html` |
+| Public website (ChartingScope marketing site, `website/`) + "List your exchange" form (saved + emailed) | `docs/shared/website/` |
 | Going live: hosting setup + pre-launch checklist | `docs/deployment-checklist.md` (what to build: `DEPLOYMENT_PLAN.md`) |
 | ProjectX connection / API credentials       | `docs/futures/api-settings/` |
 | **Backtesting** | |
