@@ -33,6 +33,7 @@ export function useMarketDepth(
   const domBarOffset = dom.barOffset;
   const domBarLength = dom.barLength;
   const bidAskEnabled = pane?.bidAskEnabled ?? false;
+  const volumeEnabled = pane?.volumeEnabled ?? false;
 
   // -- Market depth subscription (always active when connected+contract) --
   // Depth data feeds both the Market Depth indicator and FRVP drawings — decouple from domEnabled.
@@ -144,6 +145,11 @@ export function useMarketDepth(
   useEffect(() => {
     refs.bidAskPrimitive.current?.setEnabled(bidAskEnabled);
   }, [bidAskEnabled]);
+
+  // -- Volume histogram enabled sync --
+  useEffect(() => {
+    refs.volumePrimitive.current?.setEnabled(volumeEnabled);
+  }, [volumeEnabled]);
 
   // -- Market depth hover tracking (crosshair move feeds hover price to primitive) --
   useEffect(() => {

@@ -37,6 +37,10 @@ interface CustomSelectProps {
   footer?: React.ReactNode;
   /** Selected row look: 'orange' (app default) or 'inverted' (white bg, dark text — timeframe selector only). */
   selectedStyle?: 'orange' | 'inverted';
+  /** Outline around the trigger (default true). False = plain text + caret, for toolbars. */
+  bordered?: boolean;
+  /** Down-arrow after the value (default true). False when the context already makes it clearly a menu. */
+  showCaret?: boolean;
 }
 
 export function CustomSelect({
@@ -57,6 +61,8 @@ export function CustomSelect({
   renderItem,
   footer,
   selectedStyle = 'orange',
+  bordered = true,
+  showCaret = true,
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -112,7 +118,7 @@ export function CustomSelect({
           width: '100%',
           background: bg,
           color: 'var(--color-text)',
-          border: '1px solid var(--color-border)',
+          border: bordered ? '1px solid var(--color-border)' : '1px solid transparent',
           borderRadius: RADIUS.XL,
           padding: btnPadding,
           fontSize: btnFontSize,
@@ -126,13 +132,15 @@ export function CustomSelect({
           textAlign: 'left',
         }}
         title={title}
-        onMouseEnter={(e) => { if (!disabled) e.currentTarget.style.borderColor = 'var(--color-text-dim)'; }}
-        onMouseLeave={(e) => { if (!disabled) e.currentTarget.style.borderColor = 'var(--color-border)'; }}
+        // Borderless triggers (toolbars) show the standard soft hover fill instead of a border highlight
+        className={bordered ? undefined : 'hover:bg-(--color-hover-soft)!'}
+        onMouseEnter={(e) => { if (!disabled && bordered) e.currentTarget.style.borderColor = 'var(--color-text-dim)'; }}
+        onMouseLeave={(e) => { if (!disabled && bordered) e.currentTarget.style.borderColor = 'var(--color-border)'; }}
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
           {selected?.label ?? value}
         </span>
-        <ChevronDown size={8} className={`opacity-50 shrink-0 transition-transform${open ? ' rotate-180' : ''}`} />
+        {showCaret && <ChevronDown size={8} className={`opacity-50 shrink-0 transition-transform${open ? ' rotate-180' : ''}`} />}
       </button>
       {open && dropPos && (
         <div

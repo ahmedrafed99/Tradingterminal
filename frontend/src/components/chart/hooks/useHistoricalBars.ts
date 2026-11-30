@@ -13,18 +13,17 @@ import {
   computeStartTime,
   getCandlePeriodSeconds,
   floorToCandlePeriod,
-  generateWhitespace,
 } from '../barUtils';
 import type { ChartRefs, ChartId } from './types';
 import { debugLog } from '../../../utils/debugLog';
 import { instrumentKeyOf } from '../../../analyses/analysisScope';
 import { buildVolumeAtPrice } from '../drawings/frvpRangeVolume';
 import { earliestTimeOfDrawings } from '../drawings/drawingTimes';
-import { expandWindowStart, initialWindowStart, nextChartFrame, windowCandles } from '../barWindow';
+import { expandWindowStart, initialWindowStart, nextChartFrame, replayEndSec, setFutureWhitespace, windowCandles } from '../barWindow';
 import { barsCacheKey, getLiveBars, getSnapshot, hasCachedBars, registerLiveBars, setSnapshot } from '../sharedBarsCache';
 import { loadPersistedBars, persistBars } from '../persistentBarsCache';
 import type { BacktestConfig } from '../CandlestickChart';
-import { getSchedule, isTimestampInCMETradingSession, getCurrentSessionStartSec } from '../../../utils/marketHours';
+import { getSchedule, getCurrentSessionStartSec } from '../../../utils/marketHours';
 
 /** Extra bars rendered beyond a restored scroll offset — roughly a wide screen of candles. */
 const SCROLL_RESTORE_MARGIN_BARS = 500;
@@ -293,7 +292,7 @@ export function useHistoricalBars(
         // Network history is only fetched once the window already covers every loaded
         // bar, so the window now starts at the oldest fetched bar.
         refs.windowStartSec.current = Math.floor(new Date(filtered[0].t).getTime() / 1000);
-        refs.series.current!.setData(windowCandles(allBars, refs.windowStartSec.current));
+        refs.series.current!.setData(windowCandles(allBars, refs.windowStartSec.current, replayEndSec(refs)));
         persistBars(tfKey, allBars);
 
         if (visibleRange) {
@@ -496,15 +495,8 @@ export function useHistoricalBars(
         const candles = windowCandles(sorted, refs.windowStartSec.current);
 
         const periodSec = getCandlePeriodSeconds(timeframe);
-        const TARGET_FUTURE_SECS = 90 * 86400;
-        const wsCount = Math.min(2000, Math.max(50, Math.ceil(TARGET_FUTURE_SECS / periodSec)));
-
         const lastTime = candles.length > 0 ? (candles[candles.length - 1].time as number) : 0;
-        // Tick bars have no fixed period — skip whitespace (bars don't land on regular intervals)
-        if (periodSec > 0 && lastTime > 0 && refs.whitespaceSeries.current) {
-          const wsFilter = contract?.marketType === 'futures' ? isTimestampInCMETradingSession : undefined;
-          refs.whitespaceSeries.current.setData(generateWhitespace(lastTime, periodSec, wsCount, wsFilter));
-        }
+        setFutureWhitespace(refs, lastTime, periodSec, contract?.marketType);
 
         debugLog.log('load-bars-setData', {
           tf: `${timeframe.unitNumber}${['','s','m','h','d','w','mo','tick'][timeframe.unit] ?? '?'}`,
@@ -673,7 +665,7 @@ export function useHistoricalBars(
             if (newStart === null) { loadOlder(); return; }
             const visibleRange = chart.timeScale().getVisibleRange();
             refs.windowStartSec.current = newStart;
-            series.setData(windowCandles(refs.bars.current, newStart));
+            series.setData(windowCandles(refs.bars.current, newStart, replayEndSec(refs)));
             if (visibleRange) chart.timeScale().setVisibleRange(visibleRange);
           };
           chart.timeScale().subscribeVisibleLogicalRangeChange(onRangeChange);

@@ -16,6 +16,7 @@ import { registerChart, unregisterChart } from './screenshot/chartRegistry';
 import { TradeZonePrimitive } from './TradeZonePrimitive';
 import { MarketDepthPrimitive } from './MarketDepthPrimitive';
 import { BidAskPrimitive } from './BidAskPrimitive';
+import { VolumePrimitive } from './VolumePrimitive';
 import { NewsEventsPrimitive } from './primitives/NewsEventsPrimitive';
 import type { PriceLevelPrimitive } from './primitives/PriceLevelPrimitive';
 import { getPriceScaleWidth, snapToTickSize } from './barUtils';
@@ -23,8 +24,13 @@ import { ensureWindowCovers } from './barWindow';
 import { useChartWidgets } from './hooks/useChartWidgets';
 import { useBacktestTradeMarkers } from './hooks/useBacktestTradeMarkers';
 import { useChartBars } from './hooks/useChartBars';
+import { useBarReplay } from './replay/useBarReplay';
+import { BarReplayOverlay } from './replay/BarReplayOverlay';
 import { useChartDrawings } from './hooks/useChartDrawings';
 import { AnalysisLabel } from '../analyses/AnalysisLabel';
+import { IndicatorLegend } from './indicators/IndicatorLegend';
+import { StudiesController } from './indicators/studies/StudiesController';
+import { useChartStudies } from './indicators/studies/useChartStudies';
 import { useChartContextMenu } from './hooks/useChartContextMenu';
 import { ChartContextMenu, type ChartMenuAlert } from './ChartContextMenu';
 import { useAlertLines, formatAlertPrice } from './hooks/useAlertLines';
@@ -97,6 +103,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   const dataMapRef = useRef<Map<number, number>>(new Map());
   const barsRef = useRef<Bar[]>([]);
   const windowStartSecRef = useRef(0);
+  const replayRef = useRef<{ endSec: number } | null>(null);
   // Persistent P&L cache — survives overlay effect rebuilds so labels never flash $0
   const lastPnlCache = useRef<{ text: string; bg: string }>({ text: '', bg: '' });
   const drawingsPrimitiveRef = useRef<DrawingsPrimitive | null>(null);
@@ -107,7 +114,9 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   const tradeZonePrimitiveRef = useRef<TradeZonePrimitive | null>(null);
   const domPrimitiveRef = useRef<MarketDepthPrimitive | null>(null);
   const bidAskPrimitiveRef = useRef<BidAskPrimitive | null>(null);
+  const volumePrimitiveRef = useRef<VolumePrimitive | null>(null);
   const newsEventsPrimitiveRef = useRef<NewsEventsPrimitive | null>(null);
+  const studiesRef = useRef<StudiesController | null>(null);
   const ohlcRef = useRef<HTMLDivElement>(null);
   const instrumentLabelRef = useRef<HTMLDivElement>(null);
   const qoHoveredRef = useRef(false);
@@ -160,6 +169,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
     dataMap: dataMapRef,
     bars: barsRef,
     windowStartSec: windowStartSecRef,
+    replay: replayRef,
     drawingsPrimitive: drawingsPrimitiveRef,
     countdown: countdownRef,
     crosshairLabel: crosshairLabelRef,
@@ -167,6 +177,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
     tradeZonePrimitive: tradeZonePrimitiveRef,
     domPrimitive: domPrimitiveRef,
     bidAskPrimitive: bidAskPrimitiveRef,
+    volumePrimitive: volumePrimitiveRef,
     newsEventsPrimitive: newsEventsPrimitiveRef,
     ohlc: ohlcRef,
     instrumentLabel: instrumentLabelRef,
@@ -256,6 +267,21 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
     series.attachPrimitive(bidAskPrimitive);
     bidAskPrimitiveRef.current = bidAskPrimitive;
 
+    // Attach volume primitive — histogram along the bottom, reads live bars at draw time
+    const volumePrimitive = new VolumePrimitive(() => barsRef.current, () => replayRef.current?.endSec ?? Infinity);
+    series.attachPrimitive(volumePrimitive);
+    volumePrimitiveRef.current = volumePrimitive;
+
+    // Technical indicators (studies): own series/panes, recomputed when the bars change
+    const studies = new StudiesController(chart, {
+      getBars: () => barsRef.current,
+      getWindowStartSec: () => windowStartSecRef.current,
+      getEndSec: () => replayRef.current?.endSec ?? Infinity,
+      getMainPriceFormat: () => series.options().priceFormat,
+    });
+    series.attachPrimitive(studies.createSyncPrimitive());
+    studiesRef.current = studies;
+
     // Attach news events primitive — calendar markers at bottom of chart
     const newsEventsPrimitive = new NewsEventsPrimitive();
     series.attachPrimitive(newsEventsPrimitive);
@@ -308,6 +334,8 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       // 1-second timer would keep asking the removed chart to redraw forever
       // ("Object is disposed" every second, per removed chart). Detach it first.
       series.detachPrimitive(countdown);
+      studies.dispose();
+      studiesRef.current = null;
       chart.remove();
       chartRef.current = null;
       onChartInstanceChangeRef.current?.();
@@ -319,6 +347,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       tradeZonePrimitiveRef.current = null;
       domPrimitiveRef.current = null;
       bidAskPrimitiveRef.current = null;
+      volumePrimitiveRef.current = null;
       newsEventsPrimitiveRef.current = null;
       el.removeEventListener('mousedown', onSelectClick);
     };
@@ -328,6 +357,8 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   const { showScrollBtn, scrollBtnPos } = useChartWidgets(refs, contract, timeframe, chartId);
   useBacktestTradeMarkers(refs, chartId);
   const { loading, error } = useChartBars(refs, chartId, contract, timeframe, backtestConfig);
+  const replay = useBarReplay(refs, chartId, contract, timeframe);
+  useChartStudies(studiesRef, chartId);
 
   const analysisId = useChartDrawings(refs, contract, chartId);
   useNewsEvents(refs, contract, analysisId);
@@ -516,6 +547,8 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
          </div>
           {/* Analysis name, under the instrument */}
           {chartId !== 'backtest' && <AnalysisLabel chartIndex={chartId} contract={contract} analysisId={analysisId} />}
+          {/* Indicators on this chart, under the instrument */}
+          {chartId !== 'backtest' && <IndicatorLegend chartIndex={chartId} />}
         </div>
       )}
       {priceLimitBlocked && chartId !== 'backtest' && (
@@ -614,6 +647,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
           <line x1="11" y1="2" x2="11" y2="12" stroke="var(--color-text)" strokeWidth="2" strokeLinecap="round"/>
         </svg>
       </button>
+      <BarReplayOverlay chartRef={chartRef} replay={replay} />
       <DrawingEditToolbar contractId={contract ? String(contract.id) : undefined} analysisId={analysisId} containerRef={containerRef} />
       <ChartSettingsButton chartRef={chartRef} containerRef={containerRef} viewOnly={viewOnly} />
       {menuState && (

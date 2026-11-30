@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { IChartApi } from 'lightweight-charts';
 import { ChartSettingsPopover } from './ChartSettingsPopover';
+import { ChartSettingsIcon } from '../icons/ChartSettingsIcon';
 import { OPEN_CHART_SETTINGS_EVENT, type ChartSettingsCategory } from './chartSettingsEvents';
 import { useStore } from '../../store/useStore';
 import { CHART_ICON_SIZE, FONT_FAMILY, FONT_SIZE, RADIUS, SHADOW, Z } from '../../constants/layout';
@@ -219,16 +220,7 @@ export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false }
         }}
         title="Chart settings"
       >
-        <svg width={CHART_ICON_SIZE} height={CHART_ICON_SIZE} viewBox="0 0 16 16" fill="none">
-          <polygon
-            points="8,1 13.66,4.25 13.66,11.75 8,15 2.34,11.75 2.34,4.25"
-            stroke="var(--color-text)"
-            strokeWidth="1.3"
-            strokeLinejoin="round"
-            fill="none"
-          />
-          <circle cx="8" cy="8" r="2.5" stroke="var(--color-text)" strokeWidth="1.3" fill="none" />
-        </svg>
+        <ChartSettingsIcon size={CHART_ICON_SIZE} className="text-(--color-text)" />
       </button>
 
       {open && (
@@ -345,17 +337,7 @@ export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false }
               whiteSpace: 'nowrap',
             }}
           >
-            {/* Gear icon */}
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
-              <polygon
-                points="8,1 13.66,4.25 13.66,11.75 8,15 2.34,11.75 2.34,4.25"
-                stroke="var(--color-text)"
-                strokeWidth="1.3"
-                strokeLinejoin="round"
-                fill="none"
-              />
-              <circle cx="8" cy="8" r="2.5" stroke="var(--color-text)" strokeWidth="1.3" fill="none" />
-            </svg>
+            <ChartSettingsIcon size={16} className="text-(--color-text)" />
             <span>More settings</span>
           </button>
         </div>

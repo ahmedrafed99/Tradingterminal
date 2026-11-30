@@ -8,11 +8,12 @@ import { marketDataService } from '../../../services/marketDataService';
 import { realtimeService, type GatewayQuote, type MarketTick } from '../../../services/realtimeService';
 import {
   sortBarsAscending,
+  barToCandle,
   getCandlePeriodSeconds,
   floorToCandlePeriod,
 } from '../barUtils';
 import type { ChartRefs } from './types';
-import { windowCandles } from '../barWindow';
+import { replayEndSec, windowCandles } from '../barWindow';
 import { debugLog } from '../../../utils/debugLog';
 import type { BacktestConfig } from '../CandlestickChart';
 import { getSchedule } from '../../../utils/marketHours';
@@ -61,6 +62,20 @@ export function useRealtimeQuotes(
     let quoteRafId = 0;
     let isBackfilling = false;
 
+    // Live bars and the live price label are drawn only when no bar replay runs on
+    // this chart; refs.bars / refs.lastBar keep tracking live data either way, so
+    // leaving the replay shows the up-to-date chart (see chart/replay/).
+    const replaying = () => refs.replay.current !== null;
+    function drawLiveBar(bar: CandlestickData<UTCTimestamp>) {
+      if (!replaying()) refs.series.current?.update(bar);
+    }
+    function showLivePrice(price: number, open: number | null) {
+      if (replaying()) return;
+      refs.countdown.current?.updatePrice(price, true);
+      if (open != null) refs.countdown.current?.setOpen(open);
+      refs.drawingsPrimitive.current?.setCountdownPrice(price, refs.countdown.current?.getTimerOffset() ?? 0);
+    }
+
     // Per-bar volume for FRVP range mode — accumulated from trade ticks, not quote volume.
     // Quote volume fields are unreliable (may include historical backfill batches on subscribe).
     let pendingBarVolume = 0;
@@ -100,15 +115,16 @@ export function useRealtimeQuotes(
           refs.dataMap.current.set(Math.floor(new Date(b.t).getTime() / 1000), b.c);
         }
         // Only the rendered window goes to the chart (see chart/barWindow.ts).
-        const mergedCandles = windowCandles(mergedBars, refs.windowStartSec.current);
+        const mergedCandles = windowCandles(mergedBars, refs.windowStartSec.current, replayEndSec(refs));
+        if (mergedCandles.length === 0) return;
 
         const visibleRange = refs.chart.current?.timeScale().getVisibleRange() ?? null;
         refs.series.current!.setData(mergedCandles);
         if (visibleRange) refs.chart.current?.timeScale().setVisibleRange(visibleRange);
 
-        if (pendingBar) refs.series.current!.update(pendingBar);
+        if (pendingBar) drawLiveBar(pendingBar);
 
-        const fetchedLast = mergedCandles[mergedCandles.length - 1];
+        const fetchedLast = barToCandle(mergedBars[mergedBars.length - 1]);
         if (!refs.lastBar.current || (fetchedLast.time as number) > (refs.lastBar.current.time as number)) {
           refs.lastBar.current = fetchedLast;
         }
@@ -120,7 +136,7 @@ export function useRealtimeQuotes(
     function flushQuote() {
       quoteRafId = 0;
       if (pendingBar && refs.series.current) {
-        refs.series.current.update(pendingBar);
+        drawLiveBar(pendingBar);
         refs.dataMap.current.set(pendingBar.time as number, pendingBar.close);
 
         // Keep refs.bars.current in sync (OHLCV) so range-mode FRVP builds correct volume maps.
@@ -139,11 +155,7 @@ export function useRealtimeQuotes(
           refs.drawingsPrimitive.current?.setBarsRef(bars);
         }
       }
-      if (pendingPrice != null) {
-        refs.countdown.current?.updatePrice(pendingPrice, true);
-        if (pendingBar) refs.countdown.current?.setOpen(pendingBar.open);
-        refs.drawingsPrimitive.current?.setCountdownPrice(pendingPrice, refs.countdown.current?.getTimerOffset() ?? 0);
-      }
+      if (pendingPrice != null) showLivePrice(pendingPrice, pendingBar?.open ?? null);
       pendingBar = null;
       pendingPrice = null;
     }
@@ -191,7 +203,7 @@ export function useRealtimeQuotes(
         // New candle period — flush the previous pending bar immediately
         // so it isn't lost when RAF is throttled (e.g. tab backgrounded)
         if (pendingBar && refs.series.current) {
-          refs.series.current.update(pendingBar);
+          drawLiveBar(pendingBar);
           refs.dataMap.current.set(pendingBar.time as number, pendingBar.close);
           // Sync final OHLC to refs.bars.current: the queued RAF for this bar may fire
           // after pendingBar is replaced by the new bar, leaving the cache with stale h/l/c.
@@ -275,7 +287,7 @@ export function useRealtimeQuotes(
             if (pendingBar) {
               cancelAnimationFrame(quoteRafId);
               quoteRafId = 0;
-              refs.series.current.update(pendingBar);
+              drawLiveBar(pendingBar);
               refs.dataMap.current.set(pendingBar.time as number, pendingBar.close);
               const bars = refs.bars.current;
               const lastB = bars[bars.length - 1];
@@ -292,7 +304,7 @@ export function useRealtimeQuotes(
               time: safeTime, open: tick.price, high: tick.price, low: tick.price, close: tick.price,
             };
             refs.lastBar.current = newBar;
-            refs.series.current.update(newBar);
+            drawLiveBar(newBar);
             refs.dataMap.current.set(safeTime, tick.price);
             refs.bars.current.push({ t: new Date(safeTime * 1000).toISOString(), o: tick.price, h: tick.price, l: tick.price, c: tick.price, v: 0 });
             refs.drawingsPrimitive.current?.setLastBarTime(safeTime);
@@ -327,9 +339,7 @@ export function useRealtimeQuotes(
             if (!quoteRafId) quoteRafId = requestAnimationFrame(flushQuote);
           }
 
-          refs.countdown.current?.updatePrice(tick.price, true);
-          if (refs.lastBar.current) refs.countdown.current?.setOpen(refs.lastBar.current.open);
-          refs.drawingsPrimitive.current?.setCountdownPrice(tick.price, refs.countdown.current?.getTimerOffset() ?? 0);
+          showLivePrice(tick.price, refs.lastBar.current?.open ?? null);
         }
         return;
       }
@@ -353,7 +363,7 @@ export function useRealtimeQuotes(
       if (document.hidden || !refs.series.current || cancelled || !getSchedule(contract?.marketType).isOpen()) return;
 
       if (pendingBar) {
-        refs.series.current.update(pendingBar);
+        drawLiveBar(pendingBar);
         refs.dataMap.current.set(pendingBar.time as number, pendingBar.close);
         pendingBar = null;
         pendingPrice = null;

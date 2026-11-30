@@ -32,6 +32,12 @@ export const SHORTCUT_DEFS: ShortcutDef[] = [
   { id: 'layout.save', label: 'Save layout', category: 'Layouts', defaults: [{ key: 's', ctrl: true }], rebindable: true },
   { id: 'layout.open', label: 'Open layout', category: 'Layouts', defaults: [{ key: '.' }], rebindable: true },
   { id: 'watchlist.open', label: 'Open watchlist', category: 'Watchlist', defaults: [{ key: 'w', shift: true }], rebindable: true },
+  { id: 'replay.start',       label: 'Start from the line', category: 'Bar replay', defaults: [{ key: 'Enter' }], rebindable: true },
+  { id: 'replay.playPause',   label: 'Play / pause',        category: 'Bar replay', defaults: [{ key: ' ' }], rebindable: true },
+  { id: 'replay.stepForward', label: 'Next bar',            category: 'Bar replay', defaults: [{ key: 'ArrowRight' }], rebindable: true },
+  { id: 'replay.stepBack',    label: 'Previous bar',        category: 'Bar replay', defaults: [{ key: 'ArrowLeft' }], rebindable: true },
+  { id: 'replay.faster',      label: 'Faster',              category: 'Bar replay', defaults: [{ key: 'ArrowUp' }], rebindable: true },
+  { id: 'replay.slower',      label: 'Slower',              category: 'Bar replay', defaults: [{ key: 'ArrowDown' }], rebindable: true },
 ];
 
 /** Default combos keyed by shortcut ID */

@@ -29,6 +29,7 @@ import { WatchlistImportModal } from '../components/watchlist/WatchlistImportMod
 import { IndicatorsPopover } from '../components/chart/ChartToolbar';
 import { ChartSettingsPopover } from '../components/chart/ChartSettingsPopover';
 import { MarketDepthSettingsPopover } from '../components/chart/toolbar/MarketDepthSettingsPopover';
+import { StudySettingsPopover } from '../components/chart/indicators/StudySettingsPopover';
 import { RectSettingsPopover } from '../components/chart/toolbar/RectSettingsPopover';
 import { FibSettingsPopover } from '../components/chart/toolbar/FibSettingsPopover';
 import { FRVPSettingsPopover } from '../components/chart/toolbar/FRVPSettingsPopover';
@@ -219,6 +220,14 @@ export function DialogGallery() {
           <Card name="Indicators" how="Toolbar → Indicators"><IndicatorsPopover defaultOpen /></Card>
           <Card name="Chart settings" how="Gear at the chart's bottom right"><ChartSettingsPopover onClose={noop} /></Card>
           <Card name="Market depth settings" how="Indicators → Market Depth → edit"><MarketDepthSettingsPopover onClose={noop} /></Card>
+          <Card name="Indicator settings" how="Indicator legend → settings (e.g. MACD)">
+            <StudySettingsPopover
+              chartIndex={0}
+              uid="sample-macd"
+              onClose={noop}
+              preview={{ uid: 'sample-macd', type: 'macd', params: { fast: 12, slow: 26, signal: 9, source: 'close' }, colors: {} }}
+            />
+          </Card>
           <Card name="Rectangle settings" how="Select a rectangle → settings"><RectSettingsPopover drawing={SAMPLE_RECT} onUpdate={noop} onClose={noop} /></Card>
           <Card name="Fibonacci settings" how="Select a fib → settings"><FibSettingsPopover fib={SAMPLE_FIB} drawingId="fib" updateDrawing={noop} onClose={noop} /></Card>
           <Card name="Volume profile settings" how="Select an FRVP → settings"><FRVPSettingsPopover frvp={SAMPLE_FRVP} drawingId="frvp" updateDrawing={noop} autoTickSize={0.1} onClose={noop} /></Card>

@@ -7,6 +7,7 @@ import { Checkbox } from '../shared/Checkbox';
 import { Popover } from '../shared/Popover';
 import { InstrumentSelectorPopover } from '../InstrumentSelectorPopover';
 import { SettingsIcon } from '../icons/SettingsIcon';
+import { ChartSettingsIcon } from '../icons/ChartSettingsIcon';
 import { AccountMenu } from '../auth/AccountMenu';
 import { getChartEntry, type ChartEntry, type ScreenshotOptions } from './screenshot/chartRegistry';
 import { addTimeBanner } from './screenshot/addTimeBanner';
@@ -20,9 +21,15 @@ import { MarketDepthSettingsPopover } from './toolbar/MarketDepthSettingsPopover
 import { LayoutPicker } from './toolbar/LayoutPicker';
 import { LayoutTemplatesMenu } from '../layoutTemplates/LayoutTemplatesMenu';
 import { useLayoutTemplatesAvailable } from '../../hooks/useLayoutTemplatesAvailable';
-import { selectActivePane,selectActiveTimeframe, selectVisibleChartCount } from '../../store/chartSelectors';
+import { selectActiveTimeframe, selectVisibleChartCount } from '../../store/chartSelectors';
 import type { Timeframe } from '../../store/useStore';
 import { SearchInput } from '../shared/SearchInput';
+import { useChartIndicators, OPEN_DOM_SETTINGS_EVENT, OPEN_STUDY_SETTINGS_EVENT, type StudySettingsTarget, type ChartIndicator } from './indicators/useChartIndicators';
+import { StudySettingsPopover } from './indicators/StudySettingsPopover';
+import { PlusIcon } from '../icons/PlusIcon';
+import { useReplayStore } from './replay/replayStore';
+import { Button } from '../shared/Button';
+import { SELECTED_COLOR } from '../../constants/styles';
 
 const SnapshotPreview = lazy(() => import('./screenshot/SnapshotPreview').then(m => ({ default: m.SnapshotPreview })));
 
@@ -30,20 +37,12 @@ const SnapshotPreview = lazy(() => import('./screenshot/SnapshotPreview').then(m
 /** Indicators button + popup. `defaultOpen` is for the dev dialog gallery. */
 export function IndicatorsPopover({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
   // Indicators apply to the selected chart
-  const domEnabled = useStore((s) => selectActivePane(s).dom.enabled);
-  const domColor = useStore((s) => selectActivePane(s).dom.color);
-  const bidAskEnabled = useStore((s) => selectActivePane(s).bidAskEnabled);
-  const setDomEnabled = (enabled: boolean) => {
-    const s = useStore.getState();
-    s.setChartDom(s.selectedChart, { enabled });
-  };
-  const setBidAskEnabled = (enabled: boolean) => {
-    const s = useStore.getState();
-    s.setChartBidAsk(s.selectedChart, enabled);
-  };
+  const selectedChart = useStore((s) => s.selectedChart);
+  const indicators = useChartIndicators(selectedChart);
 
   const [open, setOpen] = useState(defaultOpen);
   const [domSettingsOpen, setDomSettingsOpen] = useState(false);
+  const [studySettings, setStudySettings] = useState<StudySettingsTarget | null>(null);
   const [query, setQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -59,19 +58,26 @@ export function IndicatorsPopover({ defaultOpen = false }: { defaultOpen?: boole
   // Allow other parts of the app to open DOM settings directly
   useEffect(() => {
     const handler = () => setDomSettingsOpen(true);
-    window.addEventListener('open-dom-settings', handler);
-    return () => window.removeEventListener('open-dom-settings', handler);
+    window.addEventListener(OPEN_DOM_SETTINGS_EVENT, handler);
+    return () => window.removeEventListener(OPEN_DOM_SETTINGS_EVENT, handler);
   }, []);
 
-  // All indicators — easy to extend later
-  const ALL_INDICATORS = [
-    { id: 'market-depth',    label: 'Market Depth',      checked: domEnabled,    onChange: setDomEnabled,    color: domColor, hasSettings: true },
-    { id: 'bid-ask',         label: 'Bid/Ask Footprint',  checked: bidAskEnabled, onChange: setBidAskEnabled, color: null,     hasSettings: false },
-  ];
+  // Study settings (from the legend or this popup)
+  useEffect(() => {
+    const handler = (e: Event) => setStudySettings((e as CustomEvent<StudySettingsTarget>).detail);
+    window.addEventListener(OPEN_STUDY_SETTINGS_EVENT, handler);
+    return () => window.removeEventListener(OPEN_STUDY_SETTINGS_EVENT, handler);
+  }, []);
 
   const filtered = query.trim()
-    ? ALL_INDICATORS.filter((ind) => ind.label.toLowerCase().includes(query.toLowerCase()))
-    : ALL_INDICATORS;
+    ? indicators.filter((ind) => `${ind.label} ${ind.category}`.toLowerCase().includes(query.toLowerCase()))
+    : indicators;
+  // Sections in catalog order
+  const groups: { category: string; items: ChartIndicator[] }[] = [];
+  for (const ind of filtered) {
+    const g = groups.find((x) => x.category === ind.category);
+    if (g) g.items.push(ind); else groups.push({ category: ind.category, items: [ind] });
+  }
 
   return (
     <div className="relative self-stretch flex items-center">
@@ -96,42 +102,19 @@ export function IndicatorsPopover({ defaultOpen = false }: { defaultOpen?: boole
             <SearchInput ref={searchInputRef} value={query} onChange={setQuery} placeholder="Search indicators..." />
           </div>
 
-          {/* Indicator list */}
-          <div className="overflow-y-auto" style={{ padding: '4px 8px 8px', minHeight: 80 }}>
+          {/* Indicator list, grouped by section */}
+          <div className="overflow-y-auto" style={{ padding: '4px 8px 8px', minHeight: 80, maxHeight: '60vh' }}>
             {filtered.length === 0 && (
               <div className="px-3 py-6 text-[13px] text-(--color-text-muted) text-center">No results</div>
             )}
-            {filtered.map((ind) => (
-              <div
-                key={ind.id}
-                className="flex items-center hover:bg-(--color-hover-soft) transition-colors rounded-lg"
-                style={{ padding: '10px 12px' }}
-              >
-                <Checkbox checked={ind.checked} onChange={ind.onChange} />
-                <span
-                  className="flex-1 text-[13px] text-(--color-text) cursor-pointer select-none"
-                  style={{ marginLeft: 10 }}
-                  onClick={() => ind.onChange(!ind.checked)}
-                >
-                  {ind.label}
-                </span>
-
-                {ind.color && (
-                  <div style={{ width: 12, height: 12, borderRadius: RADIUS.SM, flexShrink: 0, background: ind.color, border: '1px solid var(--color-border)', marginRight: 8 }} />
-                )}
-
-                {ind.hasSettings && (
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setOpen(false); setDomSettingsOpen(true); }}
-                    className="text-(--color-text) hover:text-(--color-text-bright) transition-colors"
-                    title="Settings"
-                  >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-                      <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-                    </svg>
-                  </button>
-                )}
+            {groups.map((g) => (
+              <div key={g.category}>
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-(--color-text-muted) select-none" style={{ padding: '10px 12px 4px' }}>
+                  {g.category}
+                </div>
+                {g.items.map((ind) => (
+                  <IndicatorRow key={ind.id} ind={ind} onOpenSettings={() => { setOpen(false); ind.openSettings?.(); }} />
+                ))}
               </div>
             ))}
           </div>
@@ -141,10 +124,84 @@ export function IndicatorsPopover({ defaultOpen = false }: { defaultOpen?: boole
       {domSettingsOpen && (
         <MarketDepthSettingsPopover onClose={() => setDomSettingsOpen(false)} />
       )}
+
+      {studySettings && (
+        <StudySettingsPopover
+          key={studySettings.uid}
+          chartIndex={studySettings.chartIndex}
+          uid={studySettings.uid}
+          onClose={() => setStudySettings(null)}
+        />
+      )}
     </div>
   );
 }
 
+
+const ROW_ICON_BUTTON: React.CSSProperties = { padding: 3, border: 'none', borderRadius: RADIUS.SM };
+
+/** One row of the Indicators popup: checkbox, name, copies count, add-another and settings buttons. */
+function IndicatorRow({ ind, onOpenSettings }: { ind: ChartIndicator; onOpenSettings: () => void }) {
+  return (
+    <div className="group flex items-center hover:bg-(--color-hover-soft) transition-colors rounded-lg" style={{ padding: '7px 12px' }}>
+      <Checkbox checked={ind.enabled} onChange={ind.setEnabled} />
+      <span
+        className="flex-1 text-[13px] text-(--color-text) cursor-pointer select-none"
+        style={{ marginLeft: 10 }}
+        onClick={() => ind.setEnabled(!ind.enabled)}
+      >
+        {ind.label}
+        {(ind.count ?? 0) > 1 && <span className="text-(--color-text-muted)" style={{ marginLeft: 6 }}>×{ind.count}</span>}
+      </span>
+
+      {ind.color && (
+        <div style={{ width: 12, height: 12, borderRadius: RADIUS.SM, flexShrink: 0, background: ind.color, border: '1px solid var(--color-border)', marginRight: 8 }} />
+      )}
+
+      {ind.enabled && ind.addAnother && (
+        <Button variant="ghost" style={ROW_ICON_BUTTON} className="invisible group-hover:visible" title="Add another" onClick={(e) => { e.stopPropagation(); ind.addAnother?.(); }}>
+          <PlusIcon size={13} />
+        </Button>
+      )}
+
+      {ind.openSettings && (
+        <Button variant="ghost" style={ROW_ICON_BUTTON} title="Settings" onClick={(e) => { e.stopPropagation(); onOpenSettings(); }}>
+          <ChartSettingsIcon size={15} />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+
+/** Bar replay on/off for the selected chart (see chart/replay/). */
+function ReplayButton() {
+  const selectedChart = useStore((s) => s.selectedChart);
+  const replayChart = useReplayStore((s) => s.chartId);
+  const on = replayChart !== null;
+  const toggle = () => {
+    const replay = useReplayStore.getState();
+    if (on) replay.exit();
+    else replay.pick(selectedChart);
+  };
+  return (
+    <Button
+      variant="ghost"
+      onClick={toggle}
+      className="h-full flex items-center gap-1 text-xs font-medium hover:bg-(--color-border)"
+      // inline color: the ghost variant's own text colour classes would win over a class here
+      style={{ border: 'none', paddingLeft: 12, paddingRight: 12, fontSize: undefined, color: on ? SELECTED_COLOR : undefined }}
+      title={on ? 'Exit bar replay' : 'Bar replay'}
+    >
+      <svg width={CHART_ICON_SIZE} height={CHART_ICON_SIZE} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 12a9 9 0 1 0 3-6.7" />
+        <path d="M3 4v5h5" />
+        <path d="M10 9l5 3-5 3z" />
+      </svg>
+      Replay
+    </Button>
+  );
+}
 
 function StrategyButton() {
   const open    = useStore((s) => s.backtestOpen);
@@ -327,6 +384,9 @@ export function ChartToolbar() {
 
       {/* Indicators */}
       <IndicatorsPopover />
+
+      {/* Bar replay */}
+      <ReplayButton />
 
       {/* Strategy */}
       <StrategyButton />

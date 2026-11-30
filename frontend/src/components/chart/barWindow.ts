@@ -1,6 +1,7 @@
 import type { CandlestickData, UTCTimestamp } from 'lightweight-charts';
 import type { Bar } from '../../services/marketDataService';
-import { barToCandle } from './barUtils';
+import { barToCandle, generateWhitespace } from './barUtils';
+import { isTimestampInCMETradingSession } from '../../utils/marketHours';
 import type { ChartRefs } from './hooks/types';
 
 /**
@@ -60,7 +61,7 @@ export function expandWindowStart(bars: Bar[], windowStartSec: number): number |
  * Only covers bars already in memory; older history still loads on scroll.
  */
 export function ensureWindowCovers(
-  refs: Pick<ChartRefs, 'bars' | 'windowStartSec' | 'series' | 'chart'>,
+  refs: Pick<ChartRefs, 'bars' | 'windowStartSec' | 'series' | 'chart' | 'replay'>,
   sec: number,
 ): boolean {
   const bars = refs.bars.current;
@@ -72,17 +73,49 @@ export function ensureWindowCovers(
   const ts = refs.chart.current?.timeScale();
   const visibleRange = ts?.getVisibleRange() ?? null;
   refs.windowStartSec.current = newStart;
-  series.setData(windowCandles(bars, newStart));
+  series.setData(windowCandles(bars, newStart, replayEndSec(refs)));
   if (visibleRange) ts!.setVisibleRange(visibleRange);
   return true;
 }
 
-/** Candles for the rendered window. */
-export function windowCandles(bars: Bar[], windowStartSec: number): CandlestickData<UTCTimestamp>[] {
+/**
+ * Candles for the rendered window. `endSec` cuts off every bar after that time
+ * (bar replay hides the bars after the replay point, see chart/replay/).
+ */
+export function windowCandles(bars: Bar[], windowStartSec: number, endSec = Infinity): CandlestickData<UTCTimestamp>[] {
   const start = firstIndexAtOrAfter(bars, windowStartSec);
-  const out = new Array<CandlestickData<UTCTimestamp>>(bars.length - start);
-  for (let i = start; i < bars.length; i++) out[i - start] = barToCandle(bars[i]);
+  const end = endSec === Infinity ? bars.length : firstIndexAtOrAfter(bars, endSec + 1);
+  const out = new Array<CandlestickData<UTCTimestamp>>(Math.max(0, end - start));
+  for (let i = start; i < end; i++) out[i - start] = barToCandle(bars[i]);
   return out;
+}
+
+/** Last bar time shown while a bar replay runs on this chart, or Infinity when it doesn't. */
+export function replayEndSec(refs: Pick<ChartRefs, 'replay'>): number {
+  return refs.replay.current?.endSec ?? Infinity;
+}
+
+/** Number of empty future slots kept after the last candle (≈ 90 days, 50–2000 slots). */
+function whitespaceCount(periodSec: number): number {
+  const TARGET_FUTURE_SECS = 90 * 86400;
+  return Math.min(2000, Math.max(50, Math.ceil(TARGET_FUTURE_SECS / periodSec)));
+}
+
+/**
+ * Fill the invisible whitespace series with empty slots after `lastTime`, so the
+ * time axis and crosshair label keep going past the last candle. Tick bars have
+ * no fixed period, so they get none.
+ */
+export function setFutureWhitespace(
+  refs: Pick<ChartRefs, 'whitespaceSeries'>,
+  lastTime: number,
+  periodSec: number,
+  marketType: string | undefined,
+): void {
+  const ws = refs.whitespaceSeries.current;
+  if (!ws || periodSec <= 0 || lastTime <= 0) return;
+  const filter = marketType === 'futures' ? isTimestampInCMETradingSession : undefined;
+  ws.setData(generateWhitespace(lastTime, periodSec, whitespaceCount(periodSec), filter));
 }
 
 /**

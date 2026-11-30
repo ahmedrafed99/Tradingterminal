@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MismatchDirection } from 'lightweight-charts';
 import type { Contract } from '../../../services/marketDataService';
 import type { Timeframe } from '../../../store/useStore';
 import { useStore } from '../../../store/useStore';
@@ -126,8 +127,13 @@ export function useChartWidgets(
       }
     }
 
+    // Last drawn bar: the live one, or the replay bar during a bar replay.
+    const shownLast = () => (refs.replay.current
+      ? series.dataByIndex(Number.MAX_SAFE_INTEGER, MismatchDirection.NearestLeft) as { open: number; high: number; low: number; close: number } | null
+      : refs.lastBar.current);
+
     // Show last bar initially
-    const last = refs.lastBar.current;
+    const last = shownLast();
     if (last) render(last.open, last.high, last.low, last.close);
 
     const onMove = (param: { time?: unknown; seriesData?: Map<unknown, unknown> }) => {
@@ -136,7 +142,7 @@ export function useChartWidgets(
         if (candleData) { render(candleData.open, candleData.high, candleData.low, candleData.close); return; }
       }
       // Fallback to last bar
-      const lb = refs.lastBar.current;
+      const lb = shownLast();
       if (lb) render(lb.open, lb.high, lb.low, lb.close);
     };
 

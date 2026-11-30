@@ -62,6 +62,8 @@ export const CHART_OPTIONS: DeepPartial<ChartOptions> = {
     textColor: COLOR_TEXT,
     fontSize: PRICE_SCALE_FONT_SIZE,
     fontFamily: FONT_FAMILY,
+    // Dividers between the price chart and indicator panes (RSI, MACD...)
+    panes: { separatorColor: COLOR_BORDER, separatorHoverColor: COLOR_BORDER },
   },
   grid: {
     vertLines: { visible: false },

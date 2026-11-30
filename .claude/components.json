@@ -236,9 +236,12 @@
     },
     {
       "name": "MarketDepthSettingsPopover",
-      "keywords": ["market depth", "dom", "indicator", "settings", "popover", "row layout", "placement", "offset", "length", "indicators popover", "IndicatorsPopover"],
+      "keywords": ["market depth", "dom", "indicator", "settings", "popover", "row layout", "placement", "offset", "length", "indicators popover", "IndicatorsPopover", "volume indicator", "volume histogram", "indicator legend", "indicators list on chart", "useChartIndicators"],
       "files": [
         "frontend/src/components/chart/toolbar/MarketDepthSettingsPopover.tsx",
+        "frontend/src/components/chart/VolumePrimitive.ts",
+        "frontend/src/components/chart/indicators/useChartIndicators.ts",
+        "frontend/src/components/chart/indicators/IndicatorLegend.tsx",
         "frontend/src/store/slices/chartPanesSlice.ts",
         "frontend/src/components/chart/MarketDepthPrimitive.ts",
         "frontend/src/components/chart/hooks/useChartBars.ts",
@@ -315,6 +318,7 @@
       "dependencies": [
         "Z, SHADOW (constants/layout)"
       ],
+      "notes": "CustomSelect bordered={false}: plain trigger with soft hover fill; showCaret={false} hides the down-arrow (both used in the bar replay speed box).",
       "events": [
         { "event": "hover (CSS)", "element": "menu items (Dropdown / MenuItem)", "purpose": "visual hover highlight via Tailwind hover:bg-(--color-hover-row); MenuItem labels and icons use --color-text, icons forced to 16px / uniform stroke" },
         { "event": "click", "element": "CustomSelect trigger button", "purpose": "open/close the fixed-position option panel" },
@@ -578,6 +582,32 @@
       ]
     },
     {
+      "name": "BarReplay",
+      "keywords": ["replay", "bar replay", "playback", "curtain", "practice", "step", "speed", "history", "simulate"],
+      "files": [
+        "frontend/src/components/chart/replay/replayStore.ts",
+        "frontend/src/components/chart/replay/useBarReplay.ts",
+        "frontend/src/components/chart/replay/BarReplayOverlay.tsx",
+        "frontend/src/components/chart/ChartToolbar.tsx",
+        "frontend/src/components/chart/barWindow.ts"
+      ],
+      "dependencies": [
+        "CandlestickChart (calls useBarReplay, renders BarReplayOverlay, refs.replay)",
+        "useRealtimeQuotes (skips drawing live bars / price label while refs.replay is set)",
+        "useHistoricalBars + barWindow (windowCandles endSec cut-off, setFutureWhitespace)",
+        "VolumePrimitive (replay end getter)",
+        "useChartWidgets (OHLC header shows replay bar)",
+        "constants/shortcuts (replay.* shortcuts)"
+      ],
+      "notes": "Docs: docs/shared/candlestick-chart/bar-replay/. Store is standalone zustand (not persisted). Phases: picking → paused ↔ playing; exit restores live via refs.bars.",
+      "events": [
+        { "event": "click", "element": "Replay toolbar button", "purpose": "start choosing a start bar on the selected chart / exit replay" },
+        { "event": "chart crosshair move / chart click (lightweight-charts)", "element": "chart pane while choosing", "purpose": "curtain line follows the mouse; click places / frees it" },
+        { "event": "click", "element": "control bar buttons", "purpose": "new start, previous/next bar, play/pause, speed box (− / menu / +), exit" },
+        { "event": "keydown (window)", "element": "window", "purpose": "Enter start, Space play/pause, left/right step, up/down faster/slower (rebindable)" }
+      ]
+    },
+    {
       "name": "GoToModal",
       "keywords": ["go to", "goto", "date picker", "calendar", "navigate", "timestamp", "ny timezone", "jump to date"],
       "files": [
@@ -816,6 +846,29 @@
         "shared/Modal and shared/Popover read InlineOverlayContext to render in place"
       ],
       "notes": "Dev-only page at ?dev=dialogs (import.meta.env.DEV). Renders every Modal/Popover with sample data; store-driven ones (Settings, Auth, Condition, Bracket) are opened via store actions on mount. Focus never scrolls on this page (focus patched with preventScroll). Not shown: SharedLayoutPrompt, Strategies TestSignalModal, menus/dropdowns."
+    },
+    {
+      "name": "TechnicalIndicators",
+      "description": "Library of 30 technical studies (MA/EMA/BB/RSI/MACD/Stoch/ATR...) per chart: catalog-driven compute, drawn as chart series (overlays on price pane, oscillators in own panes), legend + settings dialog. Docs: docs/shared/candlestick-chart/indicators/studies/",
+      "keywords": ["indicators", "studies", "study", "technical indicator", "moving average", "sma", "ema", "wma", "hma", "vwap", "bollinger", "keltner", "donchian", "envelopes", "parabolic sar", "supertrend", "rsi", "macd", "stochastic", "stoch rsi", "cci", "williams", "roc", "momentum", "adx", "dmi", "awesome oscillator", "obv", "mfi", "cmf", "atr", "volatility", "indicator pane", "study settings", "add another indicator"],
+      "files": [
+        "frontend/src/components/chart/indicators/studies/catalog.ts",
+        "frontend/src/components/chart/indicators/studies/math.ts",
+        "frontend/src/components/chart/indicators/studies/StudiesController.ts",
+        "frontend/src/components/chart/indicators/studies/useChartStudies.ts",
+        "frontend/src/components/chart/indicators/StudySettingsPopover.tsx",
+        "frontend/src/components/chart/indicators/useChartIndicators.ts",
+        "frontend/src/components/chart/indicators/IndicatorLegend.tsx",
+        "frontend/src/components/chart/ChartToolbar.tsx",
+        "frontend/src/components/chart/CandlestickChart.tsx",
+        "frontend/src/store/slices/chartPanesSlice.ts"
+      ],
+      "notes": [
+        "add a study = one entry in STUDIES (catalog.ts); popup/legend/settings/renderer read from it",
+        "StudiesController: computes over full refs.bars, draws only the rendered window (windowStartSec..replay endSec); recompute triggered by a fingerprint check in a sync primitive on the candle series; live ticks use series.update on the last point (throttled 250ms)",
+        "pane studies get panes 1..N in add order; main pane stretch 4",
+        "settings open via OPEN_STUDY_SETTINGS_EVENT, handled by IndicatorsPopover"
+      ]
     }
   ]
 }

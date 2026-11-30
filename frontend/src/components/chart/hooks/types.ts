@@ -8,6 +8,7 @@ import type { TradeZonePrimitive } from '../TradeZonePrimitive';
 import type { MarketDepthPrimitive } from '../MarketDepthPrimitive';
 import type { NewsEventsPrimitive } from '../primitives/NewsEventsPrimitive';
 import type { BidAskPrimitive } from '../BidAskPrimitive';
+import type { VolumePrimitive } from '../VolumePrimitive';
 import type { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 
 /** Which chart a hook serves: an index into the layout's chart panes, or the Strategy Lab chart. */
@@ -73,6 +74,11 @@ export interface ChartRefs {
   bars: React.MutableRefObject<Bar[]>;
   /** Only bars at or after this time (unix s) are in the series — see chart/barWindow.ts. 0 = all. */
   windowStartSec: React.MutableRefObject<number>;
+  /**
+   * Set while a bar replay runs on this chart (see chart/replay/): the series only
+   * shows bars up to `endSec`. Live data keeps flowing into refs.bars but is not drawn.
+   */
+  replay: React.MutableRefObject<{ endSec: number } | null>;
 
   // Primitives
   drawingsPrimitive: React.MutableRefObject<DrawingsPrimitive | null>;
@@ -83,6 +89,7 @@ export interface ChartRefs {
   domPrimitive: React.MutableRefObject<MarketDepthPrimitive | null>;
   newsEventsPrimitive: React.MutableRefObject<NewsEventsPrimitive | null>;
   bidAskPrimitive: React.MutableRefObject<BidAskPrimitive | null>;
+  volumePrimitive: React.MutableRefObject<VolumePrimitive | null>;
 
   // DOM elements
   ohlc: React.RefObject<HTMLDivElement | null>;

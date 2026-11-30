@@ -34,11 +34,26 @@ export const DOM_DEFAULTS: DomSettings = {
   barLength: 30,
 };
 
+/** One technical indicator (study) on a chart; see chart/indicators/studies/catalog.ts. */
+export interface StudyInstance {
+  /** Unique per chart. */
+  uid: string;
+  /** Catalog id (sma, rsi, macd...). */
+  type: string;
+  params: Record<string, number | string>;
+  /** Colour per output key. */
+  colors: Record<string, string>;
+}
+
 export interface ChartPane {
   contract: Contract | null;
   timeframe: Timeframe;
   dom: DomSettings;
   bidAskEnabled: boolean;
+  /** Volume histogram along the bottom of the chart. */
+  volumeEnabled: boolean;
+  /** Technical indicators on this chart, in the order they were added. */
+  studies: StudyInstance[];
   /** Analysis shown on this chart (docs/shared/analyses/). Missing = the instrument's Default. */
   analysisId?: string;
 }
@@ -66,6 +81,8 @@ export function newPane(from?: PaneSeed): ChartPane {
     timeframe: from?.timeframe ?? DEFAULT_PINNED[0],
     dom: { ...DOM_DEFAULTS, ...(from?.dom ?? {}) },
     bidAskEnabled: from?.bidAskEnabled ?? false,
+    volumeEnabled: from?.volumeEnabled ?? false,
+    studies: Array.isArray(from?.studies) ? from.studies.filter((x) => x && typeof x.uid === 'string' && typeof x.type === 'string') : [],
     ...(typeof from?.analysisId === 'string' ? { analysisId: from.analysisId } : {}),
   };
 }
@@ -85,6 +102,11 @@ export interface ChartPanesSlice {
   setChartTimeframe: (index: number, timeframe: Timeframe) => void;
   setChartDom: (index: number, patch: Partial<DomSettings>) => void;
   setChartBidAsk: (index: number, enabled: boolean) => void;
+  setChartVolume: (index: number, enabled: boolean) => void;
+  addChartStudy: (index: number, study: StudyInstance) => void;
+  updateChartStudy: (index: number, uid: string, patch: Partial<Omit<StudyInstance, 'uid' | 'type'>>) => void;
+  /** Removes one study by uid, or every study of a catalog type when `type` is given instead. */
+  removeChartStudy: (index: number, match: { uid: string } | { type: string }) => void;
   /** Shows an analysis on one chart (never synced across charts: each chart picks its own). */
   setChartAnalysis: (index: number, analysisId: string | undefined) => void;
   setLayoutSplitSizes: (layoutId: string, path: string, sizes: number[]) => void;
@@ -172,6 +194,32 @@ export const createChartPanesSlice = (set: Set): ChartPanesSlice => ({
   setChartBidAsk: (index, bidAskEnabled) =>
     set((s) => ({
       chartPanes: patchPane(s.chartPanes, clampIndex(index), (p) => ({ ...p, bidAskEnabled })),
+    })),
+
+  setChartVolume: (index, volumeEnabled) =>
+    set((s) => ({
+      chartPanes: patchPane(s.chartPanes, clampIndex(index), (p) => ({ ...p, volumeEnabled })),
+    })),
+
+  addChartStudy: (index, study) =>
+    set((s) => ({
+      chartPanes: patchPane(s.chartPanes, clampIndex(index), (p) => ({ ...p, studies: [...(p.studies ?? []), study] })),
+    })),
+
+  updateChartStudy: (index, uid, patch) =>
+    set((s) => ({
+      chartPanes: patchPane(s.chartPanes, clampIndex(index), (p) => ({
+        ...p,
+        studies: (p.studies ?? []).map((st) => (st.uid === uid ? { ...st, ...patch } : st)),
+      })),
+    })),
+
+  removeChartStudy: (index, match) =>
+    set((s) => ({
+      chartPanes: patchPane(s.chartPanes, clampIndex(index), (p) => ({
+        ...p,
+        studies: (p.studies ?? []).filter((st) => ('uid' in match ? st.uid !== match.uid : st.type !== match.type)),
+      })),
     })),
 
   setChartAnalysis: (index, analysisId) =>

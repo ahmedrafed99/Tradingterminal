@@ -24,9 +24,11 @@ docs/
 │   │   ├── ohlc-tooltip/      — OHLC hover tooltip
 │   │   ├── bar-countdown/     — Current bar time remaining
 │   │   ├── go-to-now/         — Floating scroll-to-latest button
+│   │   ├── bar-replay/        — Replay past bars one by one from a chosen start bar
 │   │   ├── symbol-display/    — Instrument label overlay
 │   │   └── indicators/
 │   │       ├── volume-profile/    — Session volume profile (GatewayDepth)
+│   │       ├── studies/           — Technical indicators library (MA, RSI, MACD...)
 │   │       └── bid-ask-footprint/ — Per-candle bid/ask footprint (GatewayQuote)
 │   ├── chart-settings-menu/   — Gear button, quick popover, full settings modal
 │   ├── design-tokens/         — Color palette rules + UI tokens
@@ -120,7 +122,11 @@ docs/
 | Chart settings gear + modal                 | `docs/shared/chart-settings-menu/` |
 | Volume profile data source (GatewayDepth)   | `docs/shared/candlestick-chart/indicators/volume-profile/` |
 | Bid/Ask footprint (per-candle bid/ask bars) | `docs/shared/candlestick-chart/indicators/bid-ask-footprint/` |
+| Volume indicator (histogram under candles)  | `docs/shared/candlestick-chart/indicators/volume/` |
+| Technical indicators (MA, EMA, Bollinger, RSI, MACD, Stochastic, ATR... 30 studies) | `docs/shared/candlestick-chart/indicators/studies/` |
+| On-chart indicator legend (list under symbol, remove/settings) + adding an indicator | `docs/shared/candlestick-chart/indicators/volume/` → Indicator legend |
 | Market-hours whitespace filtering (no chart gaps) | `docs/shared/candlestick-chart/` → Whitespace padding |
+| Bar replay (Replay button, curtain line follows the mouse — click a start bar, play / step / speed) | `docs/shared/candlestick-chart/bar-replay/` |
 | **Panels & UI** | |
 | How realized P&L is calculated              | `docs/shared/top-bar/` → Centre — Realized P&L |
 | How unrealized P&L is calculated            | `docs/shared/top-bar/` → Centre — Balance + UP&L |
