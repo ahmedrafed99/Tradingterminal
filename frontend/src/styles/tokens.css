@@ -20,6 +20,9 @@
   --color-hover-toolbar: #363a45;
   --color-table-stripe: #0d1117;
   --color-popover: #0a0a0f;
+  --color-tooltip-bg: #e8e9ec;  /* light, high-contrast hover tooltip (shared/TooltipLayer) */
+  --color-tooltip-text: #131722;
+  --color-tooltip-hint: #5d606b; /* shortcut part of a tooltip */
 
   /* ── Text ── */
   --color-text: #d1d4dc;
@@ -121,3 +124,7 @@
 .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(160, 163, 175, 0.2); border-radius: 2px; }
 .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: rgba(160, 163, 175, 0.45); }
+
+/* Scrolls with wheel / touch, but no visible scrollbar */
+.scrollbar-hidden { scrollbar-width: none; }
+.scrollbar-hidden::-webkit-scrollbar { display: none; }

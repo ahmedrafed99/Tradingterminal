@@ -6,12 +6,13 @@ import {
 import type { Bar } from '../../../../services/marketDataService';
 import type { StudyInstance } from '../../../../store/slices/chartPanesSlice';
 import { firstIndexAtOrAfter } from '../../barWindow';
-import { getStudyDef, studyDisplay, type BarArrays, type StudyDef, type OutputDef } from './catalog';
+import { getStudyDef, studyDisplay, studyLineStyle, type BarArrays, type StudyDef, type OutputDef } from './catalog';
 import type { Arr } from './math';
 import type { StudyLegendStore, LegendValue } from './studyLegendStore';
 import type { IAxisCoordinator } from '../../drawings/DrawingsPrimitive';
 import { contrastText } from '../../hooks/labelUtils';
 import { COLOR_LABEL_TEXT } from '../../../../constants/colors';
+import { LINE_STYLE_TO_LWC } from '../../toolbar/lineStyleDefs';
 
 /**
  * Draws a chart's studies (indicators) with the chart library's own series:
@@ -143,7 +144,7 @@ export class StudiesController {
         // Same inputs: only colours / display options may differ
         old.inst = inst;
         const lastValueVisible = this._libraryLabels(old.def, inst);
-        for (const s of old.series) s.api.applyOptions({ color: this._color(old, s.out), lastValueVisible });
+        for (const s of old.series) s.api.applyOptions({ color: this._color(old, s.out), lastValueVisible, ...this._styleOptions(old, s.out) });
         next.push(old);
       }
     }
@@ -335,11 +336,19 @@ export class StudiesController {
     return e.inst.colors?.[out.key] ?? out.color;
   }
 
+  /** User-set thickness / dash (line outputs) and the price-line option. */
+  private _styleOptions(e: Entry, out: OutputDef) {
+    const priceLineVisible = studyDisplay(e.def, e.inst.display).priceLine;
+    if (out.style !== 'line') return { priceLineVisible };
+    const { strokeWidth, lineStyle } = studyLineStyle(out, e.inst.lines?.[out.key]);
+    return { priceLineVisible, lineWidth: strokeWidth, lineStyle: LINE_STYLE_TO_LWC[lineStyle] };
+  }
+
   private _addSeries(e: Entry, out: OutputDef, pane: number): StudySeries {
     // Scale fits the visible values, always keeping the reference levels (RSI 70/30...) in view
     const levels = e.def.levels ?? [];
     const common = {
-      priceLineVisible: false,
+      priceLineStyle: LineStyle.Dotted,
       lastValueVisible: this._libraryLabels(e.def, e.inst),
       priceFormat: pane === 0 ? this._src.getMainPriceFormat() : PANE_PRICE_FORMAT,
       ...(levels.length && pane !== 0 ? {
@@ -357,12 +366,13 @@ export class StudiesController {
       } : {}),
     };
     if (out.style === 'histogram') {
-      return this._chart.addSeries(HistogramSeries, { ...common, color: this._color(e, out) }, pane);
+      return this._chart.addSeries(HistogramSeries, { ...common, ...this._styleOptions(e, out), color: this._color(e, out) }, pane);
     }
     return this._chart.addSeries(LineSeries, {
       ...common,
       color: this._color(e, out),
       lineWidth: out.lineWidth ?? 2,
+      ...this._styleOptions(e, out),
       crosshairMarkerVisible: out.style === 'line',
       ...(out.style === 'dots' ? { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 } : {}),
     }, pane);

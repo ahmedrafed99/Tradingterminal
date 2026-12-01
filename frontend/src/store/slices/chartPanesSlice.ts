@@ -1,5 +1,6 @@
 import type { Contract } from '../../services/marketDataService';
 import type { Timeframe } from './instrumentSlice';
+import type { LineStyle, StrokeWidth } from '../../types/drawing';
 import { DEFAULT_PINNED } from './instrumentSlice';
 import {
   getLayout, MAX_CHARTS, MIN_SPLIT_FRACTION, SINGLE_LAYOUT_ID, DUAL_LAYOUT_ID,
@@ -43,8 +44,16 @@ export interface StudyInstance {
   params: Record<string, number | string>;
   /** Colour per output key. */
   colors: Record<string, string>;
+  /** Thickness / dash per line output key; missing = the output's default (see catalog.ts). */
+  lines?: Record<string, StudyLineStyle>;
   /** What the study shows besides its lines; missing = the study's default (see studyDisplay in catalog.ts). */
   display?: StudyDisplay;
+}
+
+/** Same fields and options as a drawing's line (types/drawing). */
+export interface StudyLineStyle {
+  strokeWidth?: StrokeWidth;
+  lineStyle?: LineStyle;
 }
 
 export interface StudyDisplay {
@@ -52,6 +61,8 @@ export interface StudyDisplay {
   priceLabels?: boolean;
   /** Values after the name in the chart legend. */
   legendValues?: boolean;
+  /** Dotted horizontal line at each line's last value. */
+  priceLine?: boolean;
 }
 
 export interface ChartPane {

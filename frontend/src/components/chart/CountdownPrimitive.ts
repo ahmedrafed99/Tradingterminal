@@ -46,8 +46,12 @@ class PriceLabelAxisView implements ISeriesPrimitiveAxisView {
 const FONT_NORMAL = `12px ${FONT_FAMILY}`;
 const PRICE_ROW_H = 20;
 export const TIMER_ROW_H = 16;
-/** Half-height of the tallest countdown badge (price row + timer row). Used by axis stacking. */
-export const COUNTDOWN_BADGE_HALF_H = (PRICE_ROW_H + TIMER_ROW_H) / 2;
+/**
+ * Half-height of the countdown badge, given its timer offset (getTimerOffset():
+ * 0 without the timer row, TIMER_ROW_H / 2 with it). Used by axis stacking so
+ * other labels sit right against the badge, whichever size it is.
+ */
+export const countdownBadgeHalfH = (timerOffset: number) => PRICE_ROW_H / 2 + timerOffset;
 
 class CountdownAxisRenderer implements IPrimitivePaneRenderer {
   private _y: number;

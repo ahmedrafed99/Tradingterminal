@@ -2,6 +2,7 @@ import {
   type Arr, sma, ema, rma, wma, stdev, highest, lowest, rollingSum, combine, safeDiv,
   trueRange, rsi, stoch, nanArray,
 } from './math';
+import type { StudyLineStyle } from '../../../../store/slices/chartPanesSlice';
 
 /**
  * Catalog of chart studies (technical indicators). Each entry declares its
@@ -476,11 +477,17 @@ export function defaultColors(def: StudyDef): Record<string, string> {
  * What a study shows besides its lines. Price-scale labels default to on, except
  * multi-line studies on the price chart (bands, Supertrend), which would crowd it.
  */
-export function studyDisplay(def: StudyDef, display: { priceLabels?: boolean; legendValues?: boolean } | undefined) {
+export function studyDisplay(def: StudyDef, display: { priceLabels?: boolean; legendValues?: boolean; priceLine?: boolean } | undefined) {
   return {
     priceLabels: display?.priceLabels ?? (def.pane || def.outputs.length === 1),
     legendValues: display?.legendValues ?? true,
+    priceLine: display?.priceLine ?? false,
   };
+}
+
+/** Thickness / style of one line output: the user's choice, else the catalog default. */
+export function studyLineStyle(out: OutputDef, saved: StudyLineStyle | undefined): Required<StudyLineStyle> {
+  return { strokeWidth: saved?.strokeWidth ?? out.lineWidth ?? 2, lineStyle: saved?.lineStyle ?? 'solid' };
 }
 
 /** Legend label: short name + numeric inputs, plus the source when it isn't the default. */

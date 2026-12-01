@@ -651,7 +651,7 @@ export function useHistoricalBars(
           if (refs.lastBar.current) {
             cd.updatePrice(refs.lastBar.current.close, false);
             cd.setOpen(refs.lastBar.current.open);
-            refs.drawingsPrimitive.current?.setCountdownPrice(refs.lastBar.current.close);
+            refs.drawingsPrimitive.current?.setCountdownPrice(refs.lastBar.current.close, cd.getTimerOffset());
           }
         }
 

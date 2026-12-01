@@ -111,7 +111,7 @@ export function useBarReplay(
     cd?.updatePrice(bar.c, false);
     cd?.setOpen(bar.o);
     cd?.setLive(false);
-    refs.drawingsPrimitive.current?.setCountdownPrice(bar.c);
+    refs.drawingsPrimitive.current?.setCountdownPrice(bar.c, cd?.getTimerOffset() ?? 0);
     refs.drawingsPrimitive.current?.setLastBarTime(secOf(bar));
   }, [refs]);
 

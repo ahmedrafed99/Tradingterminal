@@ -6,6 +6,7 @@ import type { Drawing, HLineTemplate, LineStyle, RectDrawing, FRVPDrawing, FibDr
 import { canEditDrawing, drawingAnalysisId, findShared } from '../../analyses/analysisScope';
 import { LockIcon } from '../icons/LockIcon';
 import { ColorPopover } from './ColorPopover';
+import { LinePreview } from './toolbar/LinePreview';
 import { TextPopover } from './toolbar/TextPopover';
 import { StrokePopover } from './toolbar/StrokePopover';
 import { TemplatePopover } from './toolbar/TemplatePopover';
@@ -398,22 +399,7 @@ function DrawingEditToolbarInner({
               style={{ padding: '0 8px', gap: 6 }}
               title="Line style"
             >
-              {(() => {
-                const strokeWidth = drawing.strokeWidth;
-                const svgHeight = strokeWidth + 6;
-                const lineStyle = (drawing as { lineStyle?: LineStyle }).lineStyle ?? 'solid';
-                const dasharray = lineStyle === 'dashed' ? `${strokeWidth * 4} ${strokeWidth * 3}` : lineStyle === 'dotted' ? `${strokeWidth * 1.2} ${strokeWidth * 2.5}` : undefined;
-                const linecap = lineStyle === 'dotted' ? 'round' : 'butt';
-                return (
-                  <svg width="22" height={svgHeight} viewBox={`0 0 22 ${svgHeight}`} style={{ flexShrink: 0 }}>
-                    <line x1="0" y1={svgHeight / 2} x2="22" y2={svgHeight / 2}
-                      stroke="currentColor" strokeWidth={strokeWidth}
-                      strokeDasharray={dasharray}
-                      strokeLinecap={linecap as React.SVGAttributes<SVGLineElement>['strokeLinecap']}
-                    />
-                  </svg>
-                );
-              })()}
+              <LinePreview width={drawing.strokeWidth} style={(drawing as { lineStyle?: LineStyle }).lineStyle ?? 'solid'} />
               <span style={{ fontSize: 13, fontWeight: 500 }}>{drawing.strokeWidth}px</span>
             </PopoverToggleButton>
             {showStroke && (

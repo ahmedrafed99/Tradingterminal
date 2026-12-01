@@ -249,4 +249,6 @@ export const DEFAULT_FIB_LEVELS: FibLevel[] = [
   { ratio: -3.618, color: '#EF5350' },
   { ratio: -4.618, color: '#C62828' },
 ];
+/** Line thickness choices for everything drawn on the chart (drawings and indicator lines). */
 export const STROKE_WIDTH_OPTIONS = [1, 2, 3, 4] as const;
+export type StrokeWidth = typeof STROKE_WIDTH_OPTIONS[number];

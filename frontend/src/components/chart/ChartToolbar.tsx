@@ -102,7 +102,7 @@ export function IndicatorsPopover({ defaultOpen = false }: { defaultOpen?: boole
           </div>
 
           {/* Indicator list, grouped by section */}
-          <div className="overflow-y-auto" style={{ padding: '4px 8px 8px', minHeight: 80, maxHeight: '60vh' }}>
+          <div className="overflow-y-auto scrollbar-hidden" style={{ padding: '4px 8px 8px', minHeight: 80, maxHeight: '60vh' }}>
             {filtered.length === 0 && (
               <div className="px-3 py-6 text-[13px] text-(--color-text-muted) text-center">No results</div>
             )}
@@ -138,31 +138,27 @@ export function IndicatorsPopover({ defaultOpen = false }: { defaultOpen?: boole
 
 
 const ROW_ICON_BUTTON: React.CSSProperties = { padding: 3, border: 'none', borderRadius: RADIUS.SM };
-const ICON_SLOT_SIZE = 24;
-
-/** Fixed-size spot for one row icon (empty when the row has no such action). */
-function IconSlot({ children }: { children?: React.ReactNode }) {
-  return <span className="flex items-center justify-center" style={{ width: ICON_SLOT_SIZE, height: ICON_SLOT_SIZE }}>{children}</span>;
-}
+const ROW_ACTIONS_HEIGHT = 24;
+const ADD_PILL: React.CSSProperties = { padding: '2px 9px 2px 7px', border: 'none', borderRadius: RADIUS.PILL, gap: 4 };
 
 /**
  * One row of the Indicators popup. Click the row to add the indicator (studies:
  * each click adds another copy) or, for the chart's built-in ones (Market Depth,
  * Bid/Ask, Volume), to turn it on / off. Indicators on the chart have an orange
- * name. Hover shows + (add another) and a bin (removes every copy); settings
- * open from the indicator's row in the chart legend;
- * each icon has a fixed slot, so the icons line up on every row.
+ * name. Hover shows a bin (removes every copy) and a "+ Add" pill (studies: add
+ * another; built-ins: turn on), right-aligned with "+ Add" always rightmost;
+ * settings open from the indicator's row in the chart legend.
  */
 function IndicatorRow({ ind }: { ind: ChartIndicator }) {
   const isStudy = !!ind.addAnother;
   const onRowClick = () => (isStudy ? ind.addAnother?.() : ind.setEnabled(!ind.enabled));
   const stop = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn(); };
+  const canAdd = isStudy || !ind.enabled;
 
   return (
     <div
       className="group flex items-center transition-colors rounded-lg cursor-pointer select-none hover:bg-(--color-hover-soft)"
       style={{ padding: '7px 12px', minHeight: 36 }}
-      title={isStudy ? 'Add to chart' : ind.enabled ? 'Remove from chart' : 'Add to chart'}
       onClick={onRowClick}
     >
       <span className={`flex-1 text-[13px] ${ind.enabled ? SELECTED_TEXT : 'text-(--color-text)'}`}>
@@ -170,21 +166,23 @@ function IndicatorRow({ ind }: { ind: ChartIndicator }) {
         {(ind.count ?? 0) > 1 && <span className="text-(--color-text-muted)" style={{ marginLeft: 6 }}>×{ind.count}</span>}
       </span>
 
-      <span className="flex items-center gap-0.5">
-        <IconSlot>
-          {isStudy && (
-            <Button variant="ghost" style={ROW_ICON_BUTTON} className="invisible group-hover:visible" title="Add another" onClick={stop(() => ind.addAnother?.())}>
-              <PlusIcon size={13} />
-            </Button>
-          )}
-        </IconSlot>
-        <IconSlot>
-          {ind.enabled && (
-            <Button variant="ghost" tone="danger" style={ROW_ICON_BUTTON} className="invisible group-hover:visible" title={(ind.count ?? 0) > 1 ? 'Remove all from chart' : 'Remove from chart'} onClick={stop(() => ind.setEnabled(false))}>
-              <TrashIcon size={15} />
-            </Button>
-          )}
-        </IconSlot>
+      <span className="flex items-center gap-1.5" style={{ height: ROW_ACTIONS_HEIGHT }}>
+        {ind.enabled && (
+          <Button variant="ghost" tone="danger" style={ROW_ICON_BUTTON} className="invisible group-hover:visible" title={(ind.count ?? 0) > 1 ? 'Remove all from chart' : 'Remove from chart'} onClick={stop(() => ind.setEnabled(false))}>
+            <TrashIcon size={15} />
+          </Button>
+        )}
+        {canAdd && (
+          <Button
+            variant="ghost"
+            style={ADD_PILL}
+            className="invisible group-hover:visible bg-(--color-hover-toolbar)! text-(--color-text-bright)! hover:bg-(--color-text-dim)!"
+            onClick={stop(() => (isStudy ? ind.addAnother?.() : ind.setEnabled(true)))}
+          >
+            <PlusIcon size={11} />
+            Add
+          </Button>
+        )}
       </span>
     </div>
   );

@@ -3,6 +3,10 @@ import { createPortal } from 'react-dom';
 import { useStore } from '../../store/useStore';
 import { RADIUS, SHADOW, Z } from '../../constants/layout';
 import { SpinnerInput } from '../SpinnerInput';
+import { Button } from '../shared/Button';
+import { LINE_STYLE_DEFS } from './toolbar/lineStyleDefs';
+import { LinePreview } from './toolbar/LinePreview';
+import { STROKE_WIDTH_OPTIONS, type LineStyle, type StrokeWidth } from '../../types/drawing';
 
 // 10-column palette matching standard design-tool layout
 export const COLOR_PALETTE = [
@@ -180,14 +184,50 @@ export function ColorSwatch({ color, current, onClick }: { color: string; curren
   );
 }
 
+const LINE_PREVIEW_W = 28;
+
+/** Optional line controls under the colours: thickness and style (same options as drawings). */
+export interface LineChoice {
+  strokeWidth: StrokeWidth;
+  lineStyle: LineStyle;
+  onChange: (patch: { strokeWidth?: StrokeWidth; lineStyle?: LineStyle }) => void;
+}
+
+function LineControls({ color, line }: { color: string; line: LineChoice }) {
+  const choice = (active: boolean) =>
+    `flex-1 border-none! ${active ? 'bg-(--color-hover-row)!' : 'hover:bg-(--color-hover-soft)!'}`;
+  return (
+    <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      {[
+        { label: 'Thickness', items: STROKE_WIDTH_OPTIONS.map((w) => ({ key: String(w), active: line.strokeWidth === w, title: `${w}px`, onClick: () => line.onChange({ strokeWidth: w }), preview: <LinePreview color={color} width={w} style="solid" length={LINE_PREVIEW_W} /> })) },
+        { label: 'Line style', items: LINE_STYLE_DEFS.map((d) => ({ key: d.style, active: line.lineStyle === d.style, title: d.label, onClick: () => line.onChange({ lineStyle: d.style }), preview: <LinePreview color={color} width={2} style={d.style} length={LINE_PREVIEW_W} /> })) },
+      ].map((row) => (
+        <div key={row.label} className="flex items-center" style={{ gap: 8 }}>
+          <span style={{ color: 'var(--color-text-muted)', fontSize: 13, flexShrink: 0, width: 72 }}>{row.label}</span>
+          <div className="flex flex-1" style={{ gap: 3 }}>
+            {row.items.map((it) => (
+              <Button key={it.key} variant="ghost" title={it.title} className={choice(it.active)} style={{ padding: '6px 0', borderRadius: RADIUS.MD }} onClick={it.onClick}>
+                {it.preview}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ColorSwatchButton({
   color,
   onChange,
   disabled,
+  line,
 }: {
   color: string;
   onChange: (c: string) => void;
   disabled?: boolean;
+  /** Also pick line thickness / dash; the button then previews the line next to the colour. */
+  line?: LineChoice;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
@@ -266,6 +306,11 @@ export function ColorSwatchButton({
         onMouseLeave={(e) => { if (!disabled) e.currentTarget.style.borderColor = 'var(--color-border)'; }}
       >
         <span style={{ display: 'block', width: 24, height: 24, borderRadius: RADIUS.LG, background: color }} />
+        {line && (
+          <span style={{ margin: '0 6px 0 8px' }}>
+            <LinePreview color={color} width={line.strokeWidth} style={line.lineStyle} length={LINE_PREVIEW_W} />
+          </span>
+        )}
       </button>
       {open && !disabled && pos && createPortal(
         <div
@@ -273,7 +318,7 @@ export function ColorSwatchButton({
           data-ignore-click-outside=""
           style={{ position: 'fixed', top: pos.top, bottom: pos.bottom, left: pos.left, zIndex: Z.TOAST }}
         >
-          <ColorPopover current={color} onChange={onChange} onClose={() => setOpen(false)} />
+          <ColorPopover current={color} onChange={onChange} onClose={() => setOpen(false)} line={line} />
         </div>,
         document.body
       )}
@@ -285,10 +330,12 @@ export function ColorPopover({
   current,
   onChange,
   onClose: _onClose, // part of the popover contract; outside-click is handled by the caller
+  line,
 }: {
   current: string;
   onChange: (color: string) => void;
   onClose: () => void;
+  line?: LineChoice;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const customInputRef = useRef<HTMLInputElement>(null);
@@ -394,6 +441,8 @@ export function ColorPopover({
         opacity={localOpacity}
         onChange={handleOpacityChange}
       />
+
+      {line && <LineControls color={current} line={line} />}
     </div>
   );
 }

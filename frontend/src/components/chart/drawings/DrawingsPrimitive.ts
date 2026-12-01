@@ -19,7 +19,7 @@ import { FONT_FAMILY } from '../../../constants/layout';
 import { contrastText } from '../hooks/labelUtils';
 import { debugLog } from '../../../utils/debugLog';
 import { stackAxisLabels } from '../utils/stackAxisLabels';
-import { COUNTDOWN_BADGE_HALF_H } from '../CountdownPrimitive';
+import { countdownBadgeHalfH } from '../CountdownPrimitive';
 import { PRICE_AXIS_LABEL_H, PRICE_SCALE_FONT_SIZE } from '../chartTheme';
 import { HLinePaneView } from './HLineRenderer';
 import { OvalPaneView } from './OvalRenderer';
@@ -55,29 +55,38 @@ export interface IAxisCoordinator {
   setDraggingLabel(id: string | null): void;
 }
 
-class DrawingPriceAxisView implements ISeriesPrimitiveAxisView {
-  _coordinate = 0;
-  _text = '';
-  _color = COLOR_TEXT_MUTED;
-  _selected = false;
-  _textColor: string | null = null;
-  _tickVisible = true;
+interface AxisLabelItem { y: number; text: string; color: string; textColor: string; selected: boolean }
 
-  update(coordinate: number, text: string, color: string, selected: boolean, textColor?: string, tickVisible = true): void {
-    this._coordinate = coordinate;
-    this._text = text;
-    this._color = color;
-    this._selected = selected;
-    this._textColor = textColor ?? null;
-    this._tickVisible = tickVisible;
+/**
+ * Price-scale labels of hlines, studies, orders and alerts: full scale width,
+ * same font as the current-price badge (CountdownPrimitive), so every label on
+ * the scale has the same size.
+ */
+class StackedAxisLabelsRenderer implements IPrimitivePaneRenderer {
+  private readonly _items: AxisLabelItem[];
+  constructor(items: AxisLabelItem[]) { this._items = items; }
+
+  draw(target: CanvasRenderingTarget2D): void {
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
+      ctx.font = `${PRICE_SCALE_FONT_SIZE}px ${FONT_FAMILY}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const it of this._items) {
+        const y = Math.round(it.y);
+        ctx.fillStyle = it.color;
+        ctx.fillRect(0, y - PRICE_AXIS_LABEL_H / 2, mediaSize.width, PRICE_AXIS_LABEL_H);
+        ctx.fillStyle = it.textColor;
+        ctx.fillText(it.text, mediaSize.width / 2, y);
+      }
+    });
   }
+}
 
-  coordinate(): number { return this._coordinate; }
-  text(): string { return this._text; }
-  textColor(): string { return this._textColor ?? contrastTextColor(this._color); }
-  backColor(): string { return this._color; }
-  visible(): boolean { return !this._selected; }
-  tickVisible(): boolean { return this._tickVisible; }
+class StackedAxisLabelsPaneView implements IPrimitivePaneView {
+  private _items: AxisLabelItem[] = [];
+  update(items: AxisLabelItem[]): void { this._items = items; }
+  renderer(): IPrimitivePaneRenderer { return new StackedAxisLabelsRenderer(this._items); }
+  zOrder(): PrimitivePaneViewZOrder { return 'normal'; }
 }
 
 // Custom renderer for the selected drawing's price label (draws on top of everything)
@@ -164,7 +173,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
   // Price axis labels for drawings
   private _decimals = 2;
   private _priceAxisTextCache = new Map<string, string>();
-  private _priceAxisViewPool: DrawingPriceAxisView[] = [];
+  private _stackedAxisPaneView = new StackedAxisLabelsPaneView();
   private _emptyAxisViews: readonly ISeriesPrimitiveAxisView[] = [];
   private _selectedAxisPaneView = new SelectedDrawingAxisPaneView();
   private _emptyPaneViews: readonly IPrimitivePaneView[] = [];
@@ -194,7 +203,6 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     this._chart = null;
     this._series = null;
     this._requestUpdate = null;
-    this._priceAxisViewPool = [];
   }
 
   /** Called by React when store drawings change */
@@ -391,22 +399,21 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     return views;
   }
 
+  /** Labels are drawn full-width by `priceAxisPaneViews` (like the current-price badge), not as library axis views. */
   priceAxisViews(): readonly ISeriesPrimitiveAxisView[] {
-    if (!this._series || !this.visible) return this._emptyAxisViews;
+    return this._emptyAxisViews;
+  }
 
+  /** Price-scale labels of hlines and registered labels (studies, orders, alerts), de-overlapped. */
+  private _stackedAxisItems(): AxisLabelItem[] {
+    const series = this._series!;
     const hlines = this._drawings.filter((d) => d.type === 'hline');
     const externalEntries = Array.from(this._externalLabels.entries());
-
-    if (hlines.length === 0 && externalEntries.length === 0) return this._emptyAxisViews;
-
-    type Item = {
-      y: number; text: string; color: string; selected: boolean;
-      textColor?: string; isExternal?: boolean;
-    };
-    const items: Item[] = [];
+    const items: AxisLabelItem[] = [];
+    if (hlines.length === 0 && externalEntries.length === 0) return items;
 
     for (const d of hlines) {
-      const y = this._series.priceToCoordinate(d.price);
+      const y = series.priceToCoordinate(d.price);
       if (y === null) continue;
       const cacheKey = `${d.id}:${d.price}:${this._decimals}`;
       let text = this._priceAxisTextCache.get(cacheKey);
@@ -417,45 +424,36 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
         });
         this._priceAxisTextCache.set(cacheKey, text);
       }
-      items.push({ y, text, color: d.color, selected: this._selectedIds.includes(d.id) });
+      items.push({ y, text, color: d.color, textColor: contrastTextColor(d.color), selected: this._selectedIds.includes(d.id) });
     }
 
     for (const [id, label] of externalEntries) {
       if (id === this._draggingLabelId) continue;
-      const y = this._series.priceToCoordinate(label.price);
+      const y = series.priceToCoordinate(label.price);
       if (y === null) continue;
-      items.push({ y, text: label.text, color: label.color, selected: false, textColor: label.textColor, isExternal: true });
+      items.push({ y, text: label.text, color: label.color, textColor: label.textColor, selected: false });
     }
 
     const rawCountdownY = this._countdownPrice !== null
-      ? this._series.priceToCoordinate(this._countdownPrice)
+      ? series.priceToCoordinate(this._countdownPrice)
       : null;
     const countdownY = rawCountdownY !== null ? (rawCountdownY as number) + this._countdownTimerOffset : null;
-    const countdownZone = COUNTDOWN_BADGE_HALF_H + PRICE_AXIS_LABEL_H / 2;
-    stackAxisLabels(items, countdownY, PRICE_AXIS_LABEL_H, countdownZone);
-
-    // Grow pool to fit all items
-    while (this._priceAxisViewPool.length < items.length) {
-      this._priceAxisViewPool.push(new DrawingPriceAxisView());
-    }
-
-    this._selectedHLineAxisY = null;
-    const views: ISeriesPrimitiveAxisView[] = [];
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      if (item.selected) this._selectedHLineAxisY = item.y;
-      const axisView = this._priceAxisViewPool[i];
-      axisView.update(item.y, item.text, item.color, item.selected, item.textColor, !item.isExternal);
-      views.push(axisView);
-    }
-
-    return views;
+    const countdownZone = countdownBadgeHalfH(this._countdownTimerOffset) + PRICE_AXIS_LABEL_H / 2;
+    return stackAxisLabels(items, countdownY, PRICE_AXIS_LABEL_H, countdownZone);
   }
 
   priceAxisPaneViews(): readonly IPrimitivePaneView[] {
     if (!this._series || !this.visible) return this._emptyPaneViews;
 
     const views: IPrimitivePaneView[] = [];
+
+    // Stacked labels, full width; the selected hline's is drawn elevated below
+    const items = this._stackedAxisItems();
+    this._selectedHLineAxisY = items.find((it) => it.selected)?.y ?? null;
+    if (items.length > 0) {
+      this._stackedAxisPaneView.update(items.filter((it) => !it.selected));
+      views.push(this._stackedAxisPaneView);
+    }
 
     // Elevated label for a dragging order line
     if (this._draggingLabelId !== null) {

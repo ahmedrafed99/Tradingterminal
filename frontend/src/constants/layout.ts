@@ -44,6 +44,7 @@ export const Z = {
   DROPDOWN: 50,    // dropdowns, popovers, modals, selects
   MODAL: 60,       // full-screen modal overlays (above dropdowns, below toasts)
   TOAST: 100,      // toasts, top-level color popovers
+  TOOLTIP: 110,    // hover tooltips (shared/TooltipLayer), above everything
 } as const;
 
 // ── Box Shadows ──

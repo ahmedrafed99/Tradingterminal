@@ -4,6 +4,7 @@ import './index.css'
 import './utils/debugLog'
 import App from './App.tsx'
 import { bootstrapDemoMode } from './adapters/demo/index'
+import { TooltipLayer } from './components/shared/TooltipLayer'
 
 const TestingChart = lazy(() =>
   import('./components/chart/TestingChart').then((m) => ({ default: m.TestingChart }))
@@ -37,5 +38,6 @@ createRoot(document.getElementById('root')!).render(
     ) : (
       <App />
     )}
+    <TooltipLayer />
   </StrictMode>,
 )

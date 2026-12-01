@@ -5,20 +5,19 @@ import { Popover } from '../../shared/Popover';
 import { Button } from '../../shared/Button';
 import { CustomSelect } from '../../shared/CustomSelect';
 import { SpinnerInput } from '../../SpinnerInput';
-import { ColorSwatchButton } from '../ColorPopover';
-import { SOURCES, getStudyDef, studyDisplay } from './studies/catalog';
+import { ColorSwatchButton, type LineChoice } from '../ColorPopover';
+import { SOURCES, getStudyDef, studyDisplay, studyLineStyle, type OutputDef } from './studies/catalog';
 import { Checkbox } from '../../shared/Checkbox';
 
 const NO_STUDIES: StudyInstance[] = [];
 const SOURCE_OPTIONS = SOURCES.map((s) => ({ value: s, label: /\d/.test(s) ? s.toUpperCase() : s[0].toUpperCase() + s.slice(1) }));
 
 // Layout follows the FRVP settings dialog (the reference for settings dialogs):
-// Input / Style tabs, label + field rows, colour rows with the swatch on the right,
-// checkboxes for on/off options.
+// Input / Style tabs, label + field rows (colour swatches sit right after the label,
+// in the same column as the Input tab's fields), checkboxes for on/off options.
 const LABEL_WIDTH = 110;
-const labelStyle: React.CSSProperties = { fontSize: 13, color: 'var(--color-text)', whiteSpace: 'nowrap', width: LABEL_WIDTH, flexShrink: 0 };
+const labelStyle: React.CSSProperties = { fontSize: 13, color: 'var(--color-text)', whiteSpace: 'nowrap', minWidth: LABEL_WIDTH, flexShrink: 0 };
 const rowStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8 };
-const swatchRowStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between' };
 const TAB_STYLE: React.CSSProperties = { padding: '6px 4px', fontSize: 13, fontWeight: 600, height: 'auto' };
 /** Every input (number box, dropdown) has this size, so the fields line up in one column. */
 const FIELD_WIDTH = 130;
@@ -57,16 +56,23 @@ export function StudySettingsPopover({ chartIndex, uid, onClose, preview }: Stud
 
   const handleCancel = () => {
     const s = snapshot.current;
-    if (s) updateChartStudy(chartIndex, uid, { params: s.params, colors: s.colors, display: s.display });
+    if (s) updateChartStudy(chartIndex, uid, { params: s.params, colors: s.colors, lines: s.lines, display: s.display });
     onClose();
   };
 
-  const colorRows = def.outputs.flatMap((o) => o.colorDown
+  const colorRows: { key: string; label: string; fallback: string; lineOut?: OutputDef }[] = def.outputs.flatMap((o) => o.colorDown
     ? [
       { key: o.key, label: `${o.label} ${o.colorMode === 'slope' ? 'rising' : 'positive'}`, fallback: o.color },
       { key: `${o.key}Down`, label: `${o.label} ${o.colorMode === 'slope' ? 'falling' : 'negative'}`, fallback: o.colorDown },
     ]
-    : [{ key: o.key, label: o.label, fallback: o.color }]);
+    : [{ key: o.key, label: o.label, fallback: o.color, lineOut: o.style === 'line' ? o : undefined }]);
+
+  const lineChoice = (out: OutputDef): LineChoice => ({
+    ...studyLineStyle(out, inst.lines?.[out.key]),
+    onChange: (patch) => updateChartStudy(chartIndex, uid, {
+      lines: { ...inst.lines, [out.key]: { ...inst.lines?.[out.key], ...patch } },
+    }),
+  });
 
   return (
     <Popover
@@ -119,15 +125,20 @@ export function StudySettingsPopover({ chartIndex, uid, onClose, preview }: Stud
         {tab === 'style' && (
           <>
             {colorRows.map((r) => (
-              <div key={r.key} style={swatchRowStyle}>
+              <div key={r.key} style={rowStyle}>
                 <span style={labelStyle}>{r.label}</span>
-                <ColorSwatchButton color={inst.colors?.[r.key] ?? r.fallback} onChange={(c) => setColor(r.key, c)} />
+                <ColorSwatchButton
+                  color={inst.colors?.[r.key] ?? r.fallback}
+                  onChange={(c) => setColor(r.key, c)}
+                  line={r.lineOut ? lineChoice(r.lineOut) : undefined}
+                />
               </div>
             ))}
 
             <div style={{ borderTop: '1px solid var(--color-border)', margin: '2px 0' }} />
 
             <Checkbox checked={display.priceLabels} onChange={(v) => setDisplay({ priceLabels: v })} label="Labels on price scale" />
+            <Checkbox checked={display.priceLine} onChange={(v) => setDisplay({ priceLine: v })} label="Price line" />
             <Checkbox checked={display.legendValues} onChange={(v) => setDisplay({ legendValues: v })} label="Values in legend" />
           </>
         )}
