@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Z } from '../../constants/layout';
 import { useStore } from '../../store/useStore';
 import type { DrawingTool } from '../../types/drawing';
@@ -174,6 +175,8 @@ function ToolTooltip({ label, hints, children }: { label: string; hints?: Toolti
   );
 }
 
+const PANEL_WIDTH = 44;
+const PANEL_ANIM_MS = 200;
 const TOOL_BTN_SIZE = { width: 36, height: 34 } as const;
 const TOOL_BTN_ACTIVE = 'bg-(--color-border) text-white';
 const TOOL_BTN_IDLE = 'text-(--color-text) hover:text-white hover:bg-(--color-border)/50';
@@ -204,30 +207,54 @@ export function DrawingToolbar() {
   const magnetHeld = useStore((s) => s.magnetHeld);
   const toggleMagnet = useStore((s) => s.toggleMagnet);
 
-  if (collapsed) {
-    return (
-      <div className="absolute left-0" style={{ zIndex: Z.TOOLBAR, bottom: 8 }}>
-        {TOOLTIP_CSS}
-        <ToolTooltip label="Show drawing toolbar">
-          <button
-            onClick={() => setCollapsed(false)}
-            className="flex items-center justify-center cursor-pointer bg-(--color-surface) border border-l-0 border-(--color-border) rounded-r-md text-(--color-text) hover:text-white hover:bg-(--color-border)"
-            style={{ width: 16, height: 28 }}
-            aria-label="Show drawing toolbar"
-          >
-            <ChevronRight size={10} />
-          </button>
-        </ToolTooltip>
-      </div>
-    );
-  }
+  // While the width animates the column clips its content; once fully open it
+  // stops clipping so the tool tooltips can overflow to the right.
+  const [animating, setAnimating] = useState(false);
+  const toggle = (next: boolean) => {
+    setAnimating(true);
+    setCollapsed(next);
+  };
 
   return (
     <>
     {TOOLTIP_CSS}
+    {/* Reopen tab: fades in once the panel has slid away */}
     <div
-      className="relative flex flex-col items-center shrink-0 bg-(--color-surface) border-r border-(--color-border)"
-      style={{ zIndex: Z.TOOLBAR, width: 44, paddingTop: 4 }}
+      className="absolute left-0"
+      style={{
+        zIndex: Z.TOOLBAR,
+        bottom: 8,
+        opacity: collapsed ? 1 : 0,
+        pointerEvents: collapsed ? 'auto' : 'none',
+        transition: `opacity 150ms ease ${collapsed ? PANEL_ANIM_MS : 0}ms`,
+      }}
+    >
+      <ToolTooltip label="Show drawing toolbar">
+        <button
+          onClick={() => toggle(false)}
+          tabIndex={collapsed ? 0 : -1}
+          className="flex items-center justify-center cursor-pointer bg-(--color-surface) border border-l-0 border-(--color-border) rounded-r-md text-(--color-text) hover:text-white hover:bg-(--color-border)"
+          style={{ width: 16, height: 28 }}
+          aria-label="Show drawing toolbar"
+        >
+          <ChevronRight size={10} />
+        </button>
+      </ToolTooltip>
+    </div>
+    <div
+      className="relative shrink-0"
+      style={{
+        zIndex: Z.TOOLBAR,
+        width: collapsed ? 0 : PANEL_WIDTH,
+        overflow: collapsed || animating ? 'hidden' : 'visible',
+        transition: `width ${PANEL_ANIM_MS}ms ease`,
+      }}
+      onTransitionEnd={(e) => { if (e.target === e.currentTarget) setAnimating(false); }}
+      aria-hidden={collapsed}
+    >
+    <div
+      className="h-full flex flex-col items-center bg-(--color-surface) border-r border-(--color-border)"
+      style={{ width: PANEL_WIDTH, paddingTop: 4 }}
     >
       {TOOLS.map(({ id, icon: Icon, label, hints }) => (
         <ToolTooltip key={id} label={label} hints={hints}>
@@ -266,7 +293,7 @@ export function DrawingToolbar() {
       <div className="mt-auto" style={{ paddingBottom: 6 }}>
         <ToolTooltip label="Hide drawing toolbar">
           <button
-            onClick={() => setCollapsed(true)}
+            onClick={() => toggle(true)}
             className={`flex items-center justify-center rounded ${TOOL_BTN_IDLE}`}
             style={{ width: 36, height: 28 }}
             aria-label="Hide drawing toolbar"
@@ -275,6 +302,7 @@ export function DrawingToolbar() {
           </button>
         </ToolTooltip>
       </div>
+    </div>
     </div>
     </>
   );
