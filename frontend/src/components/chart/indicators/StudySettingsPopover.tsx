@@ -6,16 +6,23 @@ import { Button } from '../../shared/Button';
 import { CustomSelect } from '../../shared/CustomSelect';
 import { SpinnerInput } from '../../SpinnerInput';
 import { ColorSwatchButton } from '../ColorPopover';
-import { SOURCES, defaultColors, defaultParams, getStudyDef } from './studies/catalog';
+import { SOURCES, getStudyDef, studyDisplay } from './studies/catalog';
+import { Checkbox } from '../../shared/Checkbox';
 
 const NO_STUDIES: StudyInstance[] = [];
 const SOURCE_OPTIONS = SOURCES.map((s) => ({ value: s, label: /\d/.test(s) ? s.toUpperCase() : s[0].toUpperCase() + s.slice(1) }));
 
-const labelStyle: React.CSSProperties = { fontSize: 13, color: 'var(--color-text)', whiteSpace: 'nowrap' };
+// Layout follows the FRVP settings dialog (the reference for settings dialogs):
+// Input / Style tabs, label + field rows, colour rows with the swatch on the right,
+// checkboxes for on/off options.
+const LABEL_WIDTH = 110;
+const labelStyle: React.CSSProperties = { fontSize: 13, color: 'var(--color-text)', whiteSpace: 'nowrap', width: LABEL_WIDTH, flexShrink: 0 };
+const rowStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8 };
+const swatchRowStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between' };
+const TAB_STYLE: React.CSSProperties = { padding: '6px 4px', fontSize: 13, fontWeight: 600, height: 'auto' };
 /** Every input (number box, dropdown) has this size, so the fields line up in one column. */
 const FIELD_WIDTH = 130;
 const FIELD_HEIGHT = 31;
-const gridStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: `1fr ${FIELD_WIDTH}px`, rowGap: 14, columnGap: 12, alignItems: 'center' };
 
 interface StudySettingsPopoverProps {
   chartIndex: number;
@@ -32,7 +39,7 @@ export function StudySettingsPopover({ chartIndex, uid, onClose, preview }: Stud
   const updateChartStudy: typeof storeUpdate = preview ? () => {} : storeUpdate;
   const inst = preview ?? studies.find((s) => s.uid === uid);
   const def = inst ? getStudyDef(inst.type) : undefined;
-  const [tab, setTab] = useState<'inputs' | 'style'>(def && def.params.length === 0 ? 'style' : 'inputs');
+  const [tab, setTab] = useState<'input' | 'style'>(def && def.params.length === 0 ? 'style' : 'input');
 
   // Snapshot for Cancel
   const snapshot = useRef(inst);
@@ -44,12 +51,15 @@ export function StudySettingsPopover({ chartIndex, uid, onClose, preview }: Stud
   const setColor = (key: string, color: string) =>
     updateChartStudy(chartIndex, uid, { colors: { ...inst.colors, [key]: color } });
 
+  const display = studyDisplay(def, inst.display);
+  const setDisplay = (patch: Partial<typeof display>) =>
+    updateChartStudy(chartIndex, uid, { display: { ...inst.display, ...patch } });
+
   const handleCancel = () => {
     const s = snapshot.current;
-    if (s) updateChartStudy(chartIndex, uid, { params: s.params, colors: s.colors });
+    if (s) updateChartStudy(chartIndex, uid, { params: s.params, colors: s.colors, display: s.display });
     onClose();
   };
-  const handleReset = () => updateChartStudy(chartIndex, uid, { params: defaultParams(def), colors: defaultColors(def) });
 
   const colorRows = def.outputs.flatMap((o) => o.colorDown
     ? [
@@ -60,64 +70,69 @@ export function StudySettingsPopover({ chartIndex, uid, onClose, preview }: Stud
 
   return (
     <Popover
-      title={def.name}
+      title={`${def.name} Settings`}
       onClose={onClose}
       onCancel={handleCancel}
-      width={340}
+      width={440}
       persistKey="popover-study-settings"
-      footerLeft={<Button variant="secondary" onClick={handleReset}>Reset</Button>}
     >
-      <div className="flex" style={{ gap: 4, padding: '4px 16px 0', height: 32 }}>
+      {/* Tab bar */}
+      <div style={{ display: 'flex', gap: 16, padding: '8px 24px 0' }}>
         {def.params.length > 0 && (
-          <Button variant="tab" active={tab === 'inputs'} onClick={() => setTab('inputs')}>Inputs</Button>
+          <Button variant="tab" active={tab === 'input'} style={TAB_STYLE} onClick={() => setTab('input')}>Input</Button>
         )}
-        <Button variant="tab" active={tab === 'style'} onClick={() => setTab('style')}>Style</Button>
+        <Button variant="tab" active={tab === 'style'} style={TAB_STYLE} onClick={() => setTab('style')}>Style</Button>
       </div>
 
-      <div style={{ padding: '18px 24px 20px', ...gridStyle }}>
-        {tab === 'inputs' && def.params.map((p) => (
-          <ParamRow key={p.key} label={p.label}>
-            {p.kind === 'source' ? (
-              <CustomSelect
-                value={String(inst.params[p.key] ?? p.default)}
-                options={SOURCE_OPTIONS}
-                onChange={(v) => setParam(p.key, v)}
-                style={{ width: '100%', height: FIELD_HEIGHT }}
-                padding="5px 10px"
-                fontSize={13}
-              />
-            ) : (
-              <SpinnerInput
-                value={Number(inst.params[p.key] ?? p.default)}
-                onChange={(v) => setParam(p.key, clamp(v, p.min, p.max, p.kind === 'int'))}
-                min={p.min}
-                max={p.max}
-                step={p.step ?? 1}
-                decimals={p.kind === 'int' ? 0 : decimalsOf(p.step)}
-                fullWidth
-                height={FIELD_HEIGHT}
-                textAlign="left"
-              />
-            )}
-          </ParamRow>
+      {/* Body */}
+      <div style={{ flex: 1, padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {tab === 'input' && def.params.map((p) => (
+          <div key={p.key} style={rowStyle}>
+            <span style={labelStyle}>{p.label}</span>
+            <div style={{ width: FIELD_WIDTH }}>
+              {p.kind === 'source' ? (
+                <CustomSelect
+                  value={String(inst.params[p.key] ?? p.default)}
+                  options={SOURCE_OPTIONS}
+                  onChange={(v) => setParam(p.key, v)}
+                  style={{ width: '100%', height: FIELD_HEIGHT }}
+                  padding="5px 10px"
+                  fontSize={13}
+                />
+              ) : (
+                <SpinnerInput
+                  value={Number(inst.params[p.key] ?? p.default)}
+                  onChange={(v) => setParam(p.key, clamp(v, p.min, p.max, p.kind === 'int'))}
+                  min={p.min}
+                  max={p.max}
+                  step={p.step ?? 1}
+                  decimals={p.kind === 'int' ? 0 : decimalsOf(p.step)}
+                  fullWidth
+                  height={FIELD_HEIGHT}
+                  textAlign="left"
+                />
+              )}
+            </div>
+          </div>
         ))}
 
-        {tab === 'style' && colorRows.map((r) => (
-          <ParamRow key={r.key} label={r.label}>
-            <ColorSwatchButton color={inst.colors?.[r.key] ?? r.fallback} onChange={(c) => setColor(r.key, c)} />
-          </ParamRow>
-        ))}
+        {tab === 'style' && (
+          <>
+            {colorRows.map((r) => (
+              <div key={r.key} style={swatchRowStyle}>
+                <span style={labelStyle}>{r.label}</span>
+                <ColorSwatchButton color={inst.colors?.[r.key] ?? r.fallback} onChange={(c) => setColor(r.key, c)} />
+              </div>
+            ))}
+
+            <div style={{ borderTop: '1px solid var(--color-border)', margin: '2px 0' }} />
+
+            <Checkbox checked={display.priceLabels} onChange={(v) => setDisplay({ priceLabels: v })} label="Labels on price scale" />
+            <Checkbox checked={display.legendValues} onChange={(v) => setDisplay({ legendValues: v })} label="Values in legend" />
+          </>
+        )}
       </div>
     </Popover>
-  );
-}
-
-function ParamRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <>
-      <span style={labelStyle}>{label}</span>
-      <div style={{ width: '100%' }}>{children}</div>
-    </>
   );
 }
 

@@ -472,6 +472,17 @@ export function defaultColors(def: StudyDef): Record<string, string> {
   return out;
 }
 
+/**
+ * What a study shows besides its lines. Price-scale labels default to on, except
+ * multi-line studies on the price chart (bands, Supertrend), which would crowd it.
+ */
+export function studyDisplay(def: StudyDef, display: { priceLabels?: boolean; legendValues?: boolean } | undefined) {
+  return {
+    priceLabels: display?.priceLabels ?? (def.pane || def.outputs.length === 1),
+    legendValues: display?.legendValues ?? true,
+  };
+}
+
 /** Legend label: short name + numeric inputs, plus the source when it isn't the default. */
 export function studyLabel(def: StudyDef, params: ParamValues): string {
   const parts = def.params

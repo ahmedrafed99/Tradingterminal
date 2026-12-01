@@ -13,9 +13,9 @@ Library of classic technical indicators that can be added to any chart.
 - Studies on the price chart are drawn over the candles. Oscillators get their own pane under the chart (dividers can be dragged to resize). Dividers are a faint line, brighter on hover.
 - Oscillator panes fit their scale to the visible values, always keeping the reference lines (RSI 70/30, Stochastic 80/20...) in view.
 - Legend: price-chart studies are listed under the symbol; each pane study's legend sits at the top-left of its own pane (like TradingView). Each row shows the study's values in its line colours: at the crosshair, or the last bar when the cursor is off the chart.
-- Double-click a study line on the price chart (within ~6px), or anywhere in a study's pane → that study's settings. A double-click on a candle away from any study line still opens the chart settings.
+- Double-click a study line on the price chart (within ~6px), or anywhere in a study's pane → that study's settings. A double-click on a candle away from any study line still opens the chart settings. Hovering a study line (within ~6px, in any pane) shows a hand cursor; the line is not highlighted.
 - The on-chart legend lists each study with its inputs (e.g. `EMA 20`, `BB 20 2`). Hover outlines the row (see-through, TradingView style) and shows settings / bin icons, lined up in one column on every row (rows never move or resize). Click a row → Settings / Remove menu. Double-click → settings.
-- Settings dialog: **Inputs** (lengths, multipliers, source) and **Style** (one colour per line; histograms have an up and a down colour). Cancel reverts, Reset restores defaults.
+- Settings dialog (laid out like the FRVP settings dialog, the reference): **Input** (lengths, multipliers, source; all fields the same size) and **Style** (one colour per line with the swatch on the right; histograms have an up and a down colour; checkboxes for **Labels on price scale** and **Values in legend**). Price-scale labels default to on, except multi-line studies on the price chart (bands, Supertrend); legend values default to on. Saved per study (`StudyInstance.display`). Cancel reverts.
 - Values update live with each tick (throttled to 4×/s), follow history paging, and respect bar replay.
 
 ## Catalog
@@ -29,6 +29,12 @@ Library of classic technical indicators that can be added to any chart.
 | Oscillators | RSI, MACD, Stochastic, Stochastic RSI, CCI, Williams %R, Rate of Change, Momentum | Own pane |
 | Volume | On Balance Volume, Money Flow Index, Chaikin Money Flow | Own pane |
 | Volatility | ATR, Bollinger Bandwidth, Historical Volatility | Own pane |
+
+## Price-scale labels
+
+Labels of studies on the price chart go through the chart's shared label system (the axis coordinator in `DrawingsPrimitive`, same as horizontal lines, orders, alerts, conditions…), so they follow its rules: no overlaps (stacked one label height apart), pushed clear of the current-price / countdown badge, drawn under a dragged order label and a selected line's label, and under the crosshair label. Same number format as the other labels. They update with each recompute (up to 4×/s while ticks stream).
+
+Studies in their own pane (RSI, MACD…) keep the chart library's labels — nothing else shares that scale.
 
 ## Adding a study
 

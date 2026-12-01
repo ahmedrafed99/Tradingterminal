@@ -50,7 +50,7 @@ export function IndicatorLegend({ chartIndex, legendStore }: { chartIndex: numbe
             <LegendRow
               key={item.key}
               item={item}
-              values={legendStore.values(item.key)}
+              values={item.showValues ? legendStore.values(item.key) : undefined}
               menuOpen={menu?.key === item.key}
               onToggleMenu={(rect) => setMenu((m) => (m?.key === item.key ? null : { key: item.key, x: rect.left, y: rect.bottom + 3 }))}
             />
@@ -99,7 +99,7 @@ export function StudyPaneLegends({ chartIndex, legendStore }: { chartIndex: numb
           >
             <LegendRow
               item={item}
-              values={legendStore.values(item.key)}
+              values={item.showValues ? legendStore.values(item.key) : undefined}
               menuOpen={menu?.key === item.key}
               onToggleMenu={(rect) => setMenu((m) => (m?.key === item.key ? null : { key: item.key, x: rect.left, y: rect.bottom + 3 }))}
             />

@@ -6,9 +6,12 @@ import {
 import type { Bar } from '../../../../services/marketDataService';
 import type { StudyInstance } from '../../../../store/slices/chartPanesSlice';
 import { firstIndexAtOrAfter } from '../../barWindow';
-import { getStudyDef, type BarArrays, type StudyDef, type OutputDef } from './catalog';
+import { getStudyDef, studyDisplay, type BarArrays, type StudyDef, type OutputDef } from './catalog';
 import type { Arr } from './math';
 import type { StudyLegendStore, LegendValue } from './studyLegendStore';
+import type { IAxisCoordinator } from '../../drawings/DrawingsPrimitive';
+import { contrastText } from '../../hooks/labelUtils';
+import { COLOR_LABEL_TEXT } from '../../../../constants/colors';
 
 /**
  * Draws a chart's studies (indicators) with the chart library's own series:
@@ -24,6 +27,12 @@ import type { StudyLegendStore, LegendValue } from './studyLegendStore';
  *
  * It also feeds the legends (values under the crosshair, where each study pane
  * starts) and opens a study's settings when its line or pane is double-clicked.
+ *
+ * Price-scale labels of studies on the price chart go through the chart's own
+ * label system (the axis coordinator, see DrawingsPrimitive), so they follow the
+ * same rules as order / alert / line labels: no overlaps, clear of the current-
+ * price badge, under dragged and selected labels. Studies in their own pane keep
+ * the library's labels (nothing else shares that scale).
  */
 
 /** Minimum time between recomputes while live ticks stream in. */
@@ -55,7 +64,11 @@ interface Sources {
   legend: StudyLegendStore;
   /** Double-click on a study's line or pane. */
   onOpenSettings: (uid: string) => void;
+  /** Stacks price-scale labels on the price chart (null until the chart's drawings layer exists). */
+  getAxisCoordinator: () => IAxisCoordinator | null;
 }
+
+const AXIS_LABEL_PREFIX = 'study:';
 
 export class StudiesController {
   private _chart: IChartApi;
@@ -74,6 +87,8 @@ export class StudiesController {
   /** Values at the crosshair, or null when it is off the chart. */
   private _hoverValues: Map<StudySeries, PointValue> | null = null;
   private _lastCrosshair: MouseEventParams<Time> | null = null;
+  /** Axis-label ids currently registered with the coordinator. */
+  private _axisLabels = new Set<string>();
 
   constructor(chart: IChartApi, sources: Sources) {
     this._chart = chart;
@@ -125,9 +140,10 @@ export class StudiesController {
         paneApi?.setPreserveEmptyPane(false);
         changed = true;
       } else {
-        // Same inputs: only colours may differ
+        // Same inputs: only colours / display options may differ
         old.inst = inst;
-        for (const s of old.series) s.api.applyOptions({ color: this._color(old, s.out) });
+        const lastValueVisible = this._libraryLabels(old.def, inst);
+        for (const s of old.series) s.api.applyOptions({ color: this._color(old, s.out), lastValueVisible });
         next.push(old);
       }
     }
@@ -145,6 +161,34 @@ export class StudiesController {
     if (changed) this._fingerprint = '';
     this.requestSync();
     this._publishValues();
+    this._syncAxisLabels();
+  }
+
+  /** Library-drawn value labels: only for studies in their own pane (price-chart ones use the coordinator). */
+  private _libraryLabels(def: StudyDef, inst: StudyInstance): boolean {
+    return def.pane && studyDisplay(def, inst.display).priceLabels;
+  }
+
+  /** Registers each price-chart study's last value with the axis coordinator, and drops stale ones. */
+  private _syncAxisLabels(): void {
+    const coord = this._src.getAxisCoordinator();
+    if (!coord) return;
+    const precision = (this._src.getMainPriceFormat() as { precision?: number }).precision ?? 2;
+    const keep = new Set<string>();
+    for (const e of this._entries) {
+      if (e.def.pane || !studyDisplay(e.def, e.inst.display).priceLabels) continue;
+      for (const s of e.series) {
+        const v = this._lastValues.get(s.api);
+        if (!v) continue;
+        const id = `${AXIS_LABEL_PREFIX}${e.inst.uid}:${s.out.key}`;
+        // Same number format as the other price-scale labels (horizontal lines, orders)
+        const text = v.value.toLocaleString('en-US', { minimumFractionDigits: precision, maximumFractionDigits: precision });
+        coord.registerAxisLabel(id, v.value, v.color, text, contrastText(v.color, COLOR_LABEL_TEXT));
+        keep.add(id);
+      }
+    }
+    for (const id of this._axisLabels) if (!keep.has(id)) coord.unregisterAxisLabel(id);
+    this._axisLabels = keep;
   }
 
   private _createEntry(inst: StudyInstance, pane: number | null): Entry {
@@ -190,6 +234,7 @@ export class StudiesController {
     this._chart.unsubscribeCrosshairMove(this._onCrosshair);
     this._chart.unsubscribeDblClick(this._onDblClick);
     this._removeAll();
+    this._syncAxisLabels();
   }
 
   // -- Legend + double-click ------------------------------------------------
@@ -197,7 +242,12 @@ export class StudiesController {
   /** True when the cursor is on a study line on the price chart (its double-click opens the study, not the chart settings). */
   isOverStudyLine(): boolean {
     const p = this._lastCrosshair;
-    return !!p && (p.paneIndex ?? 0) === 0 && !!this._hitEntry(p);
+    return !!p && (p.paneIndex ?? 0) === 0 && !!this._lineAt(p);
+  }
+
+  /** True when `param` (a crosshair move) is on any study line, in any pane: the chart shows a hand cursor there. */
+  isLineAt(param: MouseEventParams<Time>): boolean {
+    return !!this._lineAt(param);
   }
 
   private _onCrosshair = (param: MouseEventParams<Time>): void => {
@@ -228,12 +278,18 @@ export class StudiesController {
   private _hitEntry(param: MouseEventParams<Time>): Entry | undefined {
     const paneIndex = param.paneIndex ?? 0;
     if (paneIndex > 0) return this._entries.find((e) => e.pane === paneIndex);
+    return this._lineAt(param);
+  }
+
+  /** Study whose line is within LINE_HIT_PX of the cursor, in the cursor's pane. */
+  private _lineAt(param: MouseEventParams<Time>): Entry | undefined {
+    const paneIndex = param.paneIndex ?? 0;
     const y = param.point?.y;
     if (y == null) return undefined;
     let best: Entry | undefined;
     let bestDist = LINE_HIT_PX;
     for (const e of this._entries) {
-      if (e.pane !== 0) continue;
+      if (e.pane !== paneIndex) continue;
       for (const s of e.series) {
         const d = param.seriesData.get(s.api) as { value?: number } | undefined;
         if (typeof d?.value !== 'number') continue;
@@ -284,8 +340,7 @@ export class StudiesController {
     const levels = e.def.levels ?? [];
     const common = {
       priceLineVisible: false,
-      // Multi-line studies on the price chart (bands, Supertrend) would crowd the price axis
-      lastValueVisible: pane !== 0 || e.def.outputs.length === 1,
+      lastValueVisible: this._libraryLabels(e.def, e.inst),
       priceFormat: pane === 0 ? this._src.getMainPriceFormat() : PANE_PRICE_FORMAT,
       ...(levels.length && pane !== 0 ? {
         autoscaleInfoProvider: (base: () => AutoscaleInfo | null) => {
@@ -395,6 +450,7 @@ export class StudiesController {
       }
     }
     this._publishValues();
+    this._syncAxisLabels();
   }
 
   private _point(t: Arr, arr: Arr, i: number, e: Entry, out: OutputDef): LineData | HistogramData | WhitespaceData {

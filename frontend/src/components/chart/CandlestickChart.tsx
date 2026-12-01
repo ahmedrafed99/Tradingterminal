@@ -285,6 +285,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       getMainPriceFormat: () => series.options().priceFormat,
       legend: studyLegend,
       onOpenSettings: (uid) => { if (chartId !== 'backtest') openStudySettings({ chartIndex: chartId, uid }); },
+      getAxisCoordinator: () => drawingsPrimitiveRef.current,
     });
     series.attachPrimitive(studies.createSyncPrimitive());
     studiesRef.current = studies;

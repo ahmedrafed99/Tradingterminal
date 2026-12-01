@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import type { MouseEventParams, Time } from 'lightweight-charts';
 import type { ChartRefs } from './types';
 import type { Bar } from '../../../services/marketDataService';
 import { getCandlePeriodSeconds } from '../barUtils';
@@ -117,9 +118,12 @@ export function useChartContextMenu(
     const chart = refs.chart.current;
     let unsubCrosshair: (() => void) | null = null;
     if (chart) {
-      const handler = (param: { time?: unknown; point?: { x: number; y: number } }) => {
+      const handler = (param: MouseEventParams<Time>) => {
         if (!param.time || !param.point) { setCursorOnCanvases(''); return; }
-        setCursorOnCanvases(isOverCandle(param.time as number, param.point.y) ? 'pointer' : '');
+        // Hand over a candle, or over an indicator line (double-click opens its settings)
+        const onCandle = (param.paneIndex ?? 0) === 0 && isOverCandle(param.time as number, param.point.y);
+        const onIndicator = refs.studies.current?.isLineAt(param) ?? false;
+        setCursorOnCanvases(onCandle || onIndicator ? 'pointer' : '');
       };
       chart.subscribeCrosshairMove(handler);
       unsubCrosshair = () => chart.unsubscribeCrosshairMove(handler);

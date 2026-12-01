@@ -1,6 +1,6 @@
 import { useStore } from '../../../store/useStore';
 import type { StudyInstance } from '../../../store/slices/chartPanesSlice';
-import { STUDIES, defaultColors, defaultParams, getStudyDef, studyLabel, type StudyDef } from './studies/catalog';
+import { STUDIES, defaultColors, defaultParams, getStudyDef, studyLabel, type StudyDef, studyDisplay } from './studies/catalog';
 
 /** One row of the Indicators popup: on/off state for a given chart, plus an optional settings dialog. */
 export interface ChartIndicator {
@@ -27,6 +27,8 @@ export interface LegendItem {
   remove: () => void;
   /** Drawn in its own pane under the chart (its legend sits inside that pane). */
   pane: boolean;
+  /** Show the study's values after its name. */
+  showValues: boolean;
 }
 
 /** Event the Indicators popup listens to for opening Market Depth settings (edits the selected chart). */
@@ -145,6 +147,7 @@ export function useChartLegendItems(chartIndex: number): LegendItem[] {
       openSettings: ind.openSettings,
       remove: () => ind.setEnabled(false),
       pane: false,
+      showValues: false,
     }));
 
   const studyItems: LegendItem[] = [];
@@ -157,6 +160,7 @@ export function useChartLegendItems(chartIndex: number): LegendItem[] {
       openSettings: () => openStudySettings({ chartIndex, uid: inst.uid }),
       remove: () => store().removeChartStudy(chartIndex, { uid: inst.uid }),
       pane: def.pane,
+      showValues: studyDisplay(def, inst.display).legendValues,
     });
   }
 

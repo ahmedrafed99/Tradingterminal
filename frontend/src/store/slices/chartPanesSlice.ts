@@ -43,6 +43,15 @@ export interface StudyInstance {
   params: Record<string, number | string>;
   /** Colour per output key. */
   colors: Record<string, string>;
+  /** What the study shows besides its lines; missing = the study's default (see studyDisplay in catalog.ts). */
+  display?: StudyDisplay;
+}
+
+export interface StudyDisplay {
+  /** Value labels on the price scale. */
+  priceLabels?: boolean;
+  /** Values after the name in the chart legend. */
+  legendValues?: boolean;
 }
 
 export interface ChartPane {
