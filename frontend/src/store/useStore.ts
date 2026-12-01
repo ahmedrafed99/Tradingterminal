@@ -58,7 +58,7 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 36;
+const STORE_VERSION = 37;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
   & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice & LayoutTemplatesSlice & AnalysesSlice & WatchlistsSlice;
@@ -152,7 +152,7 @@ export const useStore = create<Store>()(
         hiddenAuthors: s.hiddenAuthors,
         analysisInviteEmails: s.analysisInviteEmails,
         confirmAnalysisDelete: s.confirmAnalysisDelete,
-        drawingToolbarOpen: s.drawingToolbarOpen,
+        drawingToolbarCollapsed: s.drawingToolbarCollapsed,
         drawingDefaults: s.drawingDefaults,
         hlineTemplates: s.hlineTemplates,
         customColors: s.customColors,

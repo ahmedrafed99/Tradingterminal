@@ -14,7 +14,7 @@ UI Layer        DrawingToolbar (tool selection)
                     └── ColorPopover, TextPopover, StrokePopover, TemplatePopover
 
 State Layer     Zustand DrawingsState slice (persisted to localStorage)
-                    activeTool, drawings[], selectedDrawingIds[], drawingToolbarOpen
+                    activeTool, drawings[], selectedDrawingIds[], drawingToolbarCollapsed
                 Zustand HLineTemplatesState slice (persisted to localStorage)
                     hlineTemplates[]
 
@@ -136,7 +136,7 @@ Constants: `DEFAULT_HLINE_COLOR = '#787b86'`, `DEFAULT_VLINE_COLOR = '#787b86'`,
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `frontend/src/components/chart/DrawingToolbar.tsx` | ~180 | Collapsible left-edge sidebar (hline, vline, rect, oval, arrowpath, ruler, freedraw) — rendered once in `ChartArea`, not per chart |
+| `frontend/src/components/chart/DrawingToolbar.tsx` | ~180 | Pinned, collapsible left side panel (hline, vline, rect, oval, arrowpath, ruler, freedraw) — rendered once in `ChartArea`, not per chart |
 | `frontend/src/components/chart/DrawingEditToolbar.tsx` | ~680 | Floating edit popup with color, text, stroke, template, delete — scoped per chart via `analysisId` prop |
 
 ### Primitive Renderers
@@ -170,7 +170,7 @@ Constants: `DEFAULT_HLINE_COLOR = '#787b86'`, `DEFAULT_VLINE_COLOR = '#787b86'`,
 ```ts
 interface DrawingsState {
   activeTool: DrawingTool;           // ephemeral, default 'select'
-  drawingToolbarOpen: boolean;       // persisted
+  drawingToolbarCollapsed: boolean;  // persisted, default false (pinned)
   selectedDrawingIds: string[];      // ephemeral — empty=none, single=edit toolbar, multi=bulk toolbar
   drawings: Drawing[];               // persisted
   drawingDefaults: Record<string, DrawingStyleDefaults>; // persisted — per-tool color/stroke/fill defaults
@@ -179,7 +179,7 @@ interface DrawingsState {
   magnetHeld: boolean;               // ephemeral — true while Alt is held down
 
   setActiveTool: (tool: DrawingTool) => void;     // also clears selection
-  setDrawingToolbarOpen: (open: boolean) => void;
+  setDrawingToolbarCollapsed: (collapsed: boolean) => void;
   setSelectedDrawingIds: (ids: string[]) => void;
   addDrawing: (drawing: Drawing) => void;
   updateDrawing: (id: string, patch: Partial<Drawing>, skipUndo?: boolean) => void;
@@ -202,7 +202,7 @@ interface HLineTemplatesState {
 }
 ```
 
-Persisted to localStorage: `drawings`, `drawingToolbarOpen`, `drawingDefaults`, `hlineTemplates`, `customColors`.
+Persisted to localStorage: `drawings`, `drawingToolbarCollapsed`, `drawingDefaults`, `hlineTemplates`, `customColors`.
 
 ### drawingDefaults
 
@@ -214,9 +214,9 @@ Per-type sticky style defaults (`Record<string, { color: string; strokeWidth: nu
 
 ### DrawingToolbar
 
-Collapsible vertical toolbar on the left edge of the chart area (`z-30`, `bottom: 10%`). Rendered once in `ChartArea.tsx` (not per chart) — the single toolbar controls drawing on whichever chart the user interacts with.
+Pinned left side panel (44px column, full height of the chart area) — the charts sit beside it and shrink to make room. Rendered once in `ChartArea.tsx` (not per chart) — the single toolbar controls drawing on whichever chart the user interacts with.
 
-**Toggle button**: Orange chevron button always visible at the bottom. Click to expand/collapse. Chevron rotates (right → down) with a 150ms transition to indicate state. Tool buttons expand **upward** above the toggle button.
+**Pinned by default, collapsible**: a ‹ button at the bottom of the panel hides it ("Hide drawing toolbar"); the charts then take the full width and a small › tab at the bottom-left of the chart area shows it again. State is `drawingToolbarCollapsed` (default `false`), saved locally and per account.
 
 **Right-click on chart**: Cancels the active drawing tool (switches back to select). Also suppresses browser context menu on the chart.
 
@@ -650,7 +650,7 @@ interface MarkerDrawing extends DrawingBase {
 
 ## Persistence
 
-Drawings and hline templates are persisted to localStorage via Zustand's `persist` middleware (key: `chart-store`). The `partialize` function includes `drawings`, `drawingToolbarOpen`, and `hlineTemplates`.
+Drawings and hline templates are persisted to localStorage via Zustand's `persist` middleware (key: `chart-store`). The `partialize` function includes `drawings`, `drawingToolbarCollapsed`, and `hlineTemplates`.
 
 Each drawing belongs to an **analysis** (see `docs/shared/analyses/`). A chart shows the drawings of its analysis: `drawingsOfAnalysis(drawings, analysisId)` from `frontend/src/analyses/analysisScope.ts`. Drawings without `analysisId` belong to the instrument's Default analysis. Instruments are matched by `instrumentKeyOf()`: futures by symbol root, so drawings survive the contract roll. New drawings get their scope from `ctx.scope` (`drawingScopeFields`).
 

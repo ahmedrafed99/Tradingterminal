@@ -55,7 +55,7 @@ interface DrawingStyleDefaults {
 
 export interface DrawingsState {
   activeTool: DrawingTool;
-  drawingToolbarOpen: boolean;
+  drawingToolbarCollapsed: boolean;
   selectedDrawingIds: string[];
   drawings: Drawing[];
   drawingUndoStack: UndoEntry[];
@@ -68,7 +68,7 @@ export interface DrawingsState {
   setLastBarTime: (t: number | null) => void;
   setMagnetHeld: (held: boolean) => void;
   setActiveTool: (tool: DrawingTool) => void;
-  setDrawingToolbarOpen: (open: boolean) => void;
+  setDrawingToolbarCollapsed: (open: boolean) => void;
   setSelectedDrawingIds: (ids: string[]) => void;
   addDrawing: (drawing: Drawing) => void;
   updateDrawing: (id: string, patch: Partial<Drawing>, skipUndo?: boolean) => void;
@@ -109,7 +109,7 @@ type Set = {
 export const createDrawingsSlice = (set: Set): DrawingsSlice => ({
   // Drawings
   activeTool: 'select' as DrawingTool,
-  drawingToolbarOpen: false,
+  drawingToolbarCollapsed: false,
   selectedDrawingIds: [] as string[],
   drawings: [] as Drawing[],
   drawingUndoStack: [] as UndoEntry[],
@@ -122,7 +122,7 @@ export const createDrawingsSlice = (set: Set): DrawingsSlice => ({
   setLastBarTime: (lastBarTime) => set({ lastBarTime }),
   setMagnetHeld: (magnetHeld) => set({ magnetHeld }),
   setActiveTool: (activeTool) => set({ activeTool, selectedDrawingIds: [] }),
-  setDrawingToolbarOpen: (drawingToolbarOpen) => set({ drawingToolbarOpen }),
+  setDrawingToolbarCollapsed: (drawingToolbarCollapsed) => set({ drawingToolbarCollapsed }),
   setSelectedDrawingIds: (selectedDrawingIds) => set({ selectedDrawingIds }),
   addDrawing: (drawing) =>
     set((s) => (addable(s, drawing) ? {

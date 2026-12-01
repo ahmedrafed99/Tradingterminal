@@ -67,7 +67,7 @@ On startup, the file-based settings take priority over localStorage. On every st
 | Category | Store Fields |
 |----------|-------------|
 | Bracket presets | `bracketPresets`, `activePresetId` |
-| Drawings | `drawings`, `hlineTemplates`, `drawingToolbarOpen`, `drawingDefaults` |
+| Drawings | `drawings`, `hlineTemplates`, `drawingToolbarCollapsed`, `drawingDefaults` |
 | Last selected instruments | `contract`, `secondContract` |
 | Chart layout | `dualChart`, `secondTimeframe`, `splitRatio` |
 | Bookmarked timeframes | `pinnedTimeframes`, `timeframe` |

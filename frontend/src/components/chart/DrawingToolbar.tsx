@@ -1,9 +1,10 @@
-import { useState } from 'react';
 import { Z } from '../../constants/layout';
 import { useStore } from '../../store/useStore';
 import type { DrawingTool } from '../../types/drawing';
 import { drawingAnalysisId, paneAnalysisId } from '../../analyses/analysisScope';
 import { TrashIcon } from '../icons/TrashIcon';
+import { ChevronLeft } from '../icons/ChevronLeft';
+import { ChevronRight } from '../icons/ChevronRight';
 
 function HLineIcon() {
   return (
@@ -103,14 +104,6 @@ function MagnetIcon() {
 }
 
 
-function ChevronRight({ className }: { className?: string }) {
-  return (
-    <svg width="12" height="12" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" className={className}>
-      <path d="M3.75 2.5L6.25 5L3.75 7.5" />
-    </svg>
-  );
-}
-
 type TooltipHint = { key: string; desc: string };
 
 const TOOLS: { id: DrawingTool; icon: React.FC; label: string; hints?: TooltipHint[] }[] = [
@@ -181,10 +174,26 @@ function ToolTooltip({ label, hints, children }: { label: string; hints?: Toolti
   );
 }
 
+const TOOL_BTN_SIZE = { width: 36, height: 34 } as const;
+const TOOL_BTN_ACTIVE = 'bg-(--color-border) text-white';
+const TOOL_BTN_IDLE = 'text-(--color-text) hover:text-white hover:bg-(--color-border)/50';
+
+const TOOLTIP_CSS = (
+  <style>{`
+    .dt-tooltip { opacity: 0; transition: opacity 0s linear 0s; }
+    .dt-group:hover .dt-tooltip { opacity: 1; transition: opacity 0.18s ease 0.45s; }
+  `}</style>
+);
+
+/**
+ * Left-side drawing panel. Pinned by default: it takes its own column next to
+ * the charts (they shrink to make room). Collapsing hides the column and leaves
+ * a small tab at the bottom-left of the chart area to bring it back.
+ */
 export function DrawingToolbar() {
-  const open = useStore((s) => s.drawingToolbarOpen);
+  const collapsed = useStore((s) => s.drawingToolbarCollapsed);
+  const setCollapsed = useStore((s) => s.setDrawingToolbarCollapsed);
   const activeTool = useStore((s) => s.activeTool);
-  const setOpen = useStore((s) => s.setDrawingToolbarOpen);
   const setTool = useStore((s) => s.setActiveTool);
   // "Clear all" acts on the selected chart's analysis only
   const selectedAnalysisId = useStore((s) => paneAnalysisId(s.chartPanes[s.selectedChart], s));
@@ -194,101 +203,78 @@ export function DrawingToolbar() {
   const magnetEnabled = useStore((s) => s.magnetEnabled);
   const magnetHeld = useStore((s) => s.magnetHeld);
   const toggleMagnet = useStore((s) => s.toggleMagnet);
-  const [closing, setClosing] = useState(false);
 
-  const handleToggle = () => {
-    if (open && !closing) {
-      setClosing(true);
-    } else if (!open) {
-      setOpen(true);
-    }
-  };
-
-  const handleAnimationEnd = () => {
-    if (closing) {
-      setClosing(false);
-      setOpen(false);
-    }
-  };
-
-  // Show expanded panel while open OR animating out
-  const showExpanded = open || closing;
+  if (collapsed) {
+    return (
+      <div className="absolute left-0" style={{ zIndex: Z.TOOLBAR, bottom: 8 }}>
+        {TOOLTIP_CSS}
+        <ToolTooltip label="Show drawing toolbar">
+          <button
+            onClick={() => setCollapsed(false)}
+            className="flex items-center justify-center cursor-pointer bg-(--color-surface) border border-l-0 border-(--color-border) rounded-r-md text-(--color-text) hover:text-white hover:bg-(--color-border)"
+            style={{ width: 16, height: 28 }}
+            aria-label="Show drawing toolbar"
+          >
+            <ChevronRight size={10} />
+          </button>
+        </ToolTooltip>
+      </div>
+    );
+  }
 
   return (
     <>
-    <style>{`
-      .dt-tooltip { opacity: 0; transition: opacity 0s linear 0s; }
-      .dt-group:hover .dt-tooltip { opacity: 1; transition: opacity 0.18s ease 0.45s; }
-    `}</style>
+    {TOOLTIP_CSS}
     <div
-      className="absolute left-0 flex flex-col items-start"
-      style={{ zIndex: Z.TOOLBAR, bottom: '10%' }}
+      className="relative flex flex-col items-center shrink-0 bg-(--color-surface) border-r border-(--color-border)"
+      style={{ zIndex: Z.TOOLBAR, width: 44, paddingTop: 4 }}
     >
-      {/* Tool buttons — expand upward above the toggle button */}
-      {showExpanded && (
-        <div
-          className={`flex flex-col bg-(--color-surface) border border-(--color-border) rounded-r-md ${
-            closing ? 'animate-toolbar-left-out' : 'animate-toolbar-left'
-          }`}
-          style={{ padding: '4px 0', marginBottom: 4 }}
-          onAnimationEnd={handleAnimationEnd}
+      {TOOLS.map(({ id, icon: Icon, label, hints }) => (
+        <ToolTooltip key={id} label={label} hints={hints}>
+          <button
+            onClick={() => setTool(id)}
+            className={`flex items-center justify-center rounded ${activeTool === id ? TOOL_BTN_ACTIVE : TOOL_BTN_IDLE}`}
+            style={TOOL_BTN_SIZE}
+          >
+            <Icon />
+          </button>
+        </ToolTooltip>
+      ))}
+      <div className="border-t border-(--color-border) self-stretch" style={{ margin: '2px 6px' }} />
+      <ToolTooltip label="Magnet Snap" hints={[{ key: 'Alt', desc: 'toggle' }, { key: 'M', desc: 'hold' }]}>
+        <button
+          onClick={toggleMagnet}
+          className={`flex items-center justify-center rounded transition-colors ${magnetEnabled || magnetHeld ? TOOL_BTN_ACTIVE : TOOL_BTN_IDLE}`}
+          style={TOOL_BTN_SIZE}
         >
-          {TOOLS.map(({ id, icon: Icon, label, hints }) => (
-            <ToolTooltip key={id} label={label} hints={hints}>
-              <button
-                onClick={() => setTool(id)}
-                className={`flex items-center justify-center ${
-                  activeTool === id
-                    ? 'bg-(--color-border) text-white'
-                    : 'text-(--color-text) hover:text-white hover:bg-(--color-border)/50'
-                }`}
-                style={{ width: 36, height: 34 }}
-              >
-                <Icon />
-              </button>
-            </ToolTooltip>
-          ))}
-          <div className="border-t border-(--color-border)" style={{ margin: '2px 6px' }} />
-          <ToolTooltip label="Magnet Snap" hints={[{ key: 'Alt', desc: 'toggle' }, { key: 'M', desc: 'hold' }]}>
-            <button
-              onClick={toggleMagnet}
-              className={`flex items-center justify-center transition-colors ${
-                magnetEnabled || magnetHeld
-                  ? 'bg-(--color-border) text-white'
-                  : 'text-(--color-text) hover:text-white hover:bg-(--color-border)/50'
-              }`}
-              style={{ width: 36, height: 34 }}
-            >
-              <MagnetIcon />
-            </button>
-          </ToolTooltip>
-          <div className="border-t border-(--color-border)" style={{ margin: '2px 6px' }} />
-          <ToolTooltip label="Clear All Drawings">
-            <button
-              onClick={clearAllDrawings}
-              disabled={drawings.length === 0}
-              className={`flex items-center justify-center transition-colors ${
-                drawings.length > 0
-                  ? 'text-(--color-text) hover:text-(--color-error) hover:bg-(--color-border)/50'
-                  : 'text-(--color-text) disabled:opacity-50 cursor-default'
-              }`}
-              style={{ width: 36, height: 34 }}
-            >
-              <TrashIcon size={26} />
-            </button>
-          </ToolTooltip>
-        </div>
-      )}
+          <MagnetIcon />
+        </button>
+      </ToolTooltip>
+      <div className="border-t border-(--color-border) self-stretch" style={{ margin: '2px 6px' }} />
+      <ToolTooltip label="Clear All Drawings">
+        <button
+          onClick={clearAllDrawings}
+          disabled={drawings.length === 0}
+          className="flex items-center justify-center rounded transition-colors text-(--color-text) hover:text-(--color-error) hover:bg-(--color-border)/50 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-(--color-text)"
+          style={TOOL_BTN_SIZE}
+        >
+          <TrashIcon size={26} />
+        </button>
+      </ToolTooltip>
 
-      {/* Toggle button — always visible */}
-      <button
-        onClick={handleToggle}
-        className="flex items-center justify-center bg-(--color-warning) border border-(--color-warning) rounded-r-md text-black hover:brightness-110"
-        style={{ width: 14, height: 22 }}
-        title="Drawing tools"
-      >
-        <ChevronRight className={`transition-transform duration-150 ${showExpanded ? 'rotate-90' : ''}`} />
-      </button>
+      {/* Collapse control, pinned to the bottom of the panel */}
+      <div className="mt-auto" style={{ paddingBottom: 6 }}>
+        <ToolTooltip label="Hide drawing toolbar">
+          <button
+            onClick={() => setCollapsed(true)}
+            className={`flex items-center justify-center rounded ${TOOL_BTN_IDLE}`}
+            style={{ width: 36, height: 28 }}
+            aria-label="Hide drawing toolbar"
+          >
+            <ChevronLeft size={12} />
+          </button>
+        </ToolTooltip>
+      </div>
     </div>
     </>
   );

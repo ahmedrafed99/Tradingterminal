@@ -40,7 +40,7 @@ function getPersistedState() {
     viewedFollowedId: store.viewedFollowedId,
     analysesPanelOpen: store.analysesPanelOpen,
     analysesListScope: store.analysesListScope,
-    drawingToolbarOpen: store.drawingToolbarOpen,
+    drawingToolbarCollapsed: store.drawingToolbarCollapsed,
     drawingDefaults: store.drawingDefaults,
     hlineTemplates: store.hlineTemplates,
     layoutId: store.layoutId,
