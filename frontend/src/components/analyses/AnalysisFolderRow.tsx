@@ -31,7 +31,6 @@ export function AnalysisFolderRow({ name, count, open, shared, onToggle, onNew, 
       onClick={onToggle}
       className="group flex items-center select-none cursor-pointer hover:bg-(--color-hover-soft) transition-colors"
       style={{ padding: '8px 12px', gap: 10 }}
-      title={open ? 'Close folder' : 'Open folder'}
     >
       {/* Plain folder icon that opens / closes with the folder (same 24px column as the coin logos) */}
       <span className={`shrink-0 flex items-center justify-center ${open ? 'text-(--color-text)' : 'text-(--color-text-muted)'}`} style={{ width: 24, height: 24 }}>

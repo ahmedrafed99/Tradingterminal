@@ -67,6 +67,8 @@ const ADD_ON_HOVER = 'opacity-0 focus-within:opacity-100 transition-opacity';
 const ADD_IN_FOLDER = `${ADD_ON_HOVER} group-hover/folder:opacity-100 absolute inset-x-0 z-[2] pointer-events-none group-hover/folder:[&_button]:pointer-events-auto focus-within:[&_button]:pointer-events-auto`;
 /** Under loose rows that have a folder after them: floats the same way, while those rows are hovered. */
 const ADD_IN_RUN = `${ADD_ON_HOVER} group-hover/run:opacity-100 absolute inset-x-0 z-[2] pointer-events-none group-hover/run:[&_button]:pointer-events-auto focus-within:[&_button]:pointer-events-auto`;
+/** Floating under the loose rows that end the list: also shows from the list's empty space. */
+const ADD_AT_END = `${ADD_ON_HOVER} group-hover/list:opacity-100 group-has-[[data-own-add]:hover]/list:opacity-0 absolute inset-x-0 z-[2] pointer-events-none group-hover/list:[&_button]:pointer-events-auto focus-within:[&_button]:pointer-events-auto`;
 /** End of the list: while the list is hovered anywhere but on something with its own +. */
 const ADD_IN_LIST = `${ADD_ON_HOVER} group-hover/list:opacity-100 group-has-[[data-own-add]:hover]/list:opacity-0`;
 /** While dragging rows, this close to a folder's top / bottom edge means "above / below it", not "into it". */
@@ -639,15 +641,14 @@ export function AnalysesPanel() {
         {(mine.length > 0 || folders.length > 0) && <div className={SECTION_LABEL} style={{ fontSize: 11, padding: '12px 12px 4px' }}>Mine</div>}
         {segments.map((segment, index) => {
           if (segment.type === 'run') {
-            // The last run uses the list's own + right below it
-            const ownAdd = canCreate && index < segments.length - 1;
+            const atEnd = index === segments.length - 1;
             const last = segment.rows[segment.rows.length - 1];
             return (
-              <div key={segment.rows[0].id} className="group/run" data-own-add={ownAdd || undefined}>
+              <div key={segment.rows[0].id} className="group/run" data-own-add={(canCreate && !atEnd) || undefined}>
                 {segment.rows.map((r) => renderRow(r))}
-                {ownAdd && (
+                {canCreate && (
                   <div className="relative">
-                    <div className={ADD_IN_RUN} style={{ top: -19 }}>
+                    <div className={atEnd ? ADD_AT_END : ADD_IN_RUN} style={{ top: -19 }}>
                       <AddRowButton label={`New ${symbol} analysis here`} onClick={() => startNew(undefined, last.id)} />
                     </div>
                   </div>
@@ -706,20 +707,16 @@ export function AnalysesPanel() {
                 <div className="relative">
                   <span className="absolute z-[1] bg-(--color-border) pointer-events-none" style={{ left: 24, top: 0, bottom: 6, width: 1 }} />
                   {rows.map((r) => renderRow(r, 28))}
-                  {rows.length === 0 && (
-                    <div className="text-[11px] text-(--color-text-muted)" style={{ padding: '4px 12px 16px 40px', lineHeight: 1.5 }}>
-                      {scope === 'symbol' ? `No ${symbol} analyses here.` : 'Empty.'} Use +, or Move to folder from an analysis's ⋯ menu.
-                    </div>
-                  )}
                 </div>
-                {canCreate && (
-                  <div className="relative">
-                    <div className={ADD_IN_FOLDER} style={{ top: -19 }}>
-                      <AddRowButton label={`New ${symbol} analysis in this folder`} onClick={() => startNew(folder.id)} />
-                    </div>
-                  </div>
-                )}
                 </>
+              )}
+              {/* Under the last item of an open folder; an empty folder gets it right under its name */}
+              {canCreate && (isOpen || rows.length === 0) && (
+                <div className="relative">
+                  <div className={ADD_IN_FOLDER} style={{ top: -19 }}>
+                    <AddRowButton label={`New ${symbol} analysis in this folder`} onClick={() => startNew(folder.id)} />
+                  </div>
+                </div>
               )}
               </div>
             </ReorderSlot>
@@ -731,7 +728,7 @@ export function AnalysesPanel() {
               Drop here to take it out of the folder
             </div>
           )}
-          {canCreate && (
+          {canCreate && lastSegment?.type !== 'run' && (
             <div className={ADD_IN_LIST} style={{ paddingTop: followsOpenFolder ? 24 : 0, paddingBottom: 8 }}>
               <AddRowButton label={`New ${symbol} analysis`} onClick={() => startNew()} />
             </div>
