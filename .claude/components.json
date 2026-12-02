@@ -223,7 +223,7 @@
       "dependencies": [
         "DrawingsPrimitive (setContract gives positions tick size / market type for labels)"
       ],
-      "notes": "Drawing only, places no orders. Type 'position' with side; tools 'long'/'short' place it with one click (useChartDrawings handleClick). Its mousedown handler runs before the generic drag handler and stops propagation. Label pills draw only when selected; no 'target/stop hit' text. See docs/shared/drawing-tools/."
+      "notes": "Drawing only, places no orders. Type 'position' with side; tools 'long'/'short' place it with one click (useChartDrawings handleClick). Its mousedown handler runs before the generic drag handler and stops propagation. Label pills draw only when selected; no 'target/stop hit' text. The Long/Short word in the on-chart entry pill (hit handle 'side') and a floating-toolbar button both flip the side (positionMath.flipPosition mirrors target/stop around entry). See docs/shared/drawing-tools/."
     },
     {
       "name": "FRVP",

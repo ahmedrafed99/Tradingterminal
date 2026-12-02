@@ -340,6 +340,8 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null, cha
 
     const handleHover = (e: MouseEvent) => onHandleHover(e, ctx);
     container.addEventListener('mousemove', handleHover);
+    const clearSideHover = () => primitive.setHoveredSideButton(null);
+    container.addEventListener('mouseleave', clearSideHover);
 
     const unsubCursor = useStore.subscribe((s, prev) => {
       if (s.activeTool !== prev.activeTool) {
@@ -388,6 +390,7 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null, cha
       container.removeEventListener('dblclick', handleDbl);
       container.removeEventListener('contextmenu', handleCtx);
       container.removeEventListener('mousemove', handleHover);
+      container.removeEventListener('mouseleave', clearSideHover);
       container.removeEventListener('mousedown', onChartPanDown);
       window.removeEventListener('mousemove', handleMove);
       window.removeEventListener('mouseup', handleUp);

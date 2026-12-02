@@ -5,7 +5,7 @@ import { DEFAULT_POSITION_COLOR } from '../../../types/drawing';
 import { roundToTick } from '../../../utils/instrument';
 import { maybeSnap } from '../drawings/magnetSnap';
 import { anchorAtLogical, leftLogical } from '../drawings/positionAnchor';
-import { movePositionLevel, type PositionLevelHandle } from '../drawings/positionMath';
+import { flipPosition, movePositionLevel, type PositionLevelHandle } from '../drawings/positionMath';
 import { getMousePos, resetChartInteraction, type DrawingContext } from './drawingInteraction';
 
 /** Size of a freshly placed box, in screen pixels. */
@@ -14,7 +14,8 @@ const NEW_WIDTH_PX = 220;
 const NEW_REWARD_RATIO = 2;
 const MIN_WIDTH_BARS = 3;
 
-export type PositionDragHandle = PositionLevelHandle | 'width' | 'move';
+/** 'side' is a click on the Long / Short word, not a drag. */
+export type PositionDragHandle = PositionLevelHandle | 'width' | 'move' | 'side';
 
 export type PositionGeometry = Pick<PositionDrawing, 'anchorTime' | 'barOffset' | 'widthBars' | 'entryPrice' | 'targetPrice' | 'stopPrice'>;
 
@@ -90,7 +91,7 @@ export function onPositionMouseDown(e: MouseEvent, ctx: DrawingContext): void {
   };
   st.setSelectedDrawingIds([drawing.id]);
   state.drawingJustSelected = true;
-  container.style.cursor = 'grabbing';
+  container.style.cursor = state.positionDrag.handle === 'side' ? 'pointer' : 'grabbing';
   chart.applyOptions({ handleScroll: false, handleScale: false });
   e.preventDefault();
   // Keep the generic drag handlers off this press
@@ -104,6 +105,8 @@ export function onPositionMouseMove(e: MouseEvent, ctx: DrawingContext): void {
   const { x, y } = getMousePos(e, container);
   if (!drag.moved && Math.abs(x - drag.startX) < 3 && Math.abs(y - drag.startY) < 3) return;
   drag.moved = true;
+  // Dragging off the button just abandons the click
+  if (drag.handle === 'side') return;
   state.drawingDragOccurred = true;
   container.style.cursor = 'grabbing';
 
@@ -137,15 +140,31 @@ export function onPositionMouseMove(e: MouseEvent, ctx: DrawingContext): void {
 }
 
 export function onPositionMouseUp(ctx: DrawingContext): void {
-  const { state, refs } = ctx;
+  const { state, refs, contract, primitive } = ctx;
   const drag = state.positionDrag;
   if (!drag) return;
-  if (drag.moved) useStore.getState().pushDrawingUndo({ type: 'update', drawingId: drag.drawingId, previous: drag.orig });
+  if (drag.handle === 'side') {
+    // Flip after this click is over, so the chart still sees the box that was clicked
+    if (!drag.moved && contract) setTimeout(() => {
+      flipSide(drag.drawingId, contract.tickSize);
+      // The button jumps to the other side of the entry, away from the mouse
+      primitive.setHoveredSideButton(null);
+      ctx.container.style.cursor = 'pointer';
+    });
+  } else if (drag.moved) {
+    useStore.getState().pushDrawingUndo({ type: 'update', drawingId: drag.drawingId, previous: drag.orig });
+  }
   state.positionDrag = null;
   state.drawingDragOccurred = false;
   state.drawingJustSelected = false;
   refs.crosshairLabel.current?.suppress(false);
   resetChartInteraction(ctx);
+}
+
+function flipSide(id: string, tickSize: number): void {
+  const { drawings, updateDrawing } = useStore.getState();
+  const drawing = drawings.find((d) => d.id === id);
+  if (drawing?.type === 'position') updateDrawing(id, flipPosition(drawing, tickSize));
 }
 
 /** Escape during a drag: put the drawing back. */

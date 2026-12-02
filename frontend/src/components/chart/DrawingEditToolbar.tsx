@@ -16,6 +16,8 @@ import { FibToolbarPanel } from './toolbar/FibToolbarPanel';
 import { PositionSettingsPopover } from './toolbar/PositionSettingsPopover';
 import { useDraggable } from '../../hooks/useDraggable';
 import { TrashIcon } from '../icons/TrashIcon';
+import { Button } from '../shared/Button';
+import { flipPosition } from './drawings/positionMath';
 
 const BTN_BASE = 'relative flex items-center justify-center w-8 h-8 rounded-md border-none bg-transparent cursor-pointer text-(--color-text) transition-colors duration-150';
 const BTN_HOVER = 'hover:bg-(--color-border)/50 hover:text-(--color-text)';
@@ -292,28 +294,45 @@ function DrawingEditToolbarInner({
           onOpenChange={setShowFrvpSettings}
         />
       ) : drawing.type === 'position' ? (
-        // Colours are fixed (profit / risk), so settings is the only tool
-        <div className="relative">
-          <PopoverToggleButton
-            open={showPositionSettings}
-            onToggle={() => setShowPositionSettings(!showPositionSettings)}
-            title="Position settings"
+        // Colours are fixed (profit / risk), so the tools are side switch and settings
+        <>
+          <Button
+            onClick={() => { closeAll(); updateDrawing(drawing.id, flipPosition(drawing, autoTickSize)); }}
+            title={drawing.side === 'long' ? 'Switch to short' : 'Switch to long'}
+            className="h-8"
+            style={{
+              border: 'none',
+              padding: '0 8px',
+              minWidth: 52,
+              fontSize: 13,
+              color: drawing.side === 'long' ? 'var(--color-buy)' : 'var(--color-sell)',
+            }}
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <polygon points="8,1 13.66,4.25 13.66,11.75 8,15 2.34,11.75 2.34,4.25" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" fill="none" />
-              <circle cx="8" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.3" fill="none" />
-            </svg>
-          </PopoverToggleButton>
-          {showPositionSettings && (
-            <PositionSettingsPopover
-              position={drawing}
-              drawingId={drawing.id}
-              updateDrawing={updateDrawing}
-              tickSize={autoTickSize}
-              onClose={() => setShowPositionSettings(false)}
-            />
-          )}
-        </div>
+            {drawing.side === 'long' ? 'Long' : 'Short'}
+          </Button>
+          <Divider />
+          <div className="relative">
+            <PopoverToggleButton
+              open={showPositionSettings}
+              onToggle={() => setShowPositionSettings(!showPositionSettings)}
+              title="Position settings"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <polygon points="8,1 13.66,4.25 13.66,11.75 8,15 2.34,11.75 2.34,4.25" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" fill="none" />
+                <circle cx="8" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.3" fill="none" />
+              </svg>
+            </PopoverToggleButton>
+            {showPositionSettings && (
+              <PositionSettingsPopover
+                position={drawing}
+                drawingId={drawing.id}
+                updateDrawing={updateDrawing}
+                tickSize={autoTickSize}
+                onClose={() => setShowPositionSettings(false)}
+              />
+            )}
+          </div>
+        </>
       ) : (
         <>
           {/* Color picker — pencil for most, bucket for fib (controls fill/lines via master color) */}

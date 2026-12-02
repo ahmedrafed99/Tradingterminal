@@ -82,6 +82,15 @@ export function movePositionLevel(
   return { entryPrice, targetPrice, stopPrice };
 }
 
+/** Turn long into short (or back): target and stop mirror around the entry, so both distances stay. */
+export function flipPosition(
+  { side, entryPrice, targetPrice, stopPrice }: PositionLevels,
+  tickSize: number,
+): Pick<PositionDrawing, 'side' | 'targetPrice' | 'stopPrice'> {
+  const mirror = (price: number) => roundToTick(2 * entryPrice - price, tickSize);
+  return { side: side === 'long' ? 'short' : 'long', targetPrice: mirror(targetPrice), stopPrice: mirror(stopPrice) };
+}
+
 /** Text of the three chart labels. No money amounts or size: a real PnL depends on more than price distance. */
 export function positionLabels(d: PositionDrawing, contract: Contract, decimals: number) {
   const reward = Math.abs(d.targetPrice - d.entryPrice);

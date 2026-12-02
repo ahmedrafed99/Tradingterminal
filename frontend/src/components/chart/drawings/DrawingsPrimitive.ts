@@ -162,6 +162,8 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
   private _sharedVolumeMap: { current: Map<number, number> } = { current: new Map() };
   // Cached hover price and expand maps — restored after _rebuildViews so ticks don't blink
   private _frvpHoverPrice: number | null = null;
+  // Position whose Long / Short button is under the mouse — kept across view rebuilds
+  private _hoveredSideId: string | null = null;
   private _frvpExpandCache: Map<string, Map<number, number>> = new Map();
   // Raw bars for range-mode pMin/pMax computation
   private _barsRef: Bar[] = [];
@@ -323,6 +325,20 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
   }
 
 
+  /** Highlight the Long / Short button of one position (null = none) */
+  setHoveredSideButton(drawingId: string | null): void {
+    this._hoveredSideId = drawingId;
+    if (this._applySideHover()) this._requestUpdate?.();
+  }
+
+  private _applySideHover(): boolean {
+    let changed = false;
+    for (const v of this._paneViews) {
+      if (v instanceof PositionPaneView && v.setSideHovered(v.drawingId === this._hoveredSideId)) changed = true;
+    }
+    return changed;
+  }
+
   private _rebuildViews(): void {
     if (!this._series || !this._chart) {
       this._paneViews = [];
@@ -387,6 +403,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
       }
     });
     // Restore hover price and expand maps so ticks don't cause a one-frame blink
+    this._applySideHover();
     for (const v of this._paneViews) {
       if (v instanceof FRVPPaneView) {
         if (this._frvpHoverPrice !== null) v.setHoverPrice(this._frvpHoverPrice);

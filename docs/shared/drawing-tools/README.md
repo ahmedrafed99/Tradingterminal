@@ -623,6 +623,7 @@ A planned trade drawn on the chart (type `position`, toolbar tools `long` / `sho
 - **Edit:** left dots move target / entry / stop, right dot changes the width, dragging inside moves the box. Escape cancels a drag, Ctrl+Z undoes it. Target and stop always stay on their own side of the entry.
 - **Look:** green profit zone, red risk zone. Text shows only while selected: centred labels (distance, %, ticks on futures, no money / PnL amounts; entry label has only side and reward-to-risk written as `2RR`) and the three prices on the price scale.
 - **Duration highlight:** from the first candle that reaches the entry to the first later candle that reaches stop or target (stop wins if one candle reaches both) a stronger fill and dashed diagonal are drawn. While open it runs to the latest candle inside the box.
+- **Switch side:** click the coloured Long / Short word in the entry label on the chart (it brightens with an outline on hover), or the same button in the floating toolbar, to flip the box; target and stop mirror around the entry, so distances and RR stay. Ctrl+Z undoes it.
 - **Settings** (gear or double-click): exact target, entry and stop prices. There is no position size or money amount.
 
 | File | Role |

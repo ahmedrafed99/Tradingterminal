@@ -15,6 +15,7 @@ const FONT_SIZE = 12;
 const PILL_H = 22;
 const HANDLE_TOL = 7;
 
+interface Rect { x: number; y: number; w: number; h: number }
 interface Geometry { x1: number; x2: number; from: number; to: number; entryY: number; targetY: number; stopY: number }
 
 export class PositionPaneView implements IPrimitivePaneView {
@@ -24,6 +25,9 @@ export class PositionPaneView implements IPrimitivePaneView {
   private readonly _chart: IChartApiBase<Time>;
   private readonly _contract: Contract | null;
   private readonly _decimals: number;
+  /** The clickable Long / Short word in the entry pill, as last painted. */
+  private _sideButton: Rect | null = null;
+  private _sideHovered = false;
 
   constructor(
     drawing: PositionDrawing,
@@ -42,6 +46,13 @@ export class PositionPaneView implements IPrimitivePaneView {
   }
 
   zOrder(): 'top' { return 'top'; }
+
+  /** Highlights the Long / Short button; true when that changed. */
+  setSideHovered(hovered: boolean): boolean {
+    if (this._sideHovered === hovered) return false;
+    this._sideHovered = hovered;
+    return true;
+  }
 
   renderer(): IPrimitivePaneRenderer {
     return { draw: (target) => this._draw(target) };
@@ -90,6 +101,7 @@ export class PositionPaneView implements IPrimitivePaneView {
 
       // Text only shows on the selected drawing
       const labels = this._selected && this._contract ? positionLabels(d, this._contract, this._decimals) : null;
+      this._sideButton = null;
       if (labels) {
         const mid = (x1 + x2) / 2;
         /** Pill centre just outside `y`, away from `other`. */
@@ -97,7 +109,13 @@ export class PositionPaneView implements IPrimitivePaneView {
         drawPill(ctx, mid, outside(targetY, entryY), labels.target, COLOR_BTN_BUY);
         drawPill(ctx, mid, outside(stopY, entryY), labels.stop, COLOR_BTN_SELL);
         // The entry pill sits on the profit side of the entry line
-        drawPill(ctx, mid, entryY + (targetY < entryY ? -1 : 1) * (PILL_H / 2 + 3), labels.entry, COLOR_BG, COLOR_TEXT_DIM);
+        const entryPillY = entryY + (targetY < entryY ? -1 : 1) * (PILL_H / 2 + 3);
+        const long = d.side === 'long';
+        this._sideButton = drawPill(ctx, mid, entryPillY, labels.entry, COLOR_BG, COLOR_TEXT_DIM, {
+          word: long ? 'Long' : 'Short',
+          background: this._sideHovered ? (long ? COLOR_BUY : COLOR_SELL) : (long ? COLOR_BTN_BUY : COLOR_BTN_SELL),
+          outline: this._sideHovered ? COLOR_TEXT_BRIGHT : undefined,
+        });
       }
 
       if (this._selected) drawHandleDots(ctx, [[x1, targetY], [x1, entryY], [x1, stopY], [x2, entryY]]);
@@ -135,15 +153,13 @@ export class PositionPaneView implements IPrimitivePaneView {
     ctx.lineTo(endX, exitY);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(endX, exitY, 3, 0, 2 * Math.PI);
-    ctx.fill();
   }
 
   hitTest(x: number, y: number): boolean {
     const g = this._geometry();
     if (!g) return false;
+    // The pill can stick out of a flat box; clicking it must not count as clicking away
+    if (this._onSideButton(x, y)) return true;
     return hitTestRect(x, y, g.x1, Math.min(g.targetY, g.stopY), g.x2, Math.max(g.targetY, g.stopY), 2);
   }
 
@@ -156,7 +172,13 @@ export class PositionPaneView implements IPrimitivePaneView {
     if (near(g.x1, g.stopY)) return 'stop';
     if (near(g.x1, g.entryY)) return 'entry';
     if (near(g.x2, g.entryY)) return 'width';
+    if (this._onSideButton(x, y)) return 'side';
     return null;
+  }
+
+  private _onSideButton(x: number, y: number): boolean {
+    const r = this._selected ? this._sideButton : null;
+    return !!r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   }
 
   getBoundingBox(): { x1: number; y1: number; x2: number; y2: number } | null {
@@ -168,20 +190,39 @@ export class PositionPaneView implements IPrimitivePaneView {
   get drawingId(): string { return this._drawing.id; }
 }
 
-function drawPill(ctx: CanvasRenderingContext2D, cx: number, cy: number, text: string, background: string, border?: string): void {
+/** Paints a label pill. With `button`, its leading word is filled as a button and its area returned. */
+function drawPill(
+  ctx: CanvasRenderingContext2D, cx: number, cy: number, text: string, background: string, border?: string,
+  button?: { word: string; background: string; outline?: string },
+): Rect | null {
   ctx.font = `${FONT_SIZE}px ${FONT_FAMILY}`;
   // Double spaces separate the parts of a label; canvas keeps them
   const width = ctx.measureText(text).width + 18;
+  const left = cx - width / 2;
+  const top = cy - PILL_H / 2;
   ctx.beginPath();
-  ctx.roundRect(cx - width / 2, cy - PILL_H / 2, width, PILL_H, 4);
+  ctx.roundRect(left, top, width, PILL_H, 4);
   ctx.fillStyle = background;
   ctx.fill();
   if (border) {
     ctx.strokeStyle = border;
     ctx.stroke();
   }
+  let area: Rect | null = null;
+  if (button) {
+    area = { x: left, y: top, w: ctx.measureText(button.word).width + 14, h: PILL_H };
+    ctx.beginPath();
+    ctx.roundRect(area.x, area.y, area.w, area.h, [4, 0, 0, 4]);
+    ctx.fillStyle = button.background;
+    ctx.fill();
+    if (button.outline) {
+      ctx.strokeStyle = button.outline;
+      ctx.stroke();
+    }
+  }
   ctx.fillStyle = COLOR_TEXT_BRIGHT;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, cx, cy);
+  return area;
 }

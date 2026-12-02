@@ -12,7 +12,6 @@ let _hoveredCloseCell: HTMLElement | null = null;
 
 // ─── Throttle for hover hit testing ───
 let _hoverRafPending = false;
-let _lastCursor = '';
 
 function clearCloseHover(): void {
   if (_hoveredCloseCell) {
@@ -23,6 +22,7 @@ function clearCloseHover(): void {
 
 // ─── Resize handle cursor ───
 const HANDLE_CURSOR_MAP: Record<string, string> = {
+  side: 'pointer',
   nw: 'nw-resize', ne: 'ne-resize', sw: 'sw-resize', se: 'se-resize',
   n: 'n-resize', s: 's-resize', w: 'w-resize', e: 'e-resize',
   target: 'ns-resize', entry: 'ns-resize', stop: 'ns-resize', width: 'ew-resize',
@@ -184,6 +184,12 @@ export function onDblClick(e: MouseEvent, ctx: DrawingContext): void {
     const { activeTool, selectedDrawingIds, drawings, setPendingDrawingSettingsOpen } = useStore.getState();
     if (activeTool === 'select' && selectedDrawingIds.length === 1) {
       const sel = drawings.find((d) => d.id === selectedDrawingIds[0]);
+      // Quick repeat clicks on the Long / Short button must not open settings
+      const { x, y } = getMousePos(e, ctx.container);
+      if (primitive.getHandleAt(x, y)?.handle === 'side') {
+        e.stopPropagation();
+        return;
+      }
       if (sel?.type === 'frvp' || sel?.type === 'fib' || sel?.type === 'rect' || sel?.type === 'position') {
         e.stopPropagation();
         setPendingDrawingSettingsOpen(true);
@@ -405,10 +411,8 @@ export function onKeyDown(e: KeyboardEvent, ctx: DrawingContext): void {
 // ═══════════════════════════════════════════════════════════════════
 
 function setCursor(container: HTMLElement, cursor: string): void {
-  if (_lastCursor !== cursor) {
-    _lastCursor = cursor;
-    container.style.cursor = cursor;
-  }
+  // Compare with the element itself: drag handlers also set the cursor directly
+  if (container.style.cursor !== cursor) container.style.cursor = cursor;
 }
 
 export function onHandleHover(e: MouseEvent, ctx: DrawingContext): void {
@@ -417,6 +421,10 @@ export function onHandleHover(e: MouseEvent, ctx: DrawingContext): void {
   // Re-assert grabbing during ANY drag operation (cheap checks, no throttle needed)
   if (state.ctrlDragSelect) {
     setCursor(container, 'crosshair');
+    return;
+  }
+  if (state.positionDrag?.handle === 'side') {
+    setCursor(container, 'pointer');
     return;
   }
   if (state.positionDrag || state.ovalResize || state.ovalDrag || state.drawingDrag || state.arrowPathNodeDrag || state.rectCreation || state.freeDrawCreation || state.chartPanning
@@ -438,6 +446,7 @@ export function onHandleHover(e: MouseEvent, ctx: DrawingContext): void {
     const { primitive } = ctx;
     const st = useStore.getState();
     const isSelect = st.activeTool === 'select';
+    if (!isSelect) primitive.setHoveredSideButton(null);
 
     // Drawing hit-testing only needed in select mode
     if (isSelect) {
@@ -448,6 +457,7 @@ export function onHandleHover(e: MouseEvent, ctx: DrawingContext): void {
       // Resize handles (only with single selection)
       if (st.selectedDrawingIds.length === 1) {
         const hit = primitive.getHandleAt(localX, localY);
+        primitive.setHoveredSideButton(hit?.handle === 'side' ? hit.drawingId : null);
         if (hit) {
           setCursor(container, getHandleCursor(hit.handle));
           return;
