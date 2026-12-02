@@ -9,6 +9,7 @@ import { Popover } from '../shared/Popover';
 import { FONT_FAMILY, RADIUS, SHADOW, Z } from '../../constants/layout';
 import { Checkbox } from '../shared/Checkbox';
 import type { ChartSettingsCategory } from './chartSettingsEvents';
+import { optionState } from '../../constants/styles';
 
 type Category = ChartSettingsCategory;
 
@@ -161,13 +162,11 @@ export function ChartSettingsPopover({ onClose, initialCategory = 'bars' }: { on
               key={cat.id}
               variant="ghost"
               fullWidth
-              className="justify-start rounded-none gap-2.5 hover:bg-(--color-hover-soft)"
+              className={`justify-start rounded-none gap-2.5 ${optionState(category === cat.id)}`}
               style={{
                 border: 'none',
                 padding: '10px 18px',
                 fontSize: 14,
-                background: category === cat.id ? 'var(--color-border)' : undefined,
-                color: category === cat.id ? 'var(--color-text-bright)' : undefined,
               }}
               onClick={() => setCategory(cat.id)}
             >

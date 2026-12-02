@@ -15,7 +15,7 @@ import type {
   ConditionAction,
 } from '../../types/bracket';
 import { DEFAULT_BRACKET_CONFIG, MAX_TP_LEVELS } from '../../types/bracket';
-import { SELECTED_TEXT } from '../../constants/styles';
+import { optionState } from '../../constants/styles';
 import { TrashIcon } from '../icons/TrashIcon';
 import { AddRowButton } from '../shared/AddRowButton';
 
@@ -79,15 +79,12 @@ function UnitToggle({ value, onChange, canUsePct }: {
             title={isDisabled ? 'No price data available' : undefined}
             className={[
               'text-[11px] rounded-md transition-all',
-              isActive
-                ? SELECTED_TEXT
-                : isDisabled
-                  ? 'text-(--color-text-dim) cursor-not-allowed'
-                  : 'text-(--color-text) hover:text-(--color-text-bright) cursor-pointer',
+              isDisabled
+                ? 'text-(--color-text-dim) cursor-not-allowed'
+                : `${optionState(isActive)} ${isActive ? '' : 'text-(--color-text) cursor-pointer'}`,
             ].join(' ')}
             style={{
               padding: '4px 10px',
-              background: isActive ? 'var(--color-border)' : 'transparent',
               transition: 'background 0.15s, color 0.15s',
             }}
           >

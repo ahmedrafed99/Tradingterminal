@@ -9,6 +9,7 @@ import { COLOR_ACCENT } from '../../../constants/colors';
 import { DropdownButton } from '../../shared/DropdownButton';
 import { SpinnerInput } from '../../SpinnerInput';
 import { Popover } from '../../shared/Popover';
+import { optionState, OPTION_HOVER } from '../../../constants/styles';
 
 interface FRVPSettingsPopoverProps {
   frvp: FRVPDrawing;
@@ -77,11 +78,10 @@ export function FRVPSettingsPopover({
     border: '1px solid var(--color-border)', borderRadius: RADIUS.LG,
     padding: '2px 0',
   };
-  const ddItemStyle = (active: boolean): React.CSSProperties => ({
+  const ddItemStyle: React.CSSProperties = {
     padding: '7px 10px', border: 'none', cursor: 'pointer',
     fontSize: 13, fontWeight: 600,
-    ...(active ? { background: 'var(--color-text)', color: 'var(--color-surface)' } : {}),
-  });
+  };
 
   const tabBtn = (t: 'input' | 'style'): React.CSSProperties => ({
     padding: '6px 4px', fontSize: 13, fontWeight: 600,
@@ -130,8 +130,8 @@ export function FRVPSettingsPopover({
                             }
                             setShowModeDD(false);
                           }}
-                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
-                          style={ddItemStyle(active)}
+                          className={`flex items-center w-full rounded-lg transition-colors text-left ${optionState(active)} ${active ? '' : 'text-(--color-text)'}`}
+                          style={ddItemStyle}
                         >
                           {m === 'anchor' ? 'Anchor' : 'Range'}
                         </button>
@@ -164,8 +164,8 @@ export function FRVPSettingsPopover({
                             }
                             setShowRowDD(false);
                           }}
-                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
-                          style={ddItemStyle(active)}
+                          className={`flex items-center w-full rounded-lg transition-colors text-left ${optionState(active)} ${active ? '' : 'text-(--color-text)'}`}
+                          style={ddItemStyle}
                         >
                           {label}
                         </button>
@@ -209,8 +209,8 @@ export function FRVPSettingsPopover({
                         <button
                           key={val}
                           onClick={() => { if (enabled && !active) updateDrawing(drawingId, { volumeType: val as 'total' | 'delta' | 'updown' } as Partial<Drawing>); if (enabled) setShowVolTypeDD(false); }}
-                          className={`flex items-center w-full rounded-lg text-left ${active ? '' : enabled ? 'text-(--color-text) hover:bg-(--color-hover-soft)' : ''}`}
-                          style={{ ...ddItemStyle(active), cursor: enabled ? 'pointer' : 'default', ...(!enabled ? { opacity: 0.4, pointerEvents: 'none' } : {}) }}
+                          className={`flex items-center w-full rounded-lg text-left ${active ? optionState(true) : enabled ? `text-(--color-text) ${OPTION_HOVER}` : ''}`}
+                          style={{ ...ddItemStyle, cursor: enabled ? 'pointer' : 'default', ...(!enabled ? { opacity: 0.4, pointerEvents: 'none' } : {}) }}
                         >
                           {label}
                         </button>
@@ -248,8 +248,8 @@ export function FRVPSettingsPopover({
                         const active = (frvp.valuesMode ?? 'hover') === m;
                         return (
                           <button key={m} onClick={() => { updateDrawing(drawingId, { valuesMode: m } as Partial<Drawing>); setShowValuesModeDD(false); }}
-                            className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
-                            style={ddItemStyle(active)}>
+                            className={`flex items-center w-full rounded-lg transition-colors text-left ${optionState(active)} ${active ? '' : 'text-(--color-text)'}`}
+                            style={ddItemStyle}>
                             {m === 'always' ? 'Always' : 'On Hover'}
                           </button>
                         );
@@ -283,8 +283,8 @@ export function FRVPSettingsPopover({
                       const active = (frvp.barPlacement ?? 'left') === p;
                       return (
                         <button key={p} onClick={() => { if (!active) updateDrawing(drawingId, { barPlacement: p } as Partial<Drawing>); setShowPlacementDD(false); }}
-                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
-                          style={{ ...ddItemStyle(active), textTransform: 'capitalize' }}>
+                          className={`flex items-center w-full rounded-lg transition-colors text-left ${optionState(active)} ${active ? '' : 'text-(--color-text)'}`}
+                          style={{ ...ddItemStyle, textTransform: 'capitalize' }}>
                           {p}
                         </button>
                       );

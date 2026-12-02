@@ -35,8 +35,6 @@ interface CustomSelectProps {
   renderItem?: (option: SelectOption, ctx: { active: boolean; close: () => void }) => React.ReactNode | null;
   /** Element rendered below the option list, separated by a divider. */
   footer?: React.ReactNode;
-  /** Selected row look: 'orange' (app default) or 'inverted' (white bg, dark text — timeframe selector only). */
-  selectedStyle?: 'orange' | 'inverted';
   /** Outline around the trigger (default true). False = plain text + caret, for toolbars. */
   bordered?: boolean;
   /** Down-arrow after the value (default true). False when the context already makes it clearly a menu. */
@@ -60,7 +58,6 @@ export function CustomSelect({
   renderItemAction,
   renderItem,
   footer,
-  selectedStyle = 'orange',
   bordered = true,
   showCaret = true,
 }: CustomSelectProps) {
@@ -166,8 +163,8 @@ export function CustomSelect({
             const active = o.value === value;
             const override = renderItem?.(o, { active, close });
             const rowStyle: React.CSSProperties = {
-              background: active ? (selectedStyle === 'inverted' ? 'var(--color-text)' : 'var(--color-hover-row)') : 'transparent',
-              color: active ? (selectedStyle === 'inverted' ? dropdownBg : SELECTED_COLOR) : 'var(--color-text)',
+              background: active ? 'var(--color-hover-row)' : 'transparent',
+              color: active ? SELECTED_COLOR : 'var(--color-text)',
               fontWeight: active ? 600 : 400,
             };
             if (override != null) {

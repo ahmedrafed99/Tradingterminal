@@ -10,6 +10,7 @@ import { coinLogoUrl, exchangeLogoUrl } from '../constants/viewOnly';
 import { SymbolLogo } from './shared/SymbolLogo';
 import { RADIUS, SHADOW, Z } from '../constants/layout';
 import { SearchIcon } from './icons/SearchIcon';
+import { optionState, OPTION_SELECTED_BG, OPTION_HOVER } from '../constants/styles';
 
 const EXCHANGE_LOGOS: Record<string, string> = {
   ProjectX: 'https://s2fassets.s3.us-east-1.amazonaws.com/projectx-login.png',
@@ -182,11 +183,9 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
             className={`text-xs font-medium transition-colors ${
               cat.disabled
                 ? 'opacity-40 cursor-default'
-                : cat.id === activeCategory
-                  ? 'text-white bg-(--color-border)'
-                  : 'text-(--color-text-muted) hover:text-(--color-text)'
+                : `${optionState(cat.id === activeCategory)} text-(--color-text)`
             }`}
-            style={{ padding: '4px 10px', borderRadius: RADIUS.XL, border: 'none', cursor: cat.disabled ? 'default' : 'pointer', background: cat.id === activeCategory ? 'var(--color-border)' : 'transparent' }}
+            style={{ padding: '4px 10px', borderRadius: RADIUS.XL, border: 'none', cursor: cat.disabled ? 'default' : 'pointer' }}
             title={cat.disabled ? 'Coming soon' : undefined}
           >
             {cat.label}
@@ -201,10 +200,8 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
             <button
               key={ex.id || 'all'}
               onClick={() => setActiveExchange(ex.id)}
-              className={`text-xs font-medium transition-colors ${
-                ex.id === activeExchange ? 'text-white' : 'text-(--color-text-muted) hover:text-(--color-text)'
-              }`}
-              style={{ padding: '3px 10px', borderRadius: RADIUS.XL, border: 'none', cursor: 'pointer', background: ex.id === activeExchange ? 'var(--color-border)' : 'transparent', display: 'flex', alignItems: 'center', gap: 5 }}
+              className={`text-xs font-medium transition-colors text-(--color-text) ${optionState(ex.id === activeExchange)}`}
+              style={{ padding: '3px 10px', borderRadius: RADIUS.XL, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}
             >
               {categoryMarket
                 ? ex.id !== ALL_EXCHANGES && <SymbolLogo src={exchangeLogoUrl(ex.id)} label={ex.label} size={14} round={false} />
@@ -250,7 +247,7 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
           return (
             <div
               key={c.id}
-              className={`flex items-center hover:bg-(--color-hover-soft) transition-colors cursor-pointer ${active ? 'bg-(--color-hover-row)' : ''}`}
+              className={`flex items-center transition-colors cursor-pointer ${active ? OPTION_SELECTED_BG : OPTION_HOVER}`}
               style={{ padding: '10px 12px', borderRadius: RADIUS.LG }}
               onClick={() => onSelect(c)}
             >

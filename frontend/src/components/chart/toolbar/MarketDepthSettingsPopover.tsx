@@ -8,6 +8,7 @@ import { ColorSwatchButton } from '../ColorPopover';
 import { DropdownButton } from '../../shared/DropdownButton';
 import { SpinnerInput } from '../../SpinnerInput';
 import { Popover } from '../../shared/Popover';
+import { optionState } from '../../../constants/styles';
 
 interface MarketDepthSettingsPopoverProps {
   onClose: () => void;
@@ -81,11 +82,10 @@ export function MarketDepthSettingsPopover({ onClose }: MarketDepthSettingsPopov
     border: '1px solid var(--color-border)', borderRadius: RADIUS.LG,
     padding: '2px 0',
   };
-  const ddItemStyle = (active: boolean): React.CSSProperties => ({
+  const ddItemStyle: React.CSSProperties = {
     padding: '7px 10px', border: 'none', cursor: 'pointer',
     fontSize: 13, fontWeight: 600,
-    ...(active ? { background: 'var(--color-text)', color: 'var(--color-surface)' } : {}),
-  });
+  };
   const tabBtn = (t: 'input' | 'style'): React.CSSProperties => ({
     padding: '6px 4px', fontSize: 13, fontWeight: 600,
     border: 'none', borderBottom: tab === t ? '2px solid var(--color-text)' : '2px solid transparent',
@@ -135,8 +135,8 @@ export function MarketDepthSettingsPopover({ onClose }: MarketDepthSettingsPopov
                             if (!active) setDomRowLayout(m as 'count' | 'price');
                             setShowRowDD(false);
                           }}
-                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
-                          style={ddItemStyle(active)}
+                          className={`flex items-center w-full rounded-lg transition-colors text-left ${optionState(active)} ${active ? '' : 'text-(--color-text)'}`}
+                          style={ddItemStyle}
                         >
                           {label}
                         </button>
@@ -201,8 +201,8 @@ export function MarketDepthSettingsPopover({ onClose }: MarketDepthSettingsPopov
                         <button
                           key={p}
                           onClick={() => { if (!active) setDomBarPlacement(p); setShowPlacementDD(false); }}
-                          className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
-                          style={{ ...ddItemStyle(active), textTransform: 'capitalize' }}
+                          className={`flex items-center w-full rounded-lg transition-colors text-left ${optionState(active)} ${active ? '' : 'text-(--color-text)'}`}
+                          style={{ ...ddItemStyle, textTransform: 'capitalize' }}
                         >
                           {p}
                         </button>

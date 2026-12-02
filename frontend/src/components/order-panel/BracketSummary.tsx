@@ -2,7 +2,7 @@ import { useState, useRef, useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Z, SHADOW } from '../../constants/layout';
 import { useStore } from '../../store/useStore';
-import { SECTION_LABEL } from '../../constants/styles';
+import { SECTION_LABEL, optionState } from '../../constants/styles';
 import type { ConditionAction, TakeProfitLevel } from '../../types/bracket';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { TrashIcon } from '../icons/TrashIcon';
@@ -84,7 +84,7 @@ export function BracketSummary() {
             <button
               onClick={() => { setActivePresetId(null); setOpen(false); }}
               className={`w-full text-left text-xs transition-colors cursor-pointer ${
-                activePresetId === null ? 'bg-(--color-text) text-(--color-surface)' : 'text-(--color-text) hover:bg-(--color-hover-soft)'
+                optionState(activePresetId === null) + (activePresetId === null ? '' : ' text-(--color-text)')
               }`}
               style={{ padding: '6px 10px' }}
             >
@@ -97,16 +97,15 @@ export function BracketSummary() {
                 <button
                   onClick={() => { setActivePresetId(p.id); setOpen(false); }}
                   className={`w-full text-left text-xs transition-colors cursor-pointer ${
-                    p.id === activePresetId ? 'bg-(--color-text) text-(--color-surface)' : 'text-(--color-text) hover:bg-(--color-hover-soft)'
+                    optionState(p.id === activePresetId) + (p.id === activePresetId ? '' : ' text-(--color-text)')
                   }`}
                   style={{ padding: '6px 10px' }}
                 >
                   {p.name}
                 </button>
                 {(() => {
-                  const sel = p.id === activePresetId;
-                  const restColor = sel ? 'var(--color-surface)' : 'var(--color-text-muted)';
-                  const trashHover = sel ? 'var(--color-surface)' : 'var(--color-error)';
+                  const restColor = 'var(--color-text-muted)';
+                  const trashHover = 'var(--color-error)';
                   return (
                     <div className="absolute right-0 top-0 bottom-0 flex items-center" style={{ gap: 2, marginRight: 4 }}>
                       <button

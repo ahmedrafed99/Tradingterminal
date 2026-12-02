@@ -6,9 +6,8 @@ import { Button } from '../../shared/Button';
 import { Toggle } from '../../shared/Toggle';
 import { LayoutIcon } from '../../icons/LayoutIcon';
 import { LAYOUT_GROUPS, getLayout } from '../../../constants/chartLayouts';
-import { SECTION_LABEL } from '../../../constants/styles';
+import { SECTION_LABEL, optionState } from '../../../constants/styles';
 import type { LayoutSync } from '../../../store/slices/chartPanesSlice';
-import { SELECTED_COLOR } from '../../../constants/styles';
 
 const SYNC_OPTIONS: { key: keyof LayoutSync; label: string; hint: string }[] = [
   { key: 'symbol', label: 'Symbol', hint: 'Changing the instrument on one chart changes it on every chart' },
@@ -67,13 +66,8 @@ export function LayoutPicker() {
                         variant="ghost"
                         onClick={() => { setLayout(layout.id); setOpen(false); }}
                         title={`${layout.count} chart${layout.count > 1 ? 's' : ''}`}
-                        style={{
-                          border: 'none',
-                          padding: 6,
-                          borderRadius: 6,
-                          color: active ? SELECTED_COLOR : undefined,
-                          background: active ? 'var(--color-border)' : undefined,
-                        }}
+                        className={optionState(active)}
+                        style={{ border: 'none', padding: 6, borderRadius: 6 }}
                       >
                         <LayoutIcon layout={layout} size={20} />
                       </Button>

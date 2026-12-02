@@ -6,6 +6,7 @@ import type { Drawing, TextHAlign, TextVAlign } from '../../../types/drawing';
 import { FONT_SIZE_OPTIONS } from '../../../types/drawing';
 import { ColorSwatchButton } from '../ColorPopover';
 import { Popover } from '../../shared/Popover';
+import { optionState } from '../../../constants/styles';
 
 export function TextPopover({
   drawing,
@@ -48,7 +49,7 @@ export function TextPopover({
     border: '1px solid var(--color-border)',
     outline: 'none',
     cursor: 'pointer',
-    background: active ? 'var(--color-input)' : 'transparent',
+    background: active ? 'var(--color-hover-row)' : 'transparent',
     color: active ? 'var(--color-text)' : 'var(--color-text-muted)',
     display: 'flex',
     alignItems: 'center',
@@ -101,14 +102,13 @@ export function TextPopover({
                   <button
                     key={s}
                     onClick={() => { setFontSize(s); setShowFontSizes(false); }}
-                    className={`flex items-center w-full rounded-lg transition-colors text-left ${s === fontSize ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
+                    className={`flex items-center w-full rounded-lg transition-colors text-left ${optionState(s === fontSize)} ${s === fontSize ? '' : 'text-(--color-text)'}`}
                     style={{
                       padding: '7px 10px',
                       border: 'none',
                       cursor: 'pointer',
                       fontSize: 13,
                       fontWeight: 600,
-                      ...(s === fontSize ? { background: 'var(--color-text)', color: 'var(--color-surface)' } : {}),
                     }}
                   >
                     {s}
@@ -223,7 +223,7 @@ export function TextPopover({
                       onClick={() => { setVAlign(v); setHAlign(h); }}
                       title={`${v} ${h}`}
                       style={{
-                        background: active ? `${color}18` : 'transparent',
+                        background: active ? 'var(--color-hover-row)' : 'transparent',
                         border: 'none',
                         cursor: 'pointer',
                         display: 'flex',

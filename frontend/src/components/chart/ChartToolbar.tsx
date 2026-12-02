@@ -443,7 +443,7 @@ export function ChartToolbar() {
           >
             <button
               onClick={handleCopyChartImage}
-              className="w-full flex items-center gap-2.5 text-xs text-(--color-text) hover:bg-(--color-border) transition-colors rounded-lg"
+              className="w-full flex items-center gap-2.5 text-xs text-(--color-text) hover:bg-(--color-hover-soft) transition-colors rounded-lg"
               style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}
             >
               <svg width={CHART_ICON_SIZE} height={CHART_ICON_SIZE} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -455,7 +455,7 @@ export function ChartToolbar() {
             <div className="border-t border-(--color-border)/40 my-1 mx-2" />
             <button
               onClick={handleCustomSnapshot}
-              className="w-full flex items-center gap-2.5 text-xs text-(--color-text) hover:bg-(--color-border) transition-colors rounded-lg"
+              className="w-full flex items-center gap-2.5 text-xs text-(--color-text) hover:bg-(--color-hover-soft) transition-colors rounded-lg"
               style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}
             >
               <svg width={CHART_ICON_SIZE} height={CHART_ICON_SIZE} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">

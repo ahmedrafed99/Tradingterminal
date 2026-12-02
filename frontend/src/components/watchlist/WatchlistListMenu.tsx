@@ -107,6 +107,7 @@ export function WatchlistListMenu({ onDialog }: { onDialog: (d: WatchlistDialog)
                 return (
                   <MenuItem
                     key={w.id}
+                    selected={on}
                     icon={on ? <CheckIcon className={SELECTED_TEXT} /> : <span />}
                     hint={w.symbols.length}
                     onClick={() => { setActive(w.id); setOpen(false); }}
@@ -125,6 +126,7 @@ export function WatchlistListMenu({ onDialog }: { onDialog: (d: WatchlistDialog)
                 return (
                   <MenuItem
                     key={w.id}
+                    selected={on}
                     icon={on ? <CheckIcon className={SELECTED_TEXT} /> : <span />}
                     hint={w.symbols.length}
                     onClick={() => { viewFollowed(w.id); setOpen(false); }}

@@ -6,6 +6,7 @@ import type { RectDrawing } from '../../../types/drawing';
 import { ColorSwatchButton } from '../ColorPopover';
 import { LINE_STYLE_DEFS } from './lineStyleDefs';
 import { Popover } from '../../shared/Popover';
+import { optionState } from '../../../constants/styles';
 
 export function RectSettingsPopover({
   drawing,
@@ -81,7 +82,7 @@ export function RectSettingsPopover({
                   ([dir, label, checked, other]) => (
                     <label
                       key={dir}
-                      className="flex items-center hover:bg-(--color-border)/50 transition-colors"
+                      className="flex items-center hover:bg-(--color-hover-soft) transition-colors"
                       style={{ gap: 8, cursor: 'pointer', userSelect: 'none', padding: '7px 10px' }}
                       onClick={() => onUpdate({ extendMode: checked ? (other ? (dir === 'right' ? 'left' : 'right') : 'none') : (other ? 'both' : dir) })}
                     >
@@ -180,8 +181,8 @@ export function RectSettingsPopover({
                     <button
                       key={style}
                       onClick={() => { onUpdate({ middleLineStyle: style }); setShowMlStyle(false); }}
-                      className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
-                      style={{ padding: '7px 10px', gap: 10, border: 'none', cursor: 'pointer', ...(active ? { background: 'var(--color-text)', color: 'var(--color-surface)' } : {}) }}
+                      className={`flex items-center w-full rounded-lg transition-colors text-left ${optionState(active)} ${active ? '' : 'text-(--color-text)'}`}
+                      style={{ padding: '7px 10px', gap: 10, border: 'none', cursor: 'pointer' }}
                     >
                       <svg width="50" height="10" viewBox="0 0 50 10" preserveAspectRatio="none" shapeRendering="crispEdges" style={{ flex: 1 }}>
                         <line

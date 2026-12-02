@@ -11,7 +11,7 @@ import { SearchInput } from '../shared/SearchInput';
 import { summarizeSnapshot } from '../../layoutTemplates/snapshot';
 import { deleteTemplate } from '../../layoutTemplates/templateActions';
 import { DIALOG_PANEL_CLASS as LAYOUT_MODAL_CLASS } from '../shared/NameModal';
-import { SELECTED_TEXT } from '../../constants/styles';
+import { SELECTED_TEXT, OPTION_SELECTED_BG, OPTION_HOVER } from '../../constants/styles';
 
 interface Props {
   onOpen: (id: string) => void;
@@ -55,7 +55,7 @@ export function OpenLayoutModal({ onOpen, onRename, onClose }: Props) {
             <div
               key={t.id}
               onClick={() => { if (!deleting) { onOpen(t.id); } }}
-              className={`group flex items-center rounded-lg cursor-pointer transition-colors hover:bg-(--color-hover-soft) ${t.id === activeId ? 'bg-(--color-hover-row)' : ''}`}
+              className={`group flex items-center rounded-lg cursor-pointer transition-colors ${t.id === activeId ? OPTION_SELECTED_BG : OPTION_HOVER}`}
               style={{ padding: '8px 8px 8px 10px', gap: 10 }}
             >
               <span className="text-(--color-text-muted) shrink-0 flex"><LayoutIcon layout={getLayout(t.snapshot.layoutId)} size={18} /></span>

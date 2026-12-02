@@ -4,6 +4,7 @@ import { Dropdown } from '../../shared/Dropdown';
 import type { LineStyle } from '../../../types/drawing';
 import { STROKE_WIDTH_OPTIONS } from '../../../types/drawing';
 import { LINE_STYLE_DEFS } from './lineStyleDefs';
+import { optionState } from '../../../constants/styles';
 
 export function StrokePopover({
   currentWidth,
@@ -31,8 +32,8 @@ export function StrokePopover({
           <button
             key={w}
             onClick={() => { onChange({ strokeWidth: w }); onClose(); }}
-            className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
-            style={{ padding: '7px 10px', gap: 10, border: 'none', cursor: 'pointer', ...(active ? { background: 'var(--color-text)', color: 'var(--color-surface)' } : {}) }}
+            className={`flex items-center w-full rounded-lg transition-colors text-left ${optionState(active)} ${active ? '' : 'text-(--color-text)'}`}
+            style={{ padding: '7px 10px', gap: 10, border: 'none', cursor: 'pointer' }}
           >
             <svg width="50" height="10" viewBox="0 0 50 10" preserveAspectRatio="none" shapeRendering="crispEdges" style={{ flex: 1 }}>
               <line x1="0" y1="5" x2="50" y2="5" stroke="currentColor" strokeWidth={w} />
@@ -50,8 +51,8 @@ export function StrokePopover({
           <button
             key={style}
             onClick={() => { onChange({ lineStyle: style }); onClose(); }}
-            className={`flex items-center w-full rounded-lg transition-colors text-left ${active ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'}`}
-            style={{ padding: '7px 10px', gap: 10, border: 'none', cursor: 'pointer', ...(active ? { background: 'var(--color-text)', color: 'var(--color-surface)' } : {}) }}
+            className={`flex items-center w-full rounded-lg transition-colors text-left ${optionState(active)} ${active ? '' : 'text-(--color-text)'}`}
+            style={{ padding: '7px 10px', gap: 10, border: 'none', cursor: 'pointer' }}
           >
             <svg width="50" height="10" viewBox="0 0 50 10" preserveAspectRatio="none" shapeRendering="crispEdges" style={{ flex: 1 }}>
               <line

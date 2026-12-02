@@ -3,7 +3,7 @@ import { useStore } from '../../store/useStore';
 import { selectActiveContract } from '../../store/chartSelectors';
 import type { AlertsListScope } from '../../store/slices/layoutSlice';
 import { RADIUS } from '../../constants/layout';
-import { SECTION_LABEL, SELECTED_TEXT } from '../../constants/styles';
+import { SECTION_LABEL, optionState } from '../../constants/styles';
 import { IS_DEMO } from '../../adapters/demo/index';
 import {
   DEFAULT_ANALYSIS_NAME, defaultAnalysisId, drawingAnalysisId, instrumentKeyOf, instrumentLabel,
@@ -493,8 +493,8 @@ export function AnalysesPanel() {
               variant="ghost"
               onClick={() => { setScope(opt.id); setChecked([]); }}
               title={opt.id === 'symbol' ? 'Analyses of the selected chart\'s instrument' : 'Your analyses on every instrument'}
-              className={`truncate ${active ? SELECTED_TEXT : ''}`}
-              style={{ padding: '4px 10px', borderRadius: RADIUS.XL, border: 'none', maxWidth: 180, background: active ? 'var(--color-border)' : 'transparent' }}
+              className={`truncate ${optionState(active)}`}
+              style={{ padding: '4px 10px', borderRadius: RADIUS.XL, border: 'none', maxWidth: 180 }}
             >
               {opt.label}
             </Button>

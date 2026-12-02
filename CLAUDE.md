@@ -45,8 +45,8 @@ use `shared/Checkbox.tsx` and `shared/Toggle.tsx` — never `<input type="checkb
 `http://localhost:5173/?dev=dialogs` renders every dialog and popup side by side with sample data (no sign-in or broker needed) — use it to check visual consistency. When adding a new Modal/Popover, add it to `frontend/src/dev/DialogGallery.tsx`. Modal and Popover render in place there via `InlineOverlayContext`.
 
 ### Selected options
-selected item in a list / picker / menu / set of choices = grey row + orange text: `SELECTED_TEXT` / `SELECTED_COLOR` from `constants/styles.ts`. Only exception: the timeframe selector (white bg, dark text; `CustomSelect selectedStyle="inverted"`).
-hover is lighter than selected: hover = `hover:bg-(--color-hover-soft)`, selected/active = `bg-(--color-hover-row)`.
+selected item in a list / picker / menu / set of choices = grey row + orange text: `SELECTED_TEXT` / `SELECTED_COLOR` from `constants/styles.ts`.
+a selected item always highlights stronger than a hovered one, everywhere. Use `optionState(selected)` from `constants/styles.ts` (or `OPTION_SELECTED_BG` / `OPTION_HOVER` when the text is coloured separately; `MenuItem` has a `selected` prop) — never hand-write the two backgrounds. A selected item gets no hover fill, and never set its background inline.
 
 already-selected item that a click can't unselect (not a toggle): clicking it does nothing, so it gets the normal arrow cursor (`cursor-default`), no hover tooltip, and no click handler. Only the real actions inside it (buttons) show the hand cursor. Items that *can* be toggled off keep the hand cursor.
 

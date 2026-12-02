@@ -17,6 +17,7 @@ import api from '../services/api';
 import { metricCollector } from '../services/monitor/metricCollector';
 import { MonitorPanel } from './monitor/MonitorPanel';
 import type { NodeState } from '../services/monitor/types';
+import { optionState } from '../constants/styles';
 
 function EyeIcon() {
   return (
@@ -262,10 +263,10 @@ export function TopBar() {
                     <button
                       key={a.id}
                       onClick={() => { setActiveAccountId(a.id); setAcctOpen(false); }}
-                      className={`text-left text-xs font-medium transition-colors rounded-lg hover:bg-(--color-hover-soft) flex items-center gap-3 ${
-                        active ? 'text-(--color-warning)' : 'text-(--color-text)'
+                      className={`text-left text-xs font-medium transition-colors rounded-lg flex items-center gap-3 ${optionState(active)} ${
+                        active ? '' : 'text-(--color-text)'
                       }`}
-                      style={{ padding: '7px 10px', gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'subgrid', ...(active ? { backgroundColor: '#0d0d0d' } : {}) }}
+                      style={{ padding: '7px 10px', gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'subgrid' }}
                     >
                       <span>
                         <span style={{ color: accountTypeColor(type) }}>{label}</span>

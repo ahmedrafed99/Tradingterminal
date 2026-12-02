@@ -1,4 +1,5 @@
 import { ChevronRight } from '../icons/ChevronRight';
+import { OPTION_SELECTED_BG, OPTION_HOVER } from '../../constants/styles';
 
 /** Icon size + stroke weight inside menu rows (overrides the icon's own stroke-width). */
 const MENU_ICON_CLASS = '[&_svg]:size-4 [&_svg]:stroke-[1.75]';
@@ -8,6 +9,8 @@ interface MenuItemProps {
   icon?: React.ReactNode;
   children: React.ReactNode;
   disabled?: boolean;
+  /** Current choice in a menu of options: grey row (colour the label with SELECTED_TEXT) */
+  selected?: boolean;
   danger?: boolean;
   /** Show right-chevron indicator for submenus */
   hasSubmenu?: boolean;
@@ -21,7 +24,7 @@ interface MenuItemProps {
  * Standard menu row: inset rounded, 8px 12px padding, icon + label layout.
  * Must be placed inside a Popover (or any container with py-1 vertical padding).
  */
-export function MenuItem({ onClick, icon, children, disabled, danger, hasSubmenu, hint, onMouseEnter, onMouseLeave }: MenuItemProps) {
+export function MenuItem({ onClick, icon, children, disabled, selected = false, danger, hasSubmenu, hint, onMouseEnter, onMouseLeave }: MenuItemProps) {
   return (
     <button
       onClick={onClick}
@@ -31,7 +34,7 @@ export function MenuItem({ onClick, icon, children, disabled, danger, hasSubmenu
       className={`flex items-center gap-2.5 text-left font-medium transition-colors cursor-pointer rounded-md
         ${danger
           ? 'text-(--color-error) hover:bg-red-500/10'
-          : 'text-(--color-text) hover:bg-(--color-hover-soft)'}
+          : `text-(--color-text) ${selected ? OPTION_SELECTED_BG : OPTION_HOVER}`}
         ${disabled ? 'opacity-40 pointer-events-none' : ''}
       `}
       style={{ padding: '8px 12px', width: 'calc(100% - 8px)', margin: '0 4px', display: 'flex', fontSize: 'var(--font-size-overlay)' }}

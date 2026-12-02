@@ -5,6 +5,7 @@ import { selectActiveContract } from '../store/chartSelectors';
 import { useInstrumentSearch } from '../hooks/useInstrumentSearch';
 import { useClickOutside } from '../hooks/useClickOutside';
 import { SHADOW, Z } from '../constants/layout';
+import { OPTION_SELECTED_BG, OPTION_HOVER } from '../constants/styles';
 
 function StarIcon({ filled }: { filled: boolean }) {
   return filled ? (
@@ -117,8 +118,8 @@ export function InstrumentSelector({ fixed }: { fixed?: boolean }) {
             return (
               <div
                 key={c.id}
-                className={`flex items-center hover:bg-(--color-hover-soft) transition-colors rounded-md mx-1.5 cursor-pointer ${
-                  active ? 'bg-(--color-surface)' : ''
+                className={`flex items-center transition-colors rounded-md mx-1.5 cursor-pointer ${
+                  active ? OPTION_SELECTED_BG : OPTION_HOVER
                 }`}
                 style={{ padding: '7px 10px' }}
                 onClick={() => handleSelect(c)}

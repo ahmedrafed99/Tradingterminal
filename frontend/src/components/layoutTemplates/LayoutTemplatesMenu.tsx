@@ -177,7 +177,7 @@ export function LayoutTemplatesMenu() {
               <div className="border-t border-(--color-border) my-1" />
               <div className={SECTION_LABEL} style={{ fontSize: 11, padding: '6px 16px 4px' }}>Recently used</div>
               {recent.map((t) => (
-                <MenuItem key={t.id} onClick={() => { if (t.id !== activeId) leaveCurrent(() => openTemplate(t.id)); else setOpen(false); }}>
+                <MenuItem key={t.id} selected={t.id === activeId} onClick={() => { if (t.id !== activeId) leaveCurrent(() => openTemplate(t.id)); else setOpen(false); }}>
                   <div className={t.id === activeId ? SELECTED_TEXT : ''}>{t.name}</div>
                   <div className="text-(--color-text-muted) font-normal truncate" style={{ fontSize: 12, maxWidth: 300 }}>{summarizeSnapshot(t.snapshot)}</div>
                 </MenuItem>

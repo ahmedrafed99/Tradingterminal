@@ -3,6 +3,7 @@ import { Z } from '../../constants/layout';
 import { useStore } from '../../store/useStore';
 import { DATE_PRESET_LABELS, type DatePreset } from '../../utils/cmeSession';
 import { useClickOutside } from '../../hooks/useClickOutside';
+import { optionState } from '../../constants/styles';
 
 const PRESETS: DatePreset[] = ['today', 'week', 'month', 'all'];
 
@@ -63,7 +64,7 @@ export function DatePresetSelector({ counts }: DatePresetSelectorProps) {
           className="absolute left-0 top-full mt-1 border border-(--color-border) rounded-lg shadow-lg overflow-hidden"
           style={{
             zIndex: Z.DROPDOWN,
-            background: 'var(--color-bg)',
+            background: 'var(--color-surface)',
             minWidth: 140,
             opacity: visible ? 1 : 0,
             transform: visible ? 'translateY(0)' : 'translateY(-4px)',
@@ -75,13 +76,12 @@ export function DatePresetSelector({ counts }: DatePresetSelectorProps) {
               key={p}
               onClick={() => handleSelect(p)}
               className={`flex w-full items-center text-xs cursor-pointer ${
-                p === preset ? '' : 'text-(--color-text) hover:bg-(--color-hover-soft)'
-              }`}
+                optionState(p === preset)
+              } ${p === preset ? '' : 'text-(--color-text)'}`}
               style={{
                 padding: '6px 12px',
                 gap: 10,
                 transition: 'background var(--transition-fast), color var(--transition-fast)',
-                ...(p === preset ? { background: 'var(--color-text)', color: 'var(--color-bg)' } : {}),
               }}
             >
               <span>{DATE_PRESET_LABELS[p]}</span>
@@ -90,8 +90,7 @@ export function DatePresetSelector({ counts }: DatePresetSelectorProps) {
                   className="ml-auto"
                   style={{
                     fontSize: 12,
-                    color: p === preset ? 'var(--color-bg)' : 'var(--color-text-dim)',
-                    opacity: p === preset ? 0.6 : 1,
+                    color: 'var(--color-text-muted)',
                     transition: 'color var(--transition-fast)',
                   }}
                 >

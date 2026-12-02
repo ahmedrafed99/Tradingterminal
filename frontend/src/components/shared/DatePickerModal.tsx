@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { FONT_SIZE, RADIUS, SHADOW } from '../../constants/layout';
 import { Modal } from './Modal';
-import { SELECTED_COLOR } from '../../constants/styles';
+import { SELECTED_COLOR, OPTION_SELECTED_BG, OPTION_HOVER } from '../../constants/styles';
 
 const DAYS   = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -250,7 +250,7 @@ export function DatePickerModal(props: Props) {
                 <button
                   key={i}
                   onClick={() => handleDayClick(calYear, calMonth, day)}
-                  className="relative hover:bg-(--color-hover-soft) transition-colors"
+                  className={`relative transition-colors ${isSelected ? OPTION_SELECTED_BG : OPTION_HOVER}`}
                   title={isToday ? 'Today' : undefined}
                   style={{
                     fontSize: FONT_SIZE.OVERLAY, textAlign: 'center', padding: '5px 0 7px',
@@ -277,7 +277,7 @@ export function DatePickerModal(props: Props) {
                   key={i}
                   onClick={() => { if (!isDisabled) handleDayClick(calYear, calMonth, day); }}
                   disabled={isDisabled}
-                  className={isDisabled ? '' : 'hover:bg-(--color-hover-soft) transition-colors'}
+                  className={isDisabled ? '' : `transition-colors ${isEdge ? OPTION_SELECTED_BG : OPTION_HOVER}`}
                   style={{
                     fontSize: FONT_SIZE.OVERLAY, textAlign: 'center', padding: '6px 0',
                     borderRadius: RADIUS.MD,

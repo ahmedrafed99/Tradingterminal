@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { RADIUS, SHADOW } from '../../constants/layout';
 import { Modal } from './Modal';
 import { SearchIcon } from '../icons/SearchIcon';
+import { OPTION_SELECTED_BG, OPTION_HOVER } from '../../constants/styles';
 
 export interface SymbolItem {
   key: string;
@@ -73,7 +74,7 @@ export function SymbolPickerModal({ items, selectedKey, onSelect, onClose, empty
           return (
             <div
               key={item.key}
-              className={`flex items-center hover:bg-(--color-hover-soft) transition-colors cursor-pointer ${active ? 'bg-(--color-hover-row)' : ''}`}
+              className={`flex items-center transition-colors cursor-pointer ${active ? OPTION_SELECTED_BG : OPTION_HOVER}`}
               style={{ padding: '10px 12px', borderRadius: RADIUS.LG }}
               onClick={() => { onSelect(item); onClose(); }}
             >

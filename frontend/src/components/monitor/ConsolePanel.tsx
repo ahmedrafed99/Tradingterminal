@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { consoleBuffer } from '../../services/monitor/consoleBuffer';
 import type { ConsoleEntry, ConsoleTab } from '../../services/monitor/types';
 import { FONT_SIZE, RADIUS } from '../../constants/layout';
+import { optionState, SELECTED_COLOR } from '../../constants/styles';
 
 type MarketSubTab = 'all' | 'quotes' | 'trades' | 'depth';
 
@@ -176,18 +177,17 @@ export function ConsolePanel({ onClose, activeTab, onTabChange }: Props) {
               key={sub.id}
               onClick={() => setMarketSubTab(sub.id)}
               style={{
-                background: marketSubTab === sub.id ? 'var(--color-hover-row)' : 'none',
                 border: '1px solid',
                 borderColor: marketSubTab === sub.id ? 'var(--color-border)' : 'transparent',
                 borderRadius: RADIUS.LG,
                 padding: '2px 8px',
                 fontSize: FONT_SIZE.SM,
                 fontWeight: marketSubTab === sub.id ? 600 : 400,
-                color: marketSubTab === sub.id ? 'var(--color-text-bright)' : 'var(--color-text-muted)',
+                color: marketSubTab === sub.id ? SELECTED_COLOR : 'var(--color-text)',
                 cursor: 'pointer',
                 transition: 'color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast)',
               }}
-              className={marketSubTab !== sub.id ? 'hover:text-(--color-text)' : ''}
+              className={optionState(marketSubTab === sub.id)}
             >
               {sub.label}
             </button>

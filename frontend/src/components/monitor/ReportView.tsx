@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { pickLogsDirectory } from '../../services/monitor/logWriter';
 import { Z, FONT_SIZE, RADIUS } from '../../constants/layout';
+import { OPTION_SELECTED_BG, OPTION_HOVER } from '../../constants/styles';
 
 interface IndexEntry {
   date: string;
@@ -142,13 +143,12 @@ export function ReportView({ onClose }: Props) {
                   style={{
                     width: '100%',
                     textAlign: 'left',
-                    background: selected === e.sessionFile ? 'var(--color-surface)' : 'none',
                     border: 'none',
                     padding: '7px 14px',
                     cursor: 'pointer',
                     transition: 'background var(--transition-fast)',
                   }}
-                  className="hover:bg-(--color-hover-soft) active:opacity-75"
+                  className={`active:opacity-75 ${selected === e.sessionFile ? OPTION_SELECTED_BG : OPTION_HOVER}`}
                 >
                   <div style={{ fontSize: FONT_SIZE.SM, fontWeight: 600, color: 'var(--color-text)' }}>{e.date}</div>
                   <div style={{ fontSize: FONT_SIZE.XS, color: 'var(--color-text-muted)', marginTop: 2 }}>{e.summary}</div>

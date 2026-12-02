@@ -18,7 +18,7 @@ import { TrashIcon } from '../icons/TrashIcon';
 
 const BTN_BASE = 'relative flex items-center justify-center w-8 h-8 rounded-md border-none bg-transparent cursor-pointer text-(--color-text) transition-colors duration-150';
 const BTN_HOVER = 'hover:bg-(--color-border)/50 hover:text-(--color-text)';
-const BTN_ACTIVE = 'bg-(--color-hover-toolbar) text-white hover:bg-(--color-border)/50';
+const BTN_ACTIVE = 'bg-(--color-hover-toolbar) text-white';
 
 function PopoverToggleButton({
   open,

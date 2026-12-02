@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { SELECTED_TEXT } from '../../constants/styles';
+import { SELECTED_TEXT, OPTION_SELECTED_BG, OPTION_HOVER } from '../../constants/styles';
 import { charIndexAt } from '../../utils/charIndexAt';
 
 /** Two clicks closer than this count as a double click. */
@@ -167,7 +167,7 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
       draggable={!!onDragStart && !editing}
       onDragStart={onDragStart && !editing ? onDragStart : undefined}
       onDragEnd={onDragEnd}
-      className={`group flex items-center select-none transition-colors ${dragging ? 'opacity-40' : ''} ${idle ? 'cursor-default bg-(--color-hover-row)' : `cursor-pointer hover:bg-(--color-hover-soft) ${current || checked ? 'bg-(--color-hover-row)' : ''}`}`}
+      className={`group flex items-center select-none transition-colors ${dragging ? 'opacity-40' : ''} ${idle ? 'cursor-default' : 'cursor-pointer'} ${current || checked ? OPTION_SELECTED_BG : OPTION_HOVER}`}
       style={{ padding: `8px 12px 8px ${12 + indent}px`, gap: 10 }}
       title={editing || idle || selecting ? undefined : 'Show on the selected chart'}
     >

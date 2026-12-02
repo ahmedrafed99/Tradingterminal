@@ -7,6 +7,7 @@ import {
   CLOCK_TIMEZONES, getClockTimezone, getLocalTimezoneId,
   formatClockTime, formatClockZone, formatUtcOffset, type ClockTimezone,
 } from '../../../utils/timezones';
+import { optionState, SELECTED_COLOR } from '../../../constants/styles';
 
 /** Ticks once a second so the clock and the offsets stay current. */
 function useNow(): Date {
@@ -71,13 +72,12 @@ export function ClockMenu() {
                   fullWidth
                   data-active={active}
                   onClick={() => { setChartSettings({ clockTimezone: z.id }); setOpen(false); }}
-                  className="justify-between! rounded-lg! cursor-pointer hover:bg-(--color-border)!"
+                  className={`justify-between! rounded-lg! cursor-pointer ${optionState(active)}`}
                   style={{
                     border: 'none',
                     padding: '7px 10px',
                     fontWeight: 400,
-                    color: 'var(--color-text)',
-                    background: active ? 'var(--color-border)' : undefined,
+                    color: active ? SELECTED_COLOR : 'var(--color-text)',
                   }}
                 >
                   <span>{z.label}</span>

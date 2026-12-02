@@ -524,9 +524,9 @@ export function StrategyLabView() {
                     }}
                   />
                 ) : null}
-                renderItemAction={(o, isActive) => {
-                  const restColor = isActive ? 'var(--color-surface)' : 'var(--color-text-muted)';
-                  const trashHover = isActive ? 'var(--color-surface)' : 'var(--color-sell)';
+                renderItemAction={(o) => {
+                  const restColor = 'var(--color-text-muted)';
+                  const trashHover = 'var(--color-sell)';
                   return (
                   <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                     <button

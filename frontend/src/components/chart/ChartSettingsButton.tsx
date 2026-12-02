@@ -240,7 +240,7 @@ export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false }
         >
           <button
             onClick={toggleInvert}
-            className="hover:bg-(--color-border) transition-colors cursor-pointer"
+            className="hover:bg-(--color-hover-soft) transition-colors cursor-pointer"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -277,7 +277,7 @@ export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false }
             onClick={() => setChartSettings({ showQuickOrder: !showQuickOrder })}
             disabled={viewOnly}
             title={viewOnly ? 'Not available on view-only instruments' : undefined}
-            className={viewOnly ? 'cursor-default' : 'hover:bg-(--color-border) transition-colors cursor-pointer'}
+            className={viewOnly ? 'cursor-default' : 'hover:bg-(--color-hover-soft) transition-colors cursor-pointer'}
             style={{
               opacity: viewOnly ? 0.4 : 1,
               display: 'flex',
@@ -322,7 +322,7 @@ export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false }
           {/* More settings */}
           <button
             onClick={() => { setOpen(false); setModalCategory(undefined); setModalOpen(true); }}
-            className="hover:bg-(--color-border) transition-colors cursor-pointer"
+            className="hover:bg-(--color-hover-soft) transition-colors cursor-pointer"
             style={{
               display: 'flex',
               alignItems: 'center',

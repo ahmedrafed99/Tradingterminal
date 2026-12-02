@@ -3,7 +3,7 @@ import { TIMEFRAMES } from '../../store/useStore';
 import type { Timeframe } from '../../store/useStore';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { SHADOW, Z } from '../../constants/layout';
-import { SECTION_LABEL } from '../../constants/styles';
+import { SECTION_LABEL, SELECTED_COLOR, optionState } from '../../constants/styles';
 import { SpinnerInput } from '../SpinnerInput';
 import { CustomSelect } from './CustomSelect';
 import { TrashIcon } from '../icons/TrashIcon';
@@ -24,13 +24,13 @@ const GROUPS = [
 ] as const;
 
 
-export function StarIcon({ filled, color }: { filled: boolean; color?: string }) {
+export function StarIcon({ filled }: { filled: boolean }) {
   return filled ? (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className={color ? '' : 'text-yellow-400'} style={color ? { color } : undefined}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="text-yellow-400">
       <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
     </svg>
   ) : (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={color ? '' : 'text-(--color-text-muted)'} style={color ? { color } : undefined}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-(--color-text-muted)">
       <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
     </svg>
   );
@@ -122,8 +122,8 @@ export function TimeframePicker({
             <button
               key={tf.label}
               onClick={() => onChange(tf)}
-              className={`flex items-center text-xs font-medium transition-colors rounded text-(--color-text) hover:bg-(--color-border) ${
-                value.unit === tf.unit && value.unitNumber === tf.unitNumber ? 'bg-(--color-border)' : ''
+              className={`flex items-center text-xs font-medium transition-colors rounded text-(--color-text) ${
+                optionState(value.unit === tf.unit && value.unitNumber === tf.unitNumber)
               }`}
               style={{ paddingLeft: 4, paddingRight: 4 }}
             >
@@ -172,8 +172,8 @@ export function TimeframePicker({
                   return (
                     <div
                       key={tf.label}
-                      className={`group relative flex items-center transition-colors rounded-md mx-1.5 ${active ? '' : 'hover:bg-(--color-hover-soft)'}`}
-                      style={{ padding: '8px 10px', ...(active ? { background: 'var(--color-text)' } : {}) }}
+                      className={`group relative flex items-center transition-colors rounded-md mx-1.5 ${optionState(active)}`}
+                      style={{ padding: '8px 10px' }}
                     >
                       {isCustom && hasCustom && (
                         <button
@@ -187,7 +187,7 @@ export function TimeframePicker({
                       <button
                         onClick={() => handleSelect(tf)}
                         className="text-xs flex-1 text-center font-medium"
-                        style={{ color: active ? 'var(--color-surface)' : 'var(--color-text)' }}
+                        style={{ color: active ? SELECTED_COLOR : 'var(--color-text)' }}
                       >
                         {tf.label}
                       </button>
@@ -196,7 +196,7 @@ export function TimeframePicker({
                           onClick={(e) => { e.stopPropagation(); pinned ? onUnpin!(tf) : onPin!(tf); }}
                           className="absolute right-2.5 p-0.5 hover:opacity-80 transition-opacity"
                         >
-                          <StarIcon filled={pinned} color={active ? 'var(--color-panel)' : undefined} />
+                          <StarIcon filled={pinned} />
                         </button>
                       )}
                     </div>
@@ -227,7 +227,6 @@ export function TimeframePicker({
                     onChange={(v) => { setCustomUnit(Number(v)); setShowDupeError(false); }}
                     padding="5px 8px"
                     className="flex-1"
-                    selectedStyle="inverted"
                   />
                   <button
                     onClick={handleApplyCustom}

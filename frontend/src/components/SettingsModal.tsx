@@ -18,7 +18,7 @@ import { TradingTab } from './settings/TradingTab';
 import { Modal } from './shared/Modal';
 import { Checkbox } from './shared/Checkbox';
 import { Button } from './shared/Button';
-import { SELECTED_TEXT } from '../constants/styles';
+import { optionState } from '../constants/styles';
 
 const DEFAULT_BASE_URL = 'https://api.topstepx.com';
 
@@ -191,10 +191,8 @@ export function SettingsModal() {
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`w-full text-left text-sm font-medium rounded-lg transition-colors cursor-pointer ${
-                tab === t.id
-                  ? `bg-(--color-hover-row) ${SELECTED_TEXT}`
-                  : 'text-(--color-text) hover:text-white hover:bg-(--color-border)/20'
+              className={`w-full text-left text-sm font-medium rounded-lg transition-colors cursor-pointer ${optionState(tab === t.id)} ${
+                tab === t.id ? '' : 'text-(--color-text)'
               }`}
               style={{ padding: '8px 12px', marginBottom: 2 }}
             >

@@ -20,7 +20,7 @@ import { TrashIcon } from '../icons/TrashIcon';
 import { SidePanelShell } from '../side-panel/SidePanelShell';
 import { InstrumentSearchModal } from '../InstrumentSearchModal';
 import { WatchlistSettingsMenu } from './WatchlistSettingsMenu';
-import { SELECTED_TEXT } from '../../constants/styles';
+import { SELECTED_TEXT, OPTION_SELECTED_BG, OPTION_HOVER } from '../../constants/styles';
 
 const COLUMN_DEFS: Array<{ id: keyof WatchlistSettings['columns']; label: string; width: string }> = [
   { id: 'last', label: 'Last', width: 'minmax(0, 1fr)' },
@@ -96,7 +96,7 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
         title="Remove from watchlist"
         className="absolute justify-end! opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
         // Inline background (same as the hovered row) so the value underneath is fully hidden
-        style={{ top: -7, bottom: -7, right: -12, left: lastIndex === 0 ? 'auto' : -4, padding: '0 12px', border: 'none', borderRadius: 0, background: 'var(--color-hover-soft)' }}
+        style={{ top: -7, bottom: -7, right: -12, left: lastIndex === 0 ? 'auto' : -4, padding: '0 12px', border: 'none', borderRadius: 0, background: active ? 'var(--color-hover-row)' : 'var(--color-hover-soft)' }}
       >
         <TrashIcon size={16} />
       </Button>
@@ -106,7 +106,7 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
   return (
     <div
       onClick={onSelect}
-      className={`group relative grid items-center cursor-pointer hover:bg-(--color-hover-soft) transition-colors ${active ? 'bg-(--color-hover-row)' : ''}`}
+      className={`group relative grid items-center cursor-pointer transition-colors ${active ? OPTION_SELECTED_BG : OPTION_HOVER}`}
       style={{ gridTemplateColumns: gridTemplate(settings.columns), padding: '7px 12px', columnGap: 8 }}
     >
       {cells}

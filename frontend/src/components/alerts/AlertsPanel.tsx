@@ -18,7 +18,7 @@ import { Button } from '../shared/Button';
 import { ChevronRight } from '../icons/ChevronRight';
 import { XIcon } from '../icons/XIcon';
 import { SidePanelShell } from '../side-panel/SidePanelShell';
-import { SELECTED_TEXT } from '../../constants/styles';
+import { optionState } from '../../constants/styles';
 
 /** Live alerts first, then most recently changed. */
 const STATUS_ORDER: Record<AlertStatus, number> = { active: 0, paused: 1, triggered: 2, expired: 3 };
@@ -202,13 +202,12 @@ export function AlertsPanel() {
               variant="ghost"
               onClick={() => setScope(opt.id)}
               title={opt.id === 'symbol' ? 'Only alerts for the symbol on the chart' : 'Alerts for every symbol and exchange'}
-              className={`truncate ${active ? SELECTED_TEXT : ''}`}
+              className={`truncate ${optionState(active)}`}
               style={{
                 padding: '4px 10px',
                 borderRadius: RADIUS.XL,
                 border: 'none',
                 maxWidth: 180,
-                background: active ? 'var(--color-border)' : 'transparent',
               }}
             >
               {opt.label}
