@@ -57,7 +57,8 @@ export function AnalysisFolderRow({ name, count, open, shared, onToggle, onNew, 
           {count}
         </span>
       </span>
-      <div className="hidden group-hover:flex focus-within:flex items-center shrink-0" style={{ gap: 2 }} onClick={(e) => e.stopPropagation()}>
+      {/* h-6 = icon column height: the slightly taller buttons overflow it instead of growing the row */}
+      <div className="hidden group-hover:flex focus-within:flex items-center shrink-0 h-6" style={{ gap: 2 }} onClick={(e) => e.stopPropagation()}>
         {onNew && (
           <Button variant="ghost" title="New analysis in this folder" onClick={onNew} style={ICON_BTN}>
             <PlusIcon size={14} />
