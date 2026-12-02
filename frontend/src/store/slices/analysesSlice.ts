@@ -34,6 +34,9 @@ export interface AnalysesSlice {
   analysisFolders: AnalysisFolder[];
   /** My folders that are shared (from the server: people, invites). */
   sharedFolders: SharedFolder[];
+  /** Hand-made order of analyses and folders in the panel (personal; ids not listed come after). */
+  analysisOrder: string[];
+  setAnalysisOrder: (ids: string[]) => void;
   /** Folders that are open in the panel (personal). */
   openFolderIds: string[];
   createFolder: (name: string) => string;
@@ -156,6 +159,8 @@ export const createAnalysesSlice = (set: Set): AnalysesSlice => ({
   analysisFolders: [],
   sharedFolders: [],
   openFolderIds: [],
+  analysisOrder: [],
+  setAnalysisOrder: (analysisOrder) => set({ analysisOrder }),
   createFolder: (name) => {
     const id = crypto.randomUUID();
     set((s) => ({ analysisFolders: [...s.analysisFolders, { id, name, createdAt: Date.now() }], openFolderIds: [...s.openFolderIds, id] }));

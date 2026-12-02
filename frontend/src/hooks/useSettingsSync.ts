@@ -37,6 +37,7 @@ function getPersistedState() {
     analyses: store.analyses,
     analysisFolders: store.analysisFolders,
     openFolderIds: store.openFolderIds,
+    analysisOrder: store.analysisOrder,
     viewedFollowedId: store.viewedFollowedId,
     analysesPanelOpen: store.analysesPanelOpen,
     analysesListScope: store.analysesListScope,

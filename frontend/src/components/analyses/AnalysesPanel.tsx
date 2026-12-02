@@ -15,6 +15,7 @@ import {
 } from '../../analyses/sharedSync';
 import { AnalysisFolderRow } from './AnalysisFolderRow';
 import { ShareFolderModal } from './ShareFolderModal';
+import { AnalysesContextMenu } from './AnalysesContextMenu';
 import { MoveToFolderModal } from './MoveToFolderModal';
 import { FolderPlusIcon } from '../icons/FolderPlusIcon';
 import { showToast, errorMessage } from '../../utils/toast';
@@ -22,6 +23,9 @@ import { openAnalysisOnChart } from './analysisActions';
 import { ShareAnalysisModal } from './ShareAnalysisModal';
 import { SidePanelShell } from '../side-panel/SidePanelShell';
 import { Button } from '../shared/Button';
+import { AddRowButton } from '../shared/AddRowButton';
+import { ReorderSlot, type InsertPoint } from '../shared/ReorderSlot';
+import { mergeOrder, moveInOrder, sortByOrder } from '../../utils/manualOrder';
 import { Toggle } from '../shared/Toggle';
 import { NameModal } from '../shared/NameModal';
 import { ConfirmModal } from '../shared/ConfirmModal';
@@ -53,7 +57,14 @@ const ROLE_LABEL = { owner: 'Owner', editor: 'Editor', viewer: 'Viewer' } as con
 
 /** Drag data type for analysis rows, and the drop area meaning "no folder". */
 const DRAG_TYPE = 'application/x-analysis-ids';
+const FOLDER_DRAG_TYPE = 'application/x-analysis-folder';
 const OUT_OF_FOLDERS = '__out__';
+/** The round + buttons show on hover only (their space stays, so rows don't jump). */
+const ADD_ON_HOVER = 'opacity-0 focus-within:opacity-100 transition-opacity';
+/** Inside a folder: while that folder is hovered. */
+const ADD_IN_FOLDER = `${ADD_ON_HOVER} group-hover/folder:opacity-100`;
+/** Outside folders: while the list is hovered anywhere but on a folder. */
+const ADD_IN_LIST = `${ADD_ON_HOVER} group-hover/list:opacity-100 group-has-[[data-folder]:hover]/list:opacity-0`;
 /** While dragging over a drop area. */
 const DROP_HIGHLIGHT = 'bg-(--color-hover-row) shadow-[inset_0_0_0_1px_var(--color-text-muted)] rounded-md';
 
@@ -173,10 +184,17 @@ export function AnalysesPanel() {
   const openFolderIds = useStore((s) => s.openFolderIds);
   const toggleFolderOpen = useStore((s) => s.toggleFolderOpen);
   const createFolder = useStore((s) => s.createFolder);
+  const order = useStore((s) => s.analysisOrder);
+  const setOrder = useStore((s) => s.setAnalysisOrder);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  // Right-click menu; `folderId` set = opened on that folder or on a row inside it
+  const [menu, setMenu] = useState<{ x: number; y: number; folderId?: string } | null>(null);
   // Drag and drop into / out of folders: rows being dragged, and the area under the pointer
   const [dragIds, setDragIds] = useState<string[] | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  // Reordering: the folder being dragged, and where the dragged thing would land
+  const [dragFolder, setDragFolder] = useState<string | null>(null);
+  const [insert, setInsert] = useState<InsertPoint | null>(null);
   // Multi-select: ticked analysis ids (Default can't be ticked); `anchor` is the last ticked, for Shift ranges
   const [checked, setChecked] = useState<string[]>([]);
   const anchor = useRef<string | null>(null);
@@ -193,27 +211,29 @@ export function AnalysesPanel() {
   const key = contract ? instrumentKeyOf(String(contract.id)) : null;
   const symbol = contract ? instrumentLabel(contract) : '';
 
-  const { mine, withMe } = useMemo(() => {
+  const { mine, withMe, rowOrder } = useMemo(() => {
     const toRow = (a: Analysis, shared?: SharedAnalysis): Row => ({ id: a.id, name: a.name, symbol: instrumentLabel(a.contract), contract: a.contract, analysis: a, shared });
-    const all: Row[] = [...analyses.map((a) => toRow(a)), ...sharedAnalyses.map((a) => toRow(a, a))]
-      .filter((r) => scope === 'all' || r.analysis!.instrumentKey === key)
-      .sort((a, b) => (scope === 'all' ? a.symbol.localeCompare(b.symbol) : 0) || a.analysis!.createdAt - b.analysis!.createdAt);
+    // Every instrument's rows in order (by default age, grouped by symbol under "All"; then as dragged)
+    const every: Row[] = sortByOrder([...analyses.map((a) => toRow(a)), ...sharedAnalyses.map((a) => toRow(a, a))]
+      .sort((a, b) => (scope === 'all' ? a.symbol.localeCompare(b.symbol) : 0) || a.analysis!.createdAt - b.analysis!.createdAt), order);
+    const all = every.filter((r) => scope === 'all' || r.analysis!.instrumentKey === key);
     const own = all.filter((r) => !r.shared || r.shared.ownerId === myId);
     const others = all.filter((r) => r.shared && r.shared.ownerId !== myId);
     const def: Row[] = scope === 'symbol' && key && contract ? [{ id: defaultAnalysisId(key), name: DEFAULT_ANALYSIS_NAME, symbol, contract }] : [];
-    return { mine: [...def, ...own], withMe: others };
-  }, [analyses, sharedAnalyses, scope, key, symbol, contract, myId]);
+    const rowOrder = every.filter((r) => !r.shared || r.shared.ownerId === myId).map((r) => r.id);
+    return { mine: [...def, ...own], withMe: others, rowOrder };
+  }, [analyses, sharedAnalyses, scope, key, symbol, contract, myId, order]);
 
   // Mine: folders (with the rows in them) and the rows outside any folder
   const { loose, folderGroups } = useMemo(() => {
     const folderOf = (r: Row) => (r.shared ? r.shared.folderId : r.analysis?.folderId) ?? null;
     const known = new Set(folders.map((f) => f.id));
-    const sorted = [...folders].sort((a, b) => a.createdAt - b.createdAt);
+    const sorted = sortByOrder([...folders].sort((a, b) => a.createdAt - b.createdAt), order);
     return {
       loose: mine.filter((r) => !r.analysis || !known.has(folderOf(r) ?? '')),
       folderGroups: sorted.map((f) => ({ folder: f, rows: mine.filter((r) => r.analysis && folderOf(r) === f.id) })),
     };
-  }, [mine, folders]);
+  }, [mine, folders, order]);
 
   // "Shared with me", grouped by who shared (and the shared folder it came in)
   const byOwner = useMemo(() => {
@@ -245,9 +265,25 @@ export function AnalysesPanel() {
 
   if (!open) return null;
 
-  function startNew() {
+  /** New analysis of the selected chart's instrument, optionally inside a folder. */
+  function startNew(folderId?: string) {
     if (myId === null) { openAuthModal(); return; }
-    setDialog({ kind: 'new' });
+    setDialog(folderId ? { kind: 'newInFolder', folderId } : { kind: 'new' });
+  }
+
+  function startNewFolder() {
+    if (myId === null) { openAuthModal(); return; }
+    setDialog({ kind: 'newFolder' });
+  }
+
+  const canCreate = !!contract && !IS_DEMO;
+
+  function openMenu(e: React.MouseEvent, folderId?: string) {
+    // Text boxes keep the browser's own menu (copy / paste)
+    if (IS_DEMO || (e.target as HTMLElement).closest('input')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setMenu({ x: e.clientX, y: e.clientY, folderId });
   }
 
   function startDuplicate(row: Row, thenShare = false) {
@@ -375,6 +411,28 @@ export function AnalysesPanel() {
   function endDrag() {
     setDragIds(null);
     setDropTarget(null);
+    setDragFolder(null);
+    setInsert(null);
+  }
+  /** Rows dropped next to another row of mine: take that place, in that row's folder. */
+  function dropOnRow(target: Row, point: InsertPoint) {
+    const ids = dragIds ?? [];
+    endDrag();
+    if (ids.includes(target.id)) return;
+    setOrder(mergeOrder(order, moveInOrder(rowOrder, ids, target.id, point.after)));
+    const folderId = folderOfId(target.id);
+    const moving = ids.filter((id) => folderOfId(id) !== folderId);
+    if (moving.length) void moveRows(moving, folderId);
+  }
+  function startFolderDrag(id: string, e: React.DragEvent) {
+    e.dataTransfer.setData(FOLDER_DRAG_TYPE, id);
+    e.dataTransfer.effectAllowed = 'move';
+    setDragFolder(id);
+  }
+  function dropOnFolder(point: InsertPoint) {
+    const id = dragFolder;
+    endDrag();
+    if (id) setOrder(mergeOrder(order, moveInOrder(folderGroups.map((g) => g.folder.id), [id], point.id, point.after)));
   }
   /** Handlers for a drop area: a folder id, or null for "out of folders". */
   const dropArea = (folderId: string | null) => {
@@ -390,6 +448,7 @@ export function AnalysesPanel() {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropTarget((t) => (t === key ? null : t));
       },
       onDrop: (e: React.DragEvent) => {
+        if (!dragIds) return;
         e.preventDefault();
         const ids = (dragIds ?? []).filter((id) => folderOfId(id) !== folderId);
         endDrag();
@@ -403,12 +462,13 @@ export function AnalysesPanel() {
     const role = row.shared?.myRole;
     const follow = !!row.shared?.followOf;
     const mineRow = !!row.analysis && (!row.shared || role === 'owner');
-    return (
+    const movable = mineRow && !IS_DEMO;
+    const view = (
       <AnalysisRow
         key={row.id}
         row={row}
         indent={indent}
-        onDragStart={mineRow && !IS_DEMO && folders.length > 0 ? (e) => startDrag(row, e) : undefined}
+        onDragStart={movable ? (e) => startDrag(row, e) : undefined}
         onDragEnd={endDrag}
         dragging={!!dragIds?.includes(row.id)}
         current={row.id === currentId}
@@ -429,6 +489,19 @@ export function AnalysesPanel() {
         } : undefined}
         deleteLabel={role && role !== 'owner' ? 'Leave' : 'Delete'}
       />
+    );
+    if (!movable) return view;
+    return (
+      <ReorderSlot
+        key={row.id}
+        id={row.id}
+        active={!!dragIds && !dragIds.includes(row.id)}
+        insert={insert}
+        onInsert={(p) => { setInsert(p); setDropTarget(null); }}
+        onDrop={(p) => dropOnRow(row, p)}
+      >
+        {view}
+      </ReorderSlot>
     );
   };
 
@@ -468,12 +541,12 @@ export function AnalysesPanel() {
           </Button>
         )}
         {!IS_DEMO && (
-          <Button variant="ghost" onClick={() => (myId === null ? openAuthModal() : setDialog({ kind: 'newFolder' }))} title="New folder" style={{ padding: 6, border: 'none' }}>
+          <Button variant="ghost" onClick={startNewFolder} title="New folder" style={{ padding: 6, border: 'none' }}>
             <FolderPlusIcon size={15} />
           </Button>
         )}
-        {contract && !IS_DEMO && (
-          <Button variant="ghost" onClick={startNew} title={`New ${symbol} analysis on the selected chart`} style={{ padding: '4px 8px', border: 'none' }}>
+        {canCreate && (
+          <Button variant="ghost" onClick={() => startNew()} title={`New ${symbol} analysis on the selected chart`} style={{ padding: '4px 8px', border: 'none' }}>
             + New
           </Button>
         )}
@@ -503,38 +576,59 @@ export function AnalysesPanel() {
       </div>
 
       {/* Rows */}
-      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin">
+      <div className="group/list flex-1 min-h-0 overflow-y-auto scrollbar-thin" onContextMenu={(e) => openMenu(e)}>
         {(mine.length > 0 || folders.length > 0) && <div className={SECTION_LABEL} style={{ fontSize: 11, padding: '12px 12px 4px' }}>Mine</div>}
         {loose.filter((r) => !r.analysis).map((r) => renderRow(r))}
         {folderGroups.map(({ folder, rows }) => {
           const isOpen = openFolderIds.includes(folder.id);
           const share = sharedFolders.find((f) => f.id === folder.id);
           return (
-            <div key={folder.id} {...dropArea(folder.id)} className={dropTarget === folder.id ? DROP_HIGHLIGHT : ''}>
-              <AnalysisFolderRow
-                name={folder.name}
-                count={rows.length}
-                open={isOpen}
-                shared={share}
-                onToggle={() => toggleFolderOpen(folder.id)}
-                onNew={contract ? () => setDialog({ kind: 'newInFolder', folderId: folder.id }) : undefined}
-                onShare={myId !== null ? () => setDialog({ kind: 'shareFolder', id: folder.id }) : undefined}
-                onRename={() => setDialog({ kind: 'renameFolder', id: folder.id })}
-                onDelete={() => setDialog({ kind: 'deleteFolder', id: folder.id })}
-              />
+            <ReorderSlot
+              key={folder.id}
+              id={folder.id}
+              active={!!dragFolder && dragFolder !== folder.id}
+              insert={insert}
+              onInsert={setInsert}
+              onDrop={dropOnFolder}
+              onContextMenu={(e) => openMenu(e, folder.id)}
+              data-folder
+              className={`group/folder ${dragFolder === folder.id ? 'opacity-40' : ''}`}
+            >
+              <div {...dropArea(folder.id)} className={dropTarget === folder.id ? DROP_HIGHLIGHT : ''}>
+              <div draggable={!IS_DEMO && folders.length > 1} onDragStart={(e) => startFolderDrag(folder.id, e)} onDragEnd={endDrag}>
+                <AnalysisFolderRow
+                  name={folder.name}
+                  count={rows.length}
+                  open={isOpen}
+                  shared={share}
+                  onToggle={() => toggleFolderOpen(folder.id)}
+                  onNew={contract ? () => startNew(folder.id) : undefined}
+                  onShare={myId !== null ? () => setDialog({ kind: 'shareFolder', id: folder.id }) : undefined}
+                  onRename={() => setDialog({ kind: 'renameFolder', id: folder.id })}
+                  onDelete={() => setDialog({ kind: 'deleteFolder', id: folder.id })}
+                />
+              </div>
               {isOpen && (
-                // Guide line under the folder icon ties its analyses to it
+                <>
+                {/* Guide line under the folder icon ties its analyses to it */}
                 <div className="relative">
-                  <span className="absolute bg-(--color-border) pointer-events-none" style={{ left: 24, top: 0, bottom: 6, width: 1 }} />
+                  <span className="absolute z-[1] bg-(--color-border) pointer-events-none" style={{ left: 24, top: 0, bottom: 6, width: 1 }} />
                   {rows.map((r) => renderRow(r, 28))}
                   {rows.length === 0 && (
                     <div className="text-[11px] text-(--color-text-muted)" style={{ padding: '4px 12px 8px 40px', lineHeight: 1.5 }}>
-                      {scope === 'symbol' ? `No ${symbol} analyses here.` : 'Empty.'} Use + on the folder, or Move to folder from an analysis's ⋯ menu.
+                      {scope === 'symbol' ? `No ${symbol} analyses here.` : 'Empty.'} Use +, or Move to folder from an analysis's ⋯ menu.
                     </div>
                   )}
                 </div>
+                {canCreate && (
+                  <div className={ADD_IN_FOLDER} style={{ paddingBottom: 8 }}>
+                    <AddRowButton label={`New ${symbol} analysis in this folder`} onClick={() => startNew(folder.id)} />
+                  </div>
+                )}
+                </>
               )}
-            </div>
+              </div>
+            </ReorderSlot>
           );
         })}
         <div {...dropArea(null)} className={dropTarget === OUT_OF_FOLDERS ? DROP_HIGHLIGHT : ''}>
@@ -544,6 +638,11 @@ export function AnalysesPanel() {
             </div>
           )}
           {loose.filter((r) => r.analysis).map((r) => renderRow(r))}
+          {canCreate && (
+            <div className={ADD_IN_LIST} style={{ paddingBottom: 8 }}>
+              <AddRowButton label={`New ${symbol} analysis`} onClick={() => startNew()} />
+            </div>
+          )}
         </div>
         {withMe.length > 0 && <div className={SECTION_LABEL} style={{ fontSize: 11, padding: '12px 12px 4px' }}>Shared with me</div>}
         {byOwner.map(([owner, rows]) => (
@@ -559,8 +658,8 @@ export function AnalysesPanel() {
             {!contract && scope === 'symbol'
               ? 'Pick an instrument on the chart to see its analyses.'
               : scope === 'all'
-                ? <>No analyses yet.<br />Click + New to start a separate analysis.</>
-                : <>Keep different ideas apart.<br />Click + New to start a separate {symbol} analysis.</>}
+                ? <>No analyses yet.<br />Click + to start a separate analysis.</>
+                : <>Keep different ideas apart.<br />Click + to start a separate {symbol} analysis.</>}
           </div>
         )}
       </div>
@@ -570,6 +669,16 @@ export function AnalysesPanel() {
         onShare={(id) => setDialog({ kind: 'share', id })}
         onShareCopy={() => { const def = mine.find((r) => r.id === currentId); if (def) startDuplicate(def, true); }}
       />
+
+      {menu && (
+        <AnalysesContextMenu
+          x={menu.x}
+          y={menu.y}
+          onNewAnalysis={canCreate ? () => startNew(menu.folderId) : undefined}
+          onNewFolder={startNewFolder}
+          onClose={() => setMenu(null)}
+        />
+      )}
 
       {dialog?.kind === 'new' && contract && (
         <NameModal
