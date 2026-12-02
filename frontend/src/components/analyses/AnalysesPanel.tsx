@@ -27,6 +27,7 @@ import { AddRowButton } from '../shared/AddRowButton';
 import { ReorderSlot, type InsertPoint } from '../shared/ReorderSlot';
 import { mergeOrder, moveInOrder, sortByOrder } from '../../utils/manualOrder';
 import { Toggle } from '../shared/Toggle';
+import { PlusIcon } from '../icons/PlusIcon';
 import { NameModal } from '../shared/NameModal';
 import { ConfirmModal } from '../shared/ConfirmModal';
 import { ChevronRight } from '../icons/ChevronRight';
@@ -39,7 +40,7 @@ import { XIcon } from '../icons/XIcon';
 type Row = AnalysisRowData;
 
 type Dialog =
-  | { kind: 'new' }
+  | { kind: 'new'; after?: string }
   | { kind: 'delete'; row: Row; count: number }
   | { kind: 'share'; id: string }
   | { kind: 'duplicate'; row: Row; thenShare?: boolean }
@@ -61,10 +62,15 @@ const FOLDER_DRAG_TYPE = 'application/x-analysis-folder';
 const OUT_OF_FOLDERS = '__out__';
 /** The round + buttons show on hover only (their space stays, so rows don't jump). */
 const ADD_ON_HOVER = 'opacity-0 focus-within:opacity-100 transition-opacity';
-/** Inside a folder: while that folder is hovered. */
-const ADD_IN_FOLDER = `${ADD_ON_HOVER} group-hover/folder:opacity-100`;
-/** Outside folders: while the list is hovered anywhere but on a folder. */
-const ADD_IN_LIST = `${ADD_ON_HOVER} group-hover/list:opacity-100 group-has-[[data-folder]:hover]/list:opacity-0`;
+/** Inside a folder: while that folder is hovered. It floats over the folder's bottom edge
+ *  (takes no height), so it only catches clicks while it is showing. */
+const ADD_IN_FOLDER = `${ADD_ON_HOVER} group-hover/folder:opacity-100 absolute inset-x-0 z-[2] pointer-events-none group-hover/folder:[&_button]:pointer-events-auto focus-within:[&_button]:pointer-events-auto`;
+/** Under loose rows that have a folder after them: floats the same way, while those rows are hovered. */
+const ADD_IN_RUN = `${ADD_ON_HOVER} group-hover/run:opacity-100 absolute inset-x-0 z-[2] pointer-events-none group-hover/run:[&_button]:pointer-events-auto focus-within:[&_button]:pointer-events-auto`;
+/** End of the list: while the list is hovered anywhere but on something with its own +. */
+const ADD_IN_LIST = `${ADD_ON_HOVER} group-hover/list:opacity-100 group-has-[[data-own-add]:hover]/list:opacity-0`;
+/** While dragging rows, this close to a folder's top / bottom edge means "above / below it", not "into it". */
+const FOLDER_EDGE_PX = 10;
 /** While dragging over a drop area. */
 const DROP_HIGHLIGHT = 'bg-(--color-hover-row) shadow-[inset_0_0_0_1px_var(--color-text-muted)] rounded-md';
 
@@ -235,6 +241,28 @@ export function AnalysesPanel() {
     };
   }, [mine, folders, order]);
 
+  // Top level of "Mine": folders and loose analyses in one hand-made order. By default folders come first.
+  // Consecutive loose rows are kept together as a "run"; Default is pinned at the top.
+  const segments = useMemo(() => {
+    type Segment = { type: 'folder'; group: (typeof folderGroups)[number] } | { type: 'run'; rows: Row[] };
+    const top = sortByOrder<{ id: string; group?: (typeof folderGroups)[number]; row?: Row }>([
+      ...folderGroups.map((g) => ({ id: g.folder.id, group: g })),
+      ...loose.filter((r) => r.analysis).map((r) => ({ id: r.id, row: r })),
+    ], order);
+    const out: Segment[] = [];
+    const addRow = (row: Row) => {
+      const last = out[out.length - 1];
+      if (last?.type === 'run') last.rows.push(row);
+      else out.push({ type: 'run', rows: [row] });
+    };
+    loose.filter((r) => !r.analysis).forEach(addRow);
+    for (const item of top) {
+      if (item.group) out.push({ type: 'folder', group: item.group });
+      else addRow(item.row!);
+    }
+    return out;
+  }, [folderGroups, loose, order]);
+
   // "Shared with me", grouped by who shared (and the shared folder it came in)
   const byOwner = useMemo(() => {
     const groups = new Map<string, Row[]>();
@@ -248,11 +276,9 @@ export function AnalysesPanel() {
 
   // Rows in screen order that can be ticked; ticks outside the list (scope switch, deleted, closed folder) are dropped
   const selectable = useMemo(() => [
-    ...loose.filter((r) => !r.analysis),
-    ...folderGroups.flatMap((g) => (openFolderIds.includes(g.folder.id) ? g.rows : [])),
-    ...loose.filter((r) => r.analysis),
+    ...segments.flatMap((s) => (s.type === 'run' ? s.rows : openFolderIds.includes(s.group.folder.id) ? s.group.rows : [])),
     ...byOwner.flatMap(([, rows]) => rows),
-  ].filter((r) => r.analysis && !r.shared?.followOf), [loose, folderGroups, openFolderIds, byOwner]);
+  ].filter((r) => r.analysis && !r.shared?.followOf), [segments, openFolderIds, byOwner]);
   const ticked = selectable.filter((r) => checked.includes(r.id));
   const selecting = ticked.length > 0;
 
@@ -266,9 +292,9 @@ export function AnalysesPanel() {
   if (!open) return null;
 
   /** New analysis of the selected chart's instrument, optionally inside a folder. */
-  function startNew(folderId?: string) {
+  function startNew(folderId?: string, after?: string) {
     if (myId === null) { openAuthModal(); return; }
-    setDialog(folderId ? { kind: 'newInFolder', folderId } : { kind: 'new' });
+    setDialog(folderId ? { kind: 'newInFolder', folderId } : { kind: 'new', after });
   }
 
   function startNewFolder() {
@@ -414,25 +440,50 @@ export function AnalysesPanel() {
     setDragFolder(null);
     setInsert(null);
   }
-  /** Rows dropped next to another row of mine: take that place, in that row's folder. */
-  function dropOnRow(target: Row, point: InsertPoint) {
-    const ids = dragIds ?? [];
+  /** Every folder and own analysis as one list: top-level items interleaved, each folder followed by its rows. */
+  function flatOrder(): string[] {
+    const known = new Set(folders.map((f) => f.id));
+    const folderOf = new Map([...analyses, ...sharedAnalyses].map((a) => {
+      const id = ('folderId' in a ? a.folderId : null) ?? null;
+      return [a.id, id && known.has(id) ? id : null] as const;
+    }));
+    const top = sortByOrder([
+      ...[...folders].sort((a, b) => a.createdAt - b.createdAt).map((f) => ({ id: f.id })),
+      ...rowOrder.filter((id) => !folderOf.get(id)).map((id) => ({ id })),
+    ], order);
+    return top.flatMap((t) => [t.id, ...(known.has(t.id) ? rowOrder.filter((id) => folderOf.get(id) === t.id) : [])]);
+  }
+  function place(ids: string[], target: string, after: boolean) {
+    setOrder(mergeOrder(order, moveInOrder(flatOrder(), ids, target, after)));
+  }
+  /** Dropped next to a row of mine (rows take that row's folder), or next to a folder (rows land outside it). */
+  function dropNextTo(point: InsertPoint, folderId: string | null) {
+    const folder = dragFolder;
+    const ids = folder ? [folder] : dragIds ?? [];
     endDrag();
-    if (ids.includes(target.id)) return;
-    setOrder(mergeOrder(order, moveInOrder(rowOrder, ids, target.id, point.after)));
-    const folderId = folderOfId(target.id);
+    if (ids.includes(point.id)) return;
+    place(ids, point.id, point.after);
+    if (folder) return;
     const moving = ids.filter((id) => folderOfId(id) !== folderId);
     if (moving.length) void moveRows(moving, folderId);
+  }
+  /** Dropped under Default, which stays pinned: goes to the top of everything else. */
+  function dropUnderDefault() {
+    const first = flatOrder()[0];
+    if (first) dropNextTo({ id: first, after: false }, null);
   }
   function startFolderDrag(id: string, e: React.DragEvent) {
     e.dataTransfer.setData(FOLDER_DRAG_TYPE, id);
     e.dataTransfer.effectAllowed = 'move';
     setDragFolder(id);
   }
-  function dropOnFolder(point: InsertPoint) {
-    const id = dragFolder;
-    endDrag();
-    if (id) setOrder(mergeOrder(order, moveInOrder(folderGroups.map((g) => g.folder.id), [id], point.id, point.after)));
+  /** Rows dragged over a folder: its edges mean above / below it; anywhere else is left to "into". */
+  function folderEdge(id: string, e: React.DragEvent): InsertPoint | null {
+    if (!dragIds) return null;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientY - r.top < FOLDER_EDGE_PX) return { id, after: false };
+    if (r.bottom - e.clientY < FOLDER_EDGE_PX) return { id, after: true };
+    return null;
   }
   /** Handlers for a drop area: a folder id, or null for "out of folders". */
   const dropArea = (folderId: string | null) => {
@@ -463,6 +514,7 @@ export function AnalysesPanel() {
     const follow = !!row.shared?.followOf;
     const mineRow = !!row.analysis && (!row.shared || role === 'owner');
     const movable = mineRow && !IS_DEMO;
+    const folder = indent > 0 ? folders.find((f) => f.id === folderOfId(row.id)) : undefined;
     const view = (
       <AnalysisRow
         key={row.id}
@@ -488,17 +540,20 @@ export function AnalysesPanel() {
           setDialog({ kind: 'delete', row, count: counts.get(row.id) ?? 0 });
         } : undefined}
         deleteLabel={role && role !== 'owner' ? 'Leave' : 'Delete'}
+        onNewInFolder={folder && canCreate ? { folderName: folder.name, run: () => startNew(folder.id) } : undefined}
       />
     );
-    if (!movable) return view;
+    const isDefault = !row.analysis;
+    if (!movable && !isDefault) return view;
+    const topLevel = indent === 0;
     return (
       <ReorderSlot
         key={row.id}
         id={row.id}
-        active={!!dragIds && !dragIds.includes(row.id)}
+        active={(!!dragIds && !dragIds.includes(row.id)) || (!!dragFolder && topLevel)}
         insert={insert}
-        onInsert={(p) => { setInsert(p); setDropTarget(null); }}
-        onDrop={(p) => dropOnRow(row, p)}
+        onInsert={(p) => { setInsert(p && isDefault ? { ...p, after: true } : p); setDropTarget(null); }}
+        onDrop={(p) => (isDefault ? dropUnderDefault() : dropNextTo(p, folderOfId(row.id)))}
       >
         {view}
       </ReorderSlot>
@@ -509,6 +564,10 @@ export function AnalysesPanel() {
     { id: 'symbol', label: symbol || 'This symbol' },
     { id: 'all', label: 'All' },
   ];
+  // The list's own + comes straight after an open folder: push it clear of that folder's floating +
+  const lastSegment = segments[segments.length - 1];
+  const followsOpenFolder = lastSegment?.type === 'folder' && openFolderIds.includes(lastSegment.group.folder.id);
+  const reorderable = !IS_DEMO && folderGroups.length + loose.filter((r) => r.analysis).length > 1;
   const empty = folders.length === 0 && (mine.length + withMe.length === 0 || (scope === 'symbol' && mine.length === 1 && withMe.length === 0));
   const leaving = dialog?.kind === 'delete' && dialog.row.shared && dialog.row.shared.myRole !== 'owner';
 
@@ -578,24 +637,57 @@ export function AnalysesPanel() {
       {/* Rows */}
       <div className="group/list flex-1 min-h-0 overflow-y-auto scrollbar-thin" onContextMenu={(e) => openMenu(e)}>
         {(mine.length > 0 || folders.length > 0) && <div className={SECTION_LABEL} style={{ fontSize: 11, padding: '12px 12px 4px' }}>Mine</div>}
-        {loose.filter((r) => !r.analysis).map((r) => renderRow(r))}
-        {folderGroups.map(({ folder, rows }) => {
+        {segments.map((segment, index) => {
+          if (segment.type === 'run') {
+            // The last run uses the list's own + right below it
+            const ownAdd = canCreate && index < segments.length - 1;
+            const last = segment.rows[segment.rows.length - 1];
+            return (
+              <div key={segment.rows[0].id} className="group/run" data-own-add={ownAdd || undefined}>
+                {segment.rows.map((r) => renderRow(r))}
+                {ownAdd && (
+                  <div className="relative">
+                    <div className={ADD_IN_RUN} style={{ top: -19 }}>
+                      <AddRowButton label={`New ${symbol} analysis here`} onClick={() => startNew(undefined, last.id)} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          }
+          const { folder, rows } = segment.group;
           const isOpen = openFolderIds.includes(folder.id);
           const share = sharedFolders.find((f) => f.id === folder.id);
           return (
             <ReorderSlot
               key={folder.id}
               id={folder.id}
-              active={!!dragFolder && dragFolder !== folder.id}
+              active={(!!dragFolder && dragFolder !== folder.id) || (!!dragIds && insert?.id === folder.id)}
               insert={insert}
               onInsert={setInsert}
-              onDrop={dropOnFolder}
+              onDrop={(p) => dropNextTo(p, null)}
+              onDragOverCapture={(e) => {
+                const edge = folderEdge(folder.id, e);
+                if (!edge) { if (dragIds && insert?.id === folder.id) setInsert(null); return; }
+                e.preventDefault();
+                e.stopPropagation();
+                e.dataTransfer.dropEffect = 'move';
+                setDropTarget(null);
+                if (insert?.id !== edge.id || insert.after !== edge.after) setInsert(edge);
+              }}
+              onDropCapture={(e) => {
+                const edge = folderEdge(folder.id, e);
+                if (!edge) return;
+                e.preventDefault();
+                e.stopPropagation();
+                dropNextTo(edge, null);
+              }}
               onContextMenu={(e) => openMenu(e, folder.id)}
-              data-folder
+              data-own-add
               className={`group/folder ${dragFolder === folder.id ? 'opacity-40' : ''}`}
             >
               <div {...dropArea(folder.id)} className={dropTarget === folder.id ? DROP_HIGHLIGHT : ''}>
-              <div draggable={!IS_DEMO && folders.length > 1} onDragStart={(e) => startFolderDrag(folder.id, e)} onDragEnd={endDrag}>
+              <div draggable={reorderable} onDragStart={(e) => startFolderDrag(folder.id, e)} onDragEnd={endDrag}>
                 <AnalysisFolderRow
                   name={folder.name}
                   count={rows.length}
@@ -615,14 +707,16 @@ export function AnalysesPanel() {
                   <span className="absolute z-[1] bg-(--color-border) pointer-events-none" style={{ left: 24, top: 0, bottom: 6, width: 1 }} />
                   {rows.map((r) => renderRow(r, 28))}
                   {rows.length === 0 && (
-                    <div className="text-[11px] text-(--color-text-muted)" style={{ padding: '4px 12px 8px 40px', lineHeight: 1.5 }}>
+                    <div className="text-[11px] text-(--color-text-muted)" style={{ padding: '4px 12px 16px 40px', lineHeight: 1.5 }}>
                       {scope === 'symbol' ? `No ${symbol} analyses here.` : 'Empty.'} Use +, or Move to folder from an analysis's ⋯ menu.
                     </div>
                   )}
                 </div>
                 {canCreate && (
-                  <div className={ADD_IN_FOLDER} style={{ paddingBottom: 8 }}>
-                    <AddRowButton label={`New ${symbol} analysis in this folder`} onClick={() => startNew(folder.id)} />
+                  <div className="relative">
+                    <div className={ADD_IN_FOLDER} style={{ top: -19 }}>
+                      <AddRowButton label={`New ${symbol} analysis in this folder`} onClick={() => startNew(folder.id)} />
+                    </div>
                   </div>
                 )}
                 </>
@@ -637,9 +731,8 @@ export function AnalysesPanel() {
               Drop here to take it out of the folder
             </div>
           )}
-          {loose.filter((r) => r.analysis).map((r) => renderRow(r))}
           {canCreate && (
-            <div className={ADD_IN_LIST} style={{ paddingBottom: 8 }}>
+            <div className={ADD_IN_LIST} style={{ paddingTop: followsOpenFolder ? 24 : 0, paddingBottom: 8 }}>
               <AddRowButton label={`New ${symbol} analysis`} onClick={() => startNew()} />
             </div>
           )}
@@ -674,8 +767,10 @@ export function AnalysesPanel() {
         <AnalysesContextMenu
           x={menu.x}
           y={menu.y}
-          onNewAnalysis={canCreate ? () => startNew(menu.folderId) : undefined}
-          onNewFolder={startNewFolder}
+          items={[
+            { label: 'New analysis', icon: <PlusIcon />, run: canCreate ? () => startNew(menu.folderId) : undefined },
+            { label: 'New folder', icon: <FolderPlusIcon />, run: startNewFolder },
+          ]}
           onClose={() => setMenu(null)}
         />
       )}
@@ -688,6 +783,14 @@ export function AnalysesPanel() {
           confirmLabel="Create"
           onSubmit={(name) => {
             const id = createAnalysis(contract, name);
+            const { after } = dialog;
+            if (after) {
+              // Put it where the + was: under that row (under Default = first of everything else)
+              const flat = flatOrder();
+              const under = flat.includes(after);
+              const target = under ? after : flat[0];
+              if (target) setOrder(mergeOrder(order, moveInOrder([...flat, id], [id], target, under)));
+            }
             void openAnalysisOnChart(selectedChart, id);
           }}
           onClose={() => setDialog(null)}

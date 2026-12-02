@@ -21,6 +21,8 @@ import { PencilIcon } from '../icons/PencilIcon';
 import { TrashIcon } from '../icons/TrashIcon';
 import { FolderIcon } from '../icons/FolderIcon';
 import { FolderOutIcon } from '../icons/FolderOutIcon';
+import { PlusIcon } from '../icons/PlusIcon';
+import { AnalysesContextMenu, type ContextMenuItem } from './AnalysesContextMenu';
 
 export interface AnalysisRowData {
   id: string;
@@ -44,6 +46,8 @@ export function PeopleDots({ a, max = 4 }: { a: SharedAnalysis; max?: number }) 
 
 const ICON_BTN = { padding: 5, border: 'none', cursor: 'pointer' } as const;
 const MENU_WIDTH = 170;
+/** Left padding of every row: room for the checkbox beside the logo. */
+const CHECK_SPACE = 30;
 
 /** ⋯ button + menu (rendered on top of the page so the list's scrolling can't clip it). */
 export function MoreMenu({ onRename, onMove, onMoveOut, onDelete, deleteLabel, renameLabel = 'Rename', moveLabel = 'Move to folder…' }: {
@@ -98,10 +102,11 @@ export function MoreMenu({ onRename, onMove, onMoveOut, onDelete, deleteLabel, r
  * One analysis in the Analyses panel. Click: show it on the selected chart. On the row already
  * shown, one click on the name renames it in place. Hover: Duplicate, Share and ⋯ (Rename, Delete / Leave); the text
  * shortens to make room, so nothing covers it.
- * Selecting: hovering the logo shows a checkbox. While any row is ticked (`selecting`), a click
+ * Right-click: the same actions as a menu (plus New analysis in its folder).
+ * Selecting: hovering a row shows a checkbox left of the logo. While any row is ticked (`selecting`), a click
  * anywhere on a row ticks it; Ctrl-click ticks without opening; Shift-click selects a range.
  */
-export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onShare, onRename, onMove, onMoveOut, onDelete, deleteLabel, selecting, checked, onCheck, indent = 0, onDragStart, onDragEnd, dragging }: {
+export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onShare, onRename, onMove, onMoveOut, onDelete, onNewInFolder, deleteLabel, selecting, checked, onCheck, indent = 0, onDragStart, onDragEnd, dragging }: {
   row: AnalysisRowData;
   current: boolean;
   subtitle: string;
@@ -119,6 +124,8 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
   /** Take it out of its folder (rows inside a folder only). */
   onMoveOut?: () => void;
   onDelete?: () => void;
+  /** Right-click only, on rows inside a folder: new analysis in that folder. */
+  onNewInFolder?: { folderName: string; run: () => void };
   deleteLabel: string;
   /** Extra left padding (rows inside a folder). */
   indent?: number;
@@ -130,6 +137,7 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(row.name);
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const hasActions = !!(onDuplicate || onShare || onRename || onMove || onDelete);
 
   /** Where the caret starts when renaming (character index); null = at the end. */
@@ -157,6 +165,25 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
     if (!selecting && !current) onOpen();
   }
 
+  const menuItems: ContextMenuItem[] = [
+    { label: 'Duplicate', icon: <DuplicateIcon size={14} />, run: onDuplicate },
+    { label: 'Share', icon: <ShareIcon size={14} />, run: onShare },
+    { label: 'Rename', icon: <PencilIcon />, run: onRename ? () => startEdit() : undefined },
+    { label: 'Move to folder…', icon: <FolderIcon />, run: onMove },
+    { label: 'Move out of folder', icon: <FolderOutIcon />, run: onMoveOut },
+    { label: `New analysis in ${onNewInFolder?.folderName}`, icon: <PlusIcon />, run: onNewInFolder?.run, separated: true },
+    { label: deleteLabel, icon: <TrashIcon />, run: onDelete, danger: true, separated: true },
+  ];
+
+  function openMenu(e: React.MouseEvent) {
+    // Text boxes keep the browser's own menu (copy / paste)
+    if ((e.target as HTMLElement).closest('input')) return;
+    // Never the list's or folder's menu on a row
+    e.preventDefault();
+    e.stopPropagation();
+    if (menuItems.some((i) => i.run)) setMenuAt({ x: e.clientX, y: e.clientY });
+  }
+
   // Already on the chart (and not selecting): clicking does nothing, so no hand cursor or hint
   const idle = current && !selecting;
   const logo = <SymbolLogo src={coinLogoUrl(row.contract.base)} label={row.contract.base ?? row.symbol} size={24} />;
@@ -164,29 +191,26 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
   return (
     <div
       onClick={onRowClick}
+      onContextMenu={openMenu}
       draggable={!!onDragStart && !editing}
       onDragStart={onDragStart && !editing ? onDragStart : undefined}
       onDragEnd={onDragEnd}
-      className={`group flex items-center select-none transition-colors ${dragging ? 'opacity-40' : ''} ${idle ? 'cursor-default' : 'cursor-pointer'} ${current || checked ? OPTION_SELECTED_BG : OPTION_HOVER}`}
-      style={{ padding: `8px 12px 8px ${12 + indent}px`, gap: 10 }}
+      className={`group relative flex items-center select-none transition-colors ${dragging ? 'opacity-40' : ''} ${idle ? 'cursor-default' : 'cursor-pointer'} ${current || checked ? OPTION_SELECTED_BG : OPTION_HOVER}`}
+      style={{ padding: `8px 12px 8px ${CHECK_SPACE + indent}px`, gap: 10 }}
       title={editing || idle || selecting ? undefined : 'Show on the selected chart'}
     >
-      {onCheck ? (
-        // Logo turns into a checkbox on hover, and stays a checkbox while selecting
+      {onCheck && (
+        // Checkbox in the space left of the logo: shown on hover, and on every row while selecting
         <span
-          className="relative shrink-0 cursor-pointer"
-          style={{ width: 24, height: 24 }}
+          className={`absolute flex items-center justify-center cursor-pointer ${selecting ? '' : 'opacity-0 group-hover:opacity-100'}`}
+          style={{ left: indent + 4, top: 0, bottom: 0, width: CHECK_SPACE - 6 }}
           title={checked ? 'Unselect' : 'Select'}
           onClick={(e) => { e.stopPropagation(); onCheck(e.shiftKey); }}
         >
-          <span className={selecting ? 'invisible' : 'group-hover:invisible'}>{logo}</span>
-          <span className={`absolute inset-0 items-center justify-center ${selecting ? 'flex' : 'hidden group-hover:flex'}`}>
-            <Checkbox checked={checked} onChange={() => {}} className="pointer-events-none" />
-          </span>
+          <Checkbox checked={checked} onChange={() => {}} className="pointer-events-none" />
         </span>
-      ) : (
-        <span className={selecting ? 'opacity-40' : ''}>{logo}</span>
       )}
+      <span className={`shrink-0 ${selecting && !onCheck ? 'opacity-40' : ''}`}>{logo}</span>
       <div className="flex-1 min-w-0">
         {editing ? (
           <input
@@ -239,6 +263,12 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
           )}
           {(onRename || onMove || onMoveOut || onDelete) && <MoreMenu onRename={onRename ? () => startEdit() : undefined} onMove={onMove} onMoveOut={onMoveOut} onDelete={onDelete} deleteLabel={deleteLabel} />}
         </div>
+      )}
+      {menuAt && (
+        // Clicks in the menu must not reach the row behind it (React events cross the portal)
+        <span onClick={(e) => e.stopPropagation()}>
+          <AnalysesContextMenu x={menuAt.x} y={menuAt.y} items={menuItems} onClose={() => setMenuAt(null)} />
+        </span>
       )}
     </div>
   );

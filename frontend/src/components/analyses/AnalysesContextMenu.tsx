@@ -3,20 +3,26 @@ import { createPortal } from 'react-dom';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { Dropdown } from '../shared/Dropdown';
 import { MenuItem } from '../shared/MenuItem';
-import { PlusIcon } from '../icons/PlusIcon';
-import { FolderPlusIcon } from '../icons/FolderPlusIcon';
 
-const MENU_WIDTH = 180;
+const MENU_WIDTH = 220;
 const ITEM_HEIGHT = 36;
 const MENU_PADDING = 6;
 const EDGE_GAP = 8;
 
-/** Right-click menu of the Analyses panel. Items without a handler aren't shown. */
-export function AnalysesContextMenu({ x, y, onNewAnalysis, onNewFolder, onClose }: {
+export interface ContextMenuItem {
+  label: string;
+  icon: React.ReactNode;
+  run?: () => void;
+  danger?: boolean;
+  /** Divider above it. */
+  separated?: boolean;
+}
+
+/** Right-click menu of the Analyses panel (list, folder or row). Items without a handler aren't shown. */
+export function AnalysesContextMenu({ x, y, items: all, onClose }: {
   x: number;
   y: number;
-  onNewAnalysis?: () => void;
-  onNewFolder?: () => void;
+  items: ContextMenuItem[];
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -28,10 +34,7 @@ export function AnalysesContextMenu({ x, y, onNewAnalysis, onNewFolder, onClose 
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const items = [
-    { label: 'New analysis', icon: <PlusIcon />, run: onNewAnalysis },
-    { label: 'New folder', icon: <FolderPlusIcon />, run: onNewFolder },
-  ].filter((i) => i.run);
+  const items = all.filter((i) => i.run);
 
   // Kept inside the window
   const height = items.length * ITEM_HEIGHT + MENU_PADDING * 2;
@@ -47,7 +50,10 @@ export function AnalysesContextMenu({ x, y, onNewAnalysis, onNewFolder, onClose 
     >
       <div onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
         {items.map((i) => (
-          <MenuItem key={i.label} icon={i.icon} onClick={() => { onClose(); i.run?.(); }}>{i.label}</MenuItem>
+          <div key={i.label}>
+            {i.separated && i !== items[0] && <div className="border-t border-(--color-border) my-1" />}
+            <MenuItem icon={i.icon} danger={i.danger} onClick={() => { onClose(); i.run?.(); }}><span className="block truncate">{i.label}</span></MenuItem>
+          </div>
         ))}
       </div>
     </Dropdown>,
