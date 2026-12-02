@@ -184,7 +184,7 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
     if (menuItems.some((i) => i.run)) setMenuAt({ x: e.clientX, y: e.clientY });
   }
 
-  // Already on the chart (and not selecting): clicking does nothing, so no hand cursor or hint
+  // Already on the chart (and not selecting): clicking does nothing, so no hand cursor
   const idle = current && !selecting;
   const logo = <SymbolLogo src={coinLogoUrl(row.contract.base)} label={row.contract.base ?? row.symbol} size={24} />;
 
@@ -197,7 +197,6 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
       onDragEnd={onDragEnd}
       className={`group relative flex items-center select-none transition-colors ${dragging ? 'opacity-40' : ''} ${idle ? 'cursor-default' : 'cursor-pointer'} ${current || checked ? OPTION_SELECTED_BG : OPTION_HOVER}`}
       style={{ padding: `8px 12px 8px ${CHECK_SPACE + indent}px`, gap: 10 }}
-      title={editing || idle || selecting ? undefined : 'Show on the selected chart'}
     >
       {onCheck && (
         // Checkbox in the space left of the logo: shown on hover, and on every row while selecting
