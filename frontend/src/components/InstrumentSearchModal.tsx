@@ -64,7 +64,9 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
   const [activeExchange, setActiveExchange] = useState<string>(
     isViewOnlyContract(contract) ? ALL_EXCHANGES : BROKER_EXCHANGES[0],
   );
-  const [viewOnlyExchanges, setViewOnlyExchanges] = useState<ViewOnlyExchange[]>([]);
+  const [viewOnlyExchanges, setViewOnlyExchanges] = useState<ViewOnlyExchange[]>(
+    () => marketDataService.peekViewOnlyExchanges() ?? [],
+  );
 
   const modalRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);

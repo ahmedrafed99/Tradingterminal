@@ -177,6 +177,7 @@
         "frontend/src/adapters/public/publicRealtimeAdapter.ts",
         "frontend/src/adapters/compositeAdapter.ts",
         "frontend/src/services/marketDataService.ts",
+        "frontend/src/services/instrumentListStore.ts",
         "frontend/src/services/realtimeService.ts",
         "frontend/src/App.tsx",
         "frontend/src/components/InstrumentSelectorPopover.tsx",

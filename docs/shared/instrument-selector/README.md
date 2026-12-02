@@ -22,9 +22,14 @@ A popover-based instrument picker with hierarchical filtering by **category** an
 | `frontend/src/components/InstrumentSelector.tsx` | Inline selector (order panel, `fixed` mode) |
 | `frontend/src/hooks/useInstrumentSearch.ts` | Shared hook: debounced search, bookmark resolution, `isBookmarked`, `toggleBookmark` |
 | `frontend/src/services/marketDataService.ts` | `Contract` interface, `searchContracts()` API |
+| `frontend/src/services/instrumentListStore.ts` | Saved instrument lists (survive closing the app) |
 | `frontend/src/utils/instrument.ts` | Tick/point/P&L helpers |
 
 Both selectors share `useInstrumentSearch` for data/logic (debounced search, bookmarks) and `useClickOutside` for close-on-blur. Their **UI is intentionally different** — do not merge the visual implementations.
+
+### Saved Lists
+
+Search results, popular lists, pinned instruments and the exchange chips are saved in the browser. A picker renders the saved copy immediately, then refetches in the background and updates only if something changed (new listing, delisted coin). "Searching..." appears only when nothing is saved yet. If the refresh fails, the saved list stays. Storage is size-capped; the oldest lists are dropped first.
 
 ---
 

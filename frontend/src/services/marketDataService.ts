@@ -1,6 +1,7 @@
 import api from './api';
 import { metricCollector } from './monitor/metricCollector';
 import { isViewOnlyId } from '../utils/viewOnly';
+import { readInstrumentList, writeInstrumentList } from './instrumentListStore';
 
 export interface Bar {
   t: string;  // ISO timestamp
@@ -86,6 +87,13 @@ const inflight = new Map<string, Promise<Bar[]>>();
 const searchCache = new Map<string, { contracts: Contract[]; ts: number }>();
 const SEARCH_CACHE_TTL = 120_000; // 2 minutes
 const searchInflight = new Map<string, Promise<Contract[]>>();
+
+type ViewOnlyFilter = { exchange?: string; market?: 'spot' | 'perpetual' };
+
+const searchKey = (query: string, live: boolean) => `${query.toUpperCase()}:${live}`;
+const viewOnlySearchKey = (query: string, filter: ViewOnlyFilter) =>
+  `pub:${query.toUpperCase()}:${filter.exchange ?? ''}:${filter.market ?? ''}`;
+const EXCHANGES_KEY = 'pub-exchanges';
 
 // sessionStorage cache — survives page refreshes so the chart renders instantly
 const SS_PREFIX = 'bars:';
@@ -175,7 +183,7 @@ export const marketDataService = {
   },
 
   async searchContracts(query: string, live = false): Promise<Contract[]> {
-    const key = `${query.toUpperCase()}:${live}`;
+    const key = searchKey(query, live);
 
     // 1. Cache hit
     const cached = searchCache.get(key);
@@ -195,6 +203,7 @@ export const marketDataService = {
         metricCollector.onApiCall('GET', '/market/contracts/search', performance.now() - searchStart, true);
         const contracts = (res.data.contracts ?? []).map(normalizeContract);
         searchCache.set(key, { contracts, ts: Date.now() });
+        writeInstrumentList(key, contracts);
         return contracts;
       })
       .catch((err) => {
@@ -209,12 +218,22 @@ export const marketDataService = {
     return promise;
   },
 
+  /** Last known result of `searchContracts`, however old — for instant rendering before the refresh. */
+  peekContracts(query: string, live = false): Contract[] | null {
+    return readInstrumentList<Contract[]>(searchKey(query, live));
+  },
+
+  /** Last known result of `searchViewOnlyContracts`, however old. */
+  peekViewOnlyContracts(query: string, filter: ViewOnlyFilter = {}): Contract[] | null {
+    return readInstrumentList<Contract[]>(viewOnlySearchKey(query, filter));
+  },
+
   /** Search view-only instruments across public exchanges. Works without any login. */
   async searchViewOnlyContracts(
     query: string,
-    filter: { exchange?: string; market?: 'spot' | 'perpetual' } = {},
+    filter: ViewOnlyFilter = {},
   ): Promise<Contract[]> {
-    const key = `pub:${query.toUpperCase()}:${filter.exchange ?? ''}:${filter.market ?? ''}`;
+    const key = viewOnlySearchKey(query, filter);
     const cached = searchCache.get(key);
     if (cached && Date.now() - cached.ts < SEARCH_CACHE_TTL) return cached.contracts;
     const existing = searchInflight.get(key);
@@ -228,7 +247,10 @@ export const marketDataService = {
       .get<{ contracts: Contract[] }>(`/public/symbols?${params.toString()}`)
       .then((res) => {
         const contracts = (res.data.contracts ?? []).map(normalizeContract);
+        // The unfiltered list is never legitimately empty — that means the exchange was unreachable.
+        if (!query && contracts.length === 0) return readInstrumentList<Contract[]>(key) ?? contracts;
         searchCache.set(key, { contracts, ts: Date.now() });
+        writeInstrumentList(key, contracts);
         return contracts;
       })
       .finally(() => { searchInflight.delete(key); });
@@ -257,7 +279,13 @@ export const marketDataService = {
 
   async listViewOnlyExchanges(): Promise<ViewOnlyExchange[]> {
     const res = await api.get<{ exchanges: ViewOnlyExchange[] }>('/public/exchanges');
-    return res.data.exchanges ?? [];
+    const exchanges = res.data.exchanges ?? [];
+    writeInstrumentList(EXCHANGES_KEY, exchanges);
+    return exchanges;
+  },
+
+  peekViewOnlyExchanges(): ViewOnlyExchange[] | null {
+    return readInstrumentList<ViewOnlyExchange[]>(EXCHANGES_KEY);
   },
 
   async listAvailableContracts(): Promise<Contract[]> {
