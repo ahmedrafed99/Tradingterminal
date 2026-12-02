@@ -728,6 +728,7 @@
       "keywords": ["tooltip", "hover", "title", "hint", "data-tip", "shortcut", "popup text"],
       "files": [
         "frontend/src/components/shared/TooltipLayer.tsx",
+        "frontend/src/__tests__/tooltips.test.ts",
         "frontend/src/main.tsx",
         "frontend/src/styles/tokens.css",
         "frontend/src/index.css"
@@ -737,7 +738,7 @@
         { "event": "pointerover / pointerout (document)", "element": "any [title] or [data-tip] element", "purpose": "show styled tooltip after 400ms (instant within 300ms of the last one), hide on leave" },
         { "event": "pointerdown / keydown / wheel / scroll / blur", "element": "document / window", "purpose": "hide tooltip" }
       ],
-      "notes": "Mounted once in main.tsx; replaces every native browser tooltip app-wide. Just put a `title` on an element: on first hover it moves to `data-tip` so the native one never shows. Light high-contrast box (tokens --color-tooltip-bg/text/hint), below the element with an arrow, flips above if no room, clamped to window. Trailing '(Ctrl+X)'/'(Esc)' renders as a grey shortcut. Mouse only."
+      "notes": "Mounted once in main.tsx; replaces every native browser tooltip app-wide. Just put a `title` on an element: on first hover it moves to `data-tip` so the native one never shows. Light high-contrast box (tokens --color-tooltip-bg/text/hint), below the element with an arrow, flips above if no room, clamped to window; `data-tip-side=\"right\"` opens it beside the element (vertical toolbars, e.g. DrawingToolbar). Trailing '(Ctrl+X)'/'(Esc)' renders as a grey shortcut. Mouse only."
     },
     {
       "name": "shared/Checkbox",

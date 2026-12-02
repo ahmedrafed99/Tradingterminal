@@ -3,7 +3,7 @@ import type { HourPnl, DirectionStats, DayOfWeekPnl, DurationComparison, Grouped
 import { buildHourlyData } from '../../utils/tradeStats';
 import { formatDuration } from '../../utils/formatters';
 import { pnlColor, hexToRgba } from './statsHelpers';
-import { COLOR_BUY, COLOR_SELL, COLOR_TABLE_STRIPE } from '../../constants/colors';
+import { COLOR_BUY, COLOR_SELL } from '../../constants/colors';
 
 const NY_DOW = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'America/New_York' });
 
@@ -21,49 +21,6 @@ const LABEL: React.CSSProperties = {
   marginBottom: 16,
   letterSpacing: '0.02em',
 };
-
-// ── Shared tooltip ───────────────────────────────────────────────────────────
-
-function Tooltip({ text, children }: { text: string; children: React.ReactNode }) {
-  const [show, setShow] = useState(false);
-  const [pos, setPos] = useState({ x: 0, y: 0 });
-
-  return (
-    <div
-      className="relative"
-      onMouseEnter={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        setPos({ x: rect.width / 2, y: -4 });
-        setShow(true);
-      }}
-      onMouseLeave={() => setShow(false)}
-    >
-      {children}
-      {show && (
-        <div
-          style={{
-            position: 'absolute',
-            left: pos.x,
-            top: pos.y,
-            transform: 'translate(-50%, -100%)',
-            background: hexToRgba(COLOR_TABLE_STRIPE, 0.95),
-            border: '1px solid var(--color-border)',
-            borderRadius: 5,
-            padding: '5px 10px',
-            fontSize: 12,
-            color: 'var(--color-text)',
-            whiteSpace: 'nowrap',
-            pointerEvents: 'none',
-            zIndex: 10,
-            boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
-          }}
-        >
-          {text}
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ── Time of Day ──────────────────────────────────────────────────────────────
 
@@ -110,8 +67,9 @@ function TimeOfDay({ allData, filteredData, filterDay }: { allData: HourPnl[]; f
           const barColor = isPos ? COLOR_BUY : COLOR_SELL;
 
           return (
-            <Tooltip key={h.hour} text={tooltipText}>
               <div
+                key={h.hour}
+                title={tooltipText}
                 className="flex items-center transition-colors hover:bg-(--color-hover-soft)"
                 style={{ gap: 10, cursor: 'default', padding: '3px 6px', borderRadius: 6, opacity: dimmed ? 0.25 : 1, transition: 'opacity 0.2s ease' }}
               >
@@ -149,7 +107,6 @@ function TimeOfDay({ allData, filteredData, filterDay }: { allData: HourPnl[]; f
                   {display.count > 0 ? `$${display.net.toFixed(0)}` : '—'}
                 </div>
               </div>
-            </Tooltip>
           );
         })}
       </div>
@@ -299,8 +256,9 @@ function DayOfWeek({ data, selectedDay, onDaySelect }: { data: DayOfWeekPnl[]; s
           const isClickable = d.count > 0;
 
           return (
-            <Tooltip key={d.day} text={tooltipText}>
               <div
+                key={d.day}
+                title={tooltipText}
                 className="flex items-center transition-colors"
                 onClick={() => isClickable && onDaySelect(isSelected ? null : d.day)}
                 style={{
@@ -343,7 +301,6 @@ function DayOfWeek({ data, selectedDay, onDaySelect }: { data: DayOfWeekPnl[]; s
                   {d.count > 0 ? `$${d.avgNet.toFixed(0)}` : '—'}
                 </div>
               </div>
-            </Tooltip>
           );
         })}
       </div>

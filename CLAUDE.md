@@ -56,7 +56,7 @@ search fields: use `shared/SearchInput.tsx` (magnifier icon, neutral fill, grey 
 anything clickable never shows the default arrow cursor: `cursor-pointer` (or a fitting one: `grab`, `text`, `col-resize`…). Disabled = `cursor-not-allowed`. A global base rule in `index.css` covers buttons, links, labels and selects; clickable `div`/`span` (onClick, onDoubleClick, onContextMenu) need `cursor-pointer` set explicitly. Never put `cursor-default` on something clickable.
 
 ### Tooltips
-just set a `title` on the element. `shared/TooltipLayer` (mounted once) replaces every browser tooltip with the app's styled one. never build a custom tooltip. a trailing `(Ctrl+X)` shows as a grey shortcut.
+just set a `title` on the element. `shared/TooltipLayer` (mounted once) replaces every browser tooltip with the app's styled one. never build a custom tooltip — that includes hover-only labels (`group-hover:` text, `onMouseEnter` popups, SVG `<title>`). a trailing `(Ctrl+X)` shows as a grey shortcut; `data-tip-side="right"` opens it beside the element (vertical toolbars). `src/__tests__/tooltips.test.ts` fails on hand-made ones. rich hover panels (info cards, chart readouts) are not tooltips.
 
 ### Hover state
 use CSS / Tailwind `hover:` classes. never `onMouseEnter`/`onMouseLeave` to swap inline styles.

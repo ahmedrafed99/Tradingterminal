@@ -14,8 +14,26 @@ const MAX_WIDTH = 280;
 /** "Stop selecting (Esc)" → label "Stop selecting", shortcut "Esc" (shown greyed). */
 const SHORTCUT_RE = /^(.*?)\s*\(((?:Ctrl|Alt|Shift|Cmd|Esc|Enter|Del|Space)[^)]*)\)$/;
 
-type Anchor = { text: string; rect: DOMRect };
-type Pos = { left: number; top: number; above: boolean; arrowX: number };
+type Side = 'above' | 'below' | 'right';
+type Anchor = { text: string; rect: DOMRect; preferRight: boolean };
+/** `arrow` = offset of the arrow tip along the edge facing the element. */
+type Pos = { left: number; top: number; side: Side; arrow: number };
+
+const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
+
+/** Arrow placement per side: which edge it sticks out of and which way it points. */
+const ARROW_STYLE: Record<Side, (offset: number) => React.CSSProperties> = {
+  below: (x) => ({ left: x - ARROW, bottom: '100%', ...triangle('Bottom', 'Left', 'Right') }),
+  above: (x) => ({ left: x - ARROW, top: '100%', ...triangle('Top', 'Left', 'Right') }),
+  right: (y) => ({ top: y - ARROW, right: '100%', ...triangle('Right', 'Top', 'Bottom') }),
+};
+
+function triangle(fill: string, ...clear: string[]): React.CSSProperties {
+  return Object.fromEntries([
+    [`border${fill}`, `${ARROW}px solid var(--color-tooltip-bg)`],
+    ...clear.map((s) => [`border${s}`, `${ARROW}px solid transparent`]),
+  ]);
+}
 
 /**
  * App-wide hover tooltip. Mounted once (main.tsx); nothing else needs to change:
@@ -23,8 +41,9 @@ type Pos = { left: number; top: number; above: boolean; arrowX: number };
  * the browser's built-in one. On first hover the `title` attribute moves to
  * `data-tip` so the browser tooltip never shows.
  *
- * Light, high-contrast box below the element (above when there's no room),
- * with an arrow pointing at it. A trailing "(Ctrl+X)" shows as a grey shortcut.
+ * Light, high-contrast box below the element (above when there's no room), or
+ * beside it with `data-tip-side="right"` (vertical toolbars), with an arrow
+ * pointing at it. A trailing "(Ctrl+X)" shows as a grey shortcut.
  * Hides on click, key press, scroll and wheel. Mouse only (no touch).
  */
 export function TooltipLayer() {
@@ -63,7 +82,7 @@ export function TooltipLayer() {
       const text = tipText(el).trim();
       if (!text) return;
       current = el;
-      const show = () => { if (current === el && el.isConnected) setAnchor({ text, rect: el.getBoundingClientRect() }); };
+      const show = () => { if (current === el && el.isConnected) setAnchor({ text, rect: el.getBoundingClientRect(), preferRight: el.getAttribute('data-tip-side') === 'right' }); };
       if (performance.now() - lastHide < WARM_WINDOW_MS) show();
       else timer = window.setTimeout(show, SHOW_DELAY_MS);
     };
@@ -97,15 +116,22 @@ export function TooltipLayer() {
   useLayoutEffect(() => {
     const tip = tipRef.current;
     if (!anchor || !tip) { setPos(null); return; }
-    const { rect } = anchor;
+    const { rect, preferRight } = anchor;
     const w = tip.offsetWidth;
     const h = tip.offsetHeight;
     const centerX = rect.left + rect.width / 2;
-    const left = Math.min(Math.max(centerX - w / 2, EDGE_MARGIN), window.innerWidth - w - EDGE_MARGIN);
+    const centerY = rect.top + rect.height / 2;
+    const clampX = (x: number) => clamp(x, EDGE_MARGIN, window.innerWidth - w - EDGE_MARGIN);
+    const clampY = (y: number) => clamp(y, EDGE_MARGIN, window.innerHeight - h - EDGE_MARGIN);
+    if (preferRight && rect.right + GAP + w <= window.innerWidth - EDGE_MARGIN) {
+      const top = clampY(centerY - h / 2);
+      setPos({ left: rect.right + GAP, top, side: 'right', arrow: clamp(centerY - top, ARROW + 4, h - ARROW - 4) });
+      return;
+    }
+    const left = clampX(centerX - w / 2);
     const above = rect.bottom + GAP + h > window.innerHeight - EDGE_MARGIN && rect.top - GAP - h >= EDGE_MARGIN;
     const top = above ? rect.top - GAP - h : rect.bottom + GAP;
-    const arrowX = Math.min(Math.max(centerX - left, ARROW + 4), w - ARROW - 4);
-    setPos({ left, top, above, arrowX });
+    setPos({ left, top, side: above ? 'above' : 'below', arrow: clamp(centerX - left, ARROW + 4, w - ARROW - 4) });
   }, [anchor]);
 
   if (!anchor) return null;
@@ -137,18 +163,7 @@ export function TooltipLayer() {
     >
       {label}
       {shortcut && <span style={{ color: 'var(--color-tooltip-hint)', marginLeft: 8 }}>{shortcut}</span>}
-      {pos && (
-        <span
-          className="absolute"
-          style={{
-            left: pos.arrowX - ARROW,
-            [pos.above ? 'top' : 'bottom']: '100%',
-            borderLeft: `${ARROW}px solid transparent`,
-            borderRight: `${ARROW}px solid transparent`,
-            [pos.above ? 'borderTop' : 'borderBottom']: `${ARROW}px solid var(--color-tooltip-bg)`,
-          }}
-        />
-      )}
+      {pos && <span className="absolute" style={ARROW_STYLE[pos.side](pos.arrow)} />}
     </div>,
     document.body,
   );
