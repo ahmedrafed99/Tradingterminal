@@ -26,6 +26,7 @@ export function earliestDrawingTime(d: Drawing): number | null {
       return Math.min(d.p1.time, d.p2.time);
     case 'arrowpath':
     case 'freedraw':
+    case 'position':
       return d.anchorTime;
     case 'frvp':
       return d.t2 != null ? Math.min(d.anchorTime, d.t2) : d.anchorTime;

@@ -31,11 +31,14 @@ import { MarkerPaneView } from './MarkerRenderer';
 import { FRVPPaneView } from './FRVPRenderer';
 import { FibPaneView } from './FibRenderer';
 import { VLinePaneView } from './VLineRenderer';
+import { PositionPaneView } from './PositionRenderer';
+import type { Contract } from '../../../services/marketDataService';
+import { COLOR_BUY, COLOR_SELL, COLOR_TEXT_DIM } from '../../../constants/colors';
 import { computeRangeBounds, buildRangeVolumeMap } from './frvpRangeVolume';
 
 type DrawingPaneView =
   | HLinePaneView | VLinePaneView | RectPaneView | OvalPaneView | ArrowPathPaneView
-  | RulerPaneView | FreeDrawPaneView | MarkerPaneView | FRVPPaneView | FibPaneView;
+  | RulerPaneView | FreeDrawPaneView | MarkerPaneView | FRVPPaneView | FibPaneView | PositionPaneView;
 
 /**
  * Transient creation previews, in paint order (later = on top).
@@ -163,6 +166,8 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
   // Raw bars for range-mode pMin/pMax computation
   private _barsRef: Bar[] = [];
   private _tickSize = 0.01;
+  // Instrument of this chart — position labels depend on its tick size and market type
+  private _contract: Contract | null = null;
 
   // Active creation previews, keyed by kind (painted in PREVIEW_ORDER)
   private _previews = new Map<PreviewKind, IPrimitivePaneView>();
@@ -241,6 +246,11 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
   /** Update decimal places for price formatting (call when contract changes) */
   setDecimals(decimals: number): void {
     this._decimals = decimals;
+  }
+
+  /** Instrument used by position drawings (call before setDrawings) */
+  setContract(contract: Contract | null): void {
+    this._contract = contract;
   }
 
   /** Pass the live VolumeMap reference from MarketDepthPrimitive for FRVP drawings */
@@ -370,6 +380,8 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
         return new FRVPPaneView(d as FRVPDrawing, selected, this._series!, this._chart!, this._sharedVolumeMap, this._tickSize, this._requestUpdate);
       } else if (d.type === 'fib') {
         return new FibPaneView(d as FibDrawing, selected, this._series!, this._chart!, this._decimals);
+      } else if (d.type === 'position') {
+        return new PositionPaneView(d, selected, this._series!, this._chart!, this._contract, this._decimals);
       } else {
         return new FreeDrawPaneView(d, selected, this._series!, this._chart!);
       }
@@ -410,7 +422,19 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
     const hlines = this._drawings.filter((d) => d.type === 'hline');
     const externalEntries = Array.from(this._externalLabels.entries());
     const items: AxisLabelItem[] = [];
-    if (hlines.length === 0 && externalEntries.length === 0) return items;
+    // Selected positions show their three prices on the scale
+    const positions = this._drawings.filter((d) => d.type === 'position' && this._selectedIds.includes(d.id));
+    if (hlines.length === 0 && externalEntries.length === 0 && positions.length === 0) return items;
+
+    for (const d of positions) {
+      if (d.type !== 'position') continue;
+      for (const [price, color] of [[d.targetPrice, COLOR_BUY], [d.entryPrice, COLOR_TEXT_DIM], [d.stopPrice, COLOR_SELL]] as const) {
+        const y = series.priceToCoordinate(price);
+        if (y === null) continue;
+        const text = price.toLocaleString('en-US', { minimumFractionDigits: this._decimals, maximumFractionDigits: this._decimals });
+        items.push({ y, text, color, textColor: '#ffffff', selected: false });
+      }
+    }
 
     for (const d of hlines) {
       const y = series.priceToCoordinate(d.price);

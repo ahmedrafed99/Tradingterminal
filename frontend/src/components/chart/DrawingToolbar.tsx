@@ -87,6 +87,24 @@ function FRVPIcon() {
   );
 }
 
+/** Arrow over the spelled-out name, so the two position tools can't be confused. */
+function PositionIcon({ arrow, label }: { arrow: string; label: string }) {
+  return (
+    <svg width="30" height="28" viewBox="0 0 30 28" fill="none">
+      <path d={arrow} stroke="currentColor" strokeWidth="1.5" />
+      <text x="15" y="24" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="currentColor" textLength={label.length > 4 ? 28 : 25} lengthAdjust="spacingAndGlyphs">{label}</text>
+    </svg>
+  );
+}
+
+function LongIcon() {
+  return <PositionIcon arrow="M15 14V4m-4 4 4-4 4 4" label="LONG" />;
+}
+
+function ShortIcon() {
+  return <PositionIcon arrow="M15 4v10m-4-4 4 4 4-4" label="SHORT" />;
+}
+
 function RulerIcon() {
   return (
     <svg width="26" height="26" viewBox="0 0 28 28" shapeRendering="geometricPrecision" fill="currentColor">
@@ -114,6 +132,8 @@ const TOOLS: { id: DrawingTool; icon: React.FC; label: string; shortcut?: string
   { id: 'freedraw',  icon: BrushIcon,   label: 'Free Draw' },
   { id: 'frvp',      icon: FRVPIcon,    label: 'Fixed Range Volume Profile' },
   { id: 'fib',       icon: FibIcon,     label: 'Fibonacci' },
+  { id: 'long',      icon: LongIcon,    label: 'Long Position' },
+  { id: 'short',     icon: ShortIcon,   label: 'Short Position' },
 ];
 
 const PANEL_WIDTH = 44;

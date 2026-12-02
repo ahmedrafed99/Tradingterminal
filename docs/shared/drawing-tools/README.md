@@ -1,6 +1,6 @@
 # Drawing Tools Feature
 
-Chart annotation system with horizontal line, vertical line, rectangle, oval, arrow path, free draw, and ruler tools, floating edit toolbar, text labels, drag-to-move, magnet snap (OHLC), hline templates (save/load/export/import), and localStorage persistence. News event markers on the chart can also be clicked to toggle a dashed vertical line at that event's time.
+Chart annotation system with horizontal line, vertical line, rectangle, oval, arrow path, free draw, ruler and long/short position tools, floating edit toolbar, text labels, drag-to-move, magnet snap (OHLC), hline templates (save/load/export/import), and localStorage persistence. News event markers on the chart can also be clicked to toggle a dashed vertical line at that event's time.
 
 ---
 
@@ -612,6 +612,26 @@ Dropdown popover (220px wide, `maxHeight: 300`, `overflowY: auto`) attached to t
 ```
 
 On import, each template's `id` is replaced with a fresh `crypto.randomUUID()` to avoid conflicts. Malformed JSON is silently ignored.
+
+---
+
+## Long / Short Position
+
+A planned trade drawn on the chart (type `position`, toolbar tools `long` / `short`). It places no orders.
+
+- **Place:** pick Long or Short, click once. Entry = click price, stop 50 px away, target at 2:1.
+- **Edit:** left dots move target / entry / stop, right dot changes the width, dragging inside moves the box. Escape cancels a drag, Ctrl+Z undoes it. Target and stop always stay on their own side of the entry.
+- **Look:** green profit zone, red risk zone. Text shows only while selected: centred labels (distance, %, ticks on futures, no money / PnL amounts; entry label has only side and reward-to-risk written as `2RR`) and the three prices on the price scale.
+- **Duration highlight:** from the first candle that reaches the entry to the first later candle that reaches stop or target (stop wins if one candle reaches both) a stronger fill and dashed diagonal are drawn. While open it runs to the latest candle inside the box.
+- **Settings** (gear or double-click): exact target, entry and stop prices. There is no position size or money amount.
+
+| File | Role |
+|------|------|
+| `drawings/positionMath.ts` | Pure logic: outcome, level limits, label text (tested in `__tests__/positionMath.test.ts`) |
+| `drawings/positionAnchor.ts` | Left edge = bar time + whole-bar offset, so a box can start right of the latest candle |
+| `drawings/PositionRenderer.ts` | Canvas rendering and hit testing |
+| `hooks/positionHandlers.ts` | Place, move, resize |
+| `toolbar/PositionSettingsPopover.tsx` | Settings popover |
 
 ---
 

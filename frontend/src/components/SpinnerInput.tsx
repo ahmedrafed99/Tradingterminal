@@ -12,6 +12,8 @@ interface SpinnerInputProps {
   fullWidth?: boolean;
   textAlign?: 'left' | 'center' | 'right';
   suffix?: string;
+  /** Report typed values only on blur / Enter, for values that mustn't change mid-typing. */
+  commitOnBlur?: boolean;
 }
 
 const PX_PER_STEP = 2;
@@ -34,6 +36,7 @@ export function SpinnerInput({
   fullWidth = false,
   textAlign = 'center',
   suffix,
+  commitOnBlur = false,
 }: SpinnerInputProps) {
   const fmt = (v: number) => decimals !== undefined ? v.toFixed(decimals) : String(v);
 
@@ -115,9 +118,12 @@ export function SpinnerInput({
           const raw = e.target.value;
           setInputStr(raw);
           const numericValue = parseFloat(raw);
-          if (!isNaN(numericValue)) onChange(clamp(numericValue));
+          if (!commitOnBlur && !isNaN(numericValue)) onChange(clamp(numericValue));
         }}
+        onKeyDown={(e) => { if (commitOnBlur && e.key === 'Enter') e.currentTarget.blur(); }}
         onBlur={() => {
+          // Untouched field: nothing to report
+          if (commitOnBlur && inputStr === fmt(value)) return;
           const numericValue = parseFloat(inputStr);
           const clamped = isNaN(numericValue) ? min : clamp(numericValue);
           onChange(clamped);

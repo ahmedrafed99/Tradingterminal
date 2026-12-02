@@ -6,6 +6,7 @@ import { maybeSnap } from '../drawings/magnetSnap';
 import type { DrawingContext } from './drawingInteraction';
 import { CROSSHAIR_CURSOR, getMousePos, getDataPos, resetChartInteraction, pixelToAnchoredPoint } from './drawingInteraction';
 import { arrowPathPreview } from '../drawings/ArrowPathRenderer';
+import { onPositionMouseUp } from './positionHandlers';
 
 export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
   const { state, chart, series, container, primitive, contract, refs } = ctx;
@@ -29,6 +30,11 @@ export function onMouseUp(e: MouseEvent, ctx: DrawingContext): void {
   if (state.rulerDisplayActive && e.button === 0) {
     state.rulerDisplayActive = false;
     primitive.clearPreview('ruler');
+    return;
+  }
+
+  if (state.positionDrag) {
+    onPositionMouseUp(ctx);
     return;
   }
 

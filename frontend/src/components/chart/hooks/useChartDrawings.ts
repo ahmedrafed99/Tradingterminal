@@ -28,6 +28,7 @@ import {
   onKeyDown,
   onHandleHover,
 } from './drawingInputHandlers';
+import { onPositionMouseDown, placePosition, positionSideOfTool } from './positionHandlers';
 
 /** Draws and edits the drawings of the analysis this chart shows; returns that analysis id. */
 export function useChartDrawings(refs: ChartRefs, contract: Contract | null, chartId: ChartId): string | null {
@@ -53,6 +54,7 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null, cha
     });
 
     // Sync drawings from store on every render
+    primitive.setContract(contract);
     const storeState = useStore.getState();
     primitive.setDrawings(drawingsOfAnalysis(storeState.drawings, analysisId, analysisId ? storeState.hiddenAuthors[analysisId] : undefined), storeState.selectedDrawingIds);
 
@@ -148,6 +150,12 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null, cha
         });
         setActiveTool('select');
         setSelectedDrawingIds([id]);
+        return;
+      }
+
+      const positionSide = positionSideOfTool(activeTool);
+      if (positionSide) {
+        placePosition(ctx, positionSide, param.point);
         return;
       }
 
@@ -250,6 +258,7 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null, cha
     // ── Mousedown handlers (ordered by priority) ──
     const handleCtrlSelect = (e: MouseEvent) => onCtrlDragSelectDown(e, ctx);
     const handleResize = (e: MouseEvent) => onResizeMouseDown(e, ctx);
+    const handlePositionDown = (e: MouseEvent) => onPositionMouseDown(e, ctx);
     const handleDragDown = (e: MouseEvent) => onDrawingDragMouseDown(e, ctx);
     const handleRectDown = (e: MouseEvent) => onRectMouseDown(e, ctx);
     const handleOvalDown = (e: MouseEvent) => onOvalMouseDown(e, ctx);
@@ -259,6 +268,7 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null, cha
 
     container.addEventListener('mousedown', handleCtrlSelect);
     container.addEventListener('mousedown', handleResize);
+    container.addEventListener('mousedown', handlePositionDown);
     container.addEventListener('mousedown', handleDragDown);
     container.addEventListener('mousedown', handleRectDown);
     container.addEventListener('mousedown', handleOvalDown);
@@ -351,6 +361,7 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null, cha
       state.freeDrawCreation = null;
       state.frvpCreation = null;
       state.fibCreation = null;
+      state.positionDrag = null;
       state.rulerCreation = null;
       state.rulerDisplayActive = false;
       state.ctrlDragSelect = null;
@@ -365,6 +376,7 @@ export function useChartDrawings(refs: ChartRefs, contract: Contract | null, cha
       container.removeEventListener('mousedown', handlePriceScaleGuard);
       container.removeEventListener('mousedown', handleCtrlSelect);
       container.removeEventListener('mousedown', handleResize);
+      container.removeEventListener('mousedown', handlePositionDown);
       container.removeEventListener('mousedown', handleDragDown);
       container.removeEventListener('mousedown', onOverlayHitTest);
       container.removeEventListener('mousedown', handleRectDown);

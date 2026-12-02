@@ -5,6 +5,7 @@ import { matchesShortcut, getEffectiveShortcuts } from '../../../constants/short
 import type { DrawingContext } from './drawingInteraction';
 import { CROSSHAIR_CURSOR, getMousePos, resetChartInteraction } from './drawingInteraction';
 import { CLOSE_BG, CLOSE_BG_HOVER } from './labelUtils';
+import { cancelPositionDrag } from './positionHandlers';
 
 // ─── Close-cell hover tracking ───
 let _hoveredCloseCell: HTMLElement | null = null;
@@ -24,6 +25,7 @@ function clearCloseHover(): void {
 const HANDLE_CURSOR_MAP: Record<string, string> = {
   nw: 'nw-resize', ne: 'ne-resize', sw: 'sw-resize', se: 'se-resize',
   n: 'n-resize', s: 's-resize', w: 'w-resize', e: 'e-resize',
+  target: 'ns-resize', entry: 'ns-resize', stop: 'ns-resize', width: 'ew-resize',
 };
 
 function getHandleCursor(handle: string): string {
@@ -182,7 +184,7 @@ export function onDblClick(e: MouseEvent, ctx: DrawingContext): void {
     const { activeTool, selectedDrawingIds, drawings, setPendingDrawingSettingsOpen } = useStore.getState();
     if (activeTool === 'select' && selectedDrawingIds.length === 1) {
       const sel = drawings.find((d) => d.id === selectedDrawingIds[0]);
-      if (sel?.type === 'frvp' || sel?.type === 'fib' || sel?.type === 'rect') {
+      if (sel?.type === 'frvp' || sel?.type === 'fib' || sel?.type === 'rect' || sel?.type === 'position') {
         e.stopPropagation();
         setPendingDrawingSettingsOpen(true);
       }
@@ -244,6 +246,10 @@ export function onKeyDown(e: KeyboardEvent, ctx: DrawingContext): void {
       state.ctrlDragSelect = null;
       primitive.clearPreview('selection');
       resetChartInteraction(ctx);
+      return;
+    }
+    if (state.positionDrag) {
+      cancelPositionDrag(ctx);
       return;
     }
     if (state.rectCreation) {
@@ -413,7 +419,7 @@ export function onHandleHover(e: MouseEvent, ctx: DrawingContext): void {
     setCursor(container, 'crosshair');
     return;
   }
-  if (state.ovalResize || state.ovalDrag || state.drawingDrag || state.arrowPathNodeDrag || state.rectCreation || state.freeDrawCreation || state.chartPanning
+  if (state.positionDrag || state.ovalResize || state.ovalDrag || state.drawingDrag || state.arrowPathNodeDrag || state.rectCreation || state.freeDrawCreation || state.chartPanning
       || refs.draggingKey.current || refs.posDrag.current) {
     setCursor(container, 'grabbing');
     return;

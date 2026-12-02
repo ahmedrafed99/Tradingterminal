@@ -207,6 +207,25 @@
       "notes": "Instrument ids are pub:<exchange>:<market>:<symbol>. Backend /public/* has no withConnection. Live prices come from each exchange's public websocket straight from the browser. History (/public/bars and broker /market/bars) goes through the server and its shared history cache (services/barCache.ts, SQLite backend/data/bar-cache.db): each stretch fetched upstream once for all users, only the gap since the newest stored bar refetched. Binance REST has no CORS header, so its history can't be fetched from the browser. Trading panels stay mounted (hidden) so the risk guard keeps running. New exchange = provider + registry line + feedSpecs entry. Right-edge WatchlistPanel (collapsible, resizable; '…' settings menu = group by / columns / symbol display, stored in watchlistSettings; header title = active list name -> list menu (copy/rename/clear/delete/new/import/open list, Shift+W); store.watchlists + activeWatchlistId (watchlistsSlice; migrateWatchlists converts the old single watchlist); 'Import list' = new list from share link or exported .txt via POST /public/watchlist-import, unsupported exchanges fall back to the same pair elsewhere; live Last + Chg vs previous daily close via useWatchlistQuotes; PublicRealtimeAdapter subscriptions are ref-counted). Picker also has a Watchlist tab (stars edit the active list; starred contracts; useInstrumentSearch scope 'none' skips searching). Settings (drawings, watchlist…) are saved per account via backend/src/routes/settingsRoutes.ts + identity/session.ts requireUser; guests = browser only. See docs/shared/view-only-exchanges/ and docs/shared/settings-persistence/."
     },
     {
+      "name": "PositionDrawing",
+      "keywords": ["long", "short", "position tool", "risk reward", "target", "stop", "entry", "drawing", "planned trade"],
+      "files": [
+        "frontend/src/types/drawing.ts",
+        "frontend/src/components/chart/drawings/positionMath.ts",
+        "frontend/src/components/chart/drawings/positionAnchor.ts",
+        "frontend/src/components/chart/drawings/PositionRenderer.ts",
+        "frontend/src/components/chart/hooks/positionHandlers.ts",
+        "frontend/src/components/chart/toolbar/PositionSettingsPopover.tsx",
+        "frontend/src/components/chart/DrawingToolbar.tsx",
+        "frontend/src/components/chart/DrawingEditToolbar.tsx",
+        "frontend/src/__tests__/positionMath.test.ts"
+      ],
+      "dependencies": [
+        "DrawingsPrimitive (setContract gives positions tick size / market type for labels)"
+      ],
+      "notes": "Drawing only, places no orders. Type 'position' with side; tools 'long'/'short' place it with one click (useChartDrawings handleClick). Its mousedown handler runs before the generic drag handler and stops propagation. Label pills draw only when selected; no 'target/stop hit' text. See docs/shared/drawing-tools/."
+    },
+    {
       "name": "FRVP",
       "keywords": ["frvp", "rfvp", "volume profile", "fixed range", "poc", "anchor", "range", "placement", "offset", "volume bars"],
       "files": [

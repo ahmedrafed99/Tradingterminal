@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Drawing tool identifiers
 // ---------------------------------------------------------------------------
-export type DrawingTool = 'select' | 'hline' | 'vline' | 'rect' | 'oval' | 'arrowpath' | 'ruler' | 'freedraw' | 'frvp' | 'fib';
+export type DrawingTool = 'select' | 'hline' | 'vline' | 'rect' | 'oval' | 'arrowpath' | 'ruler' | 'freedraw' | 'frvp' | 'fib' | 'long' | 'short';
 
 // ---------------------------------------------------------------------------
 // Text configuration for drawings
@@ -199,9 +199,25 @@ export interface FibDrawing extends DrawingBase {
 }
 
 // ---------------------------------------------------------------------------
+// Long / Short position drawing (planned trade: entry, target, stop). Places no orders.
+// ---------------------------------------------------------------------------
+export type PositionSide = 'long' | 'short';
+
+export interface PositionDrawing extends DrawingBase {
+  type: 'position';
+  side: PositionSide;
+  anchorTime: number;   // time of the bar the left edge is anchored to
+  barOffset: number;    // whole bars from anchorTime (lets the box start right of the latest bar)
+  widthBars: number;
+  entryPrice: number;
+  targetPrice: number;
+  stopPrice: number;
+}
+
+// ---------------------------------------------------------------------------
 // Union type
 // ---------------------------------------------------------------------------
-export type Drawing = HLineDrawing | VLineDrawing | RectDrawing | OvalDrawing | ArrowPathDrawing | RulerDrawing | FreeDrawDrawing | MarkerDrawing | FRVPDrawing | FibDrawing;
+export type Drawing = HLineDrawing | VLineDrawing | RectDrawing | OvalDrawing | ArrowPathDrawing | RulerDrawing | FreeDrawDrawing | MarkerDrawing | FRVPDrawing | FibDrawing | PositionDrawing;
 
 // ---------------------------------------------------------------------------
 // Horizontal line template (saved style presets)
@@ -231,6 +247,7 @@ export const DEFAULT_RECT_FILL = 'rgba(255, 152, 0, 0.15)';
 export const DEFAULT_FREEDRAW_COLOR = '#ffffff';
 export const DEFAULT_FRVP_COLOR = COLOR_ACCENT;
 export const DEFAULT_FIB_COLOR = '#F7C948';
+export const DEFAULT_POSITION_COLOR = COLOR_TEXT_MUTED;
 export const DEFAULT_FIB_NEG_COLOR = '#EF5350';
 export const DEFAULT_FIB_LEVELS: FibLevel[] = [
   // Positive levels (0 → base, 1 → top of selection, >1 → extensions above)

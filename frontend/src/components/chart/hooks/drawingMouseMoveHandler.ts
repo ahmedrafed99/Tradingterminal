@@ -14,6 +14,7 @@ import { ovalPreview } from '../drawings/OvalRenderer';
 import { rectPreview } from '../drawings/RectRenderer';
 import { rulerPreview } from '../drawings/RulerRenderer';
 import { selectionRectPreview } from '../drawings/selectionRect';
+import { onPositionMouseMove } from './positionHandlers';
 
 export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
   const { state, chart, series, container, primitive, contract, refs } = ctx;
@@ -22,6 +23,11 @@ export function onMouseMove(e: MouseEvent, ctx: DrawingContext): void {
   if (state.ctrlDragSelect) {
     const { x, y } = getMousePos(e, container);
     primitive.setPreview('selection', selectionRectPreview(state.ctrlDragSelect.startX, state.ctrlDragSelect.startY, x, y));
+    return;
+  }
+
+  if (state.positionDrag) {
+    onPositionMouseMove(e, ctx);
     return;
   }
 

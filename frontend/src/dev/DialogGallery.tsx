@@ -34,7 +34,8 @@ import { RectSettingsPopover } from '../components/chart/toolbar/RectSettingsPop
 import { FibSettingsPopover } from '../components/chart/toolbar/FibSettingsPopover';
 import { FRVPSettingsPopover } from '../components/chart/toolbar/FRVPSettingsPopover';
 import { TextPopover } from '../components/chart/toolbar/TextPopover';
-import type { FibDrawing, FRVPDrawing, RectDrawing } from '../types/drawing';
+import { PositionSettingsPopover } from '../components/chart/toolbar/PositionSettingsPopover';
+import type { FibDrawing, FRVPDrawing, PositionDrawing, RectDrawing } from '../types/drawing';
 
 /**
  * Dev-only page (`?dev=dialogs`): every dialog and popup rendered in place, side by side,
@@ -55,6 +56,7 @@ const POINT_A = { time: NOW - 3600, price: 59000 };
 const POINT_B = { time: NOW, price: 60000 };
 const SAMPLE_RECT: RectDrawing = { ...BASE, id: 'rect', type: 'rect', p1: POINT_A, p2: POINT_B, fillColor: 'rgba(41,98,255,0.15)' };
 const SAMPLE_FIB: FibDrawing = { ...BASE, id: 'fib', type: 'fib', p1: POINT_A, p2: POINT_B };
+const SAMPLE_POSITION: PositionDrawing = { ...BASE, id: 'position', type: 'position', side: 'long', anchorTime: NOW - 3600, barOffset: 0, widthBars: 30, entryPrice: 59500, targetPrice: 60000, stopPrice: 59250 };
 const SAMPLE_FRVP: FRVPDrawing = { ...BASE, id: 'frvp', type: 'frvp', anchorTime: NOW - 3600, pMin: 59000, pMax: 60000 };
 const SAMPLE_TEXT: RectDrawing = { ...SAMPLE_RECT, id: 'text', text: { content: 'Sample note', color: '#d1d4dc', fontSize: 14, bold: false, italic: false, hAlign: 'center', vAlign: 'middle' } };
 const SAMPLE_SYMBOLS = [
@@ -229,6 +231,7 @@ export function DialogGallery() {
             />
           </Card>
           <Card name="Rectangle settings" how="Select a rectangle → settings"><RectSettingsPopover drawing={SAMPLE_RECT} onUpdate={noop} onClose={noop} /></Card>
+          <Card name="Position settings" how="Select a long / short position → settings"><PositionSettingsPopover position={SAMPLE_POSITION} drawingId="position" updateDrawing={noop} tickSize={0.25} onClose={noop} /></Card>
           <Card name="Fibonacci settings" how="Select a fib → settings"><FibSettingsPopover fib={SAMPLE_FIB} drawingId="fib" updateDrawing={noop} onClose={noop} /></Card>
           <Card name="Volume profile settings" how="Select an FRVP → settings"><FRVPSettingsPopover frvp={SAMPLE_FRVP} drawingId="frvp" updateDrawing={noop} autoTickSize={0.1} onClose={noop} /></Card>
           <Card name="Text" how="Select a drawing → text"><TextPopover drawing={SAMPLE_TEXT} onUpdate={noop} onClose={noop} /></Card>

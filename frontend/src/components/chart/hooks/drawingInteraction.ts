@@ -42,6 +42,15 @@ export interface DrawingState {
     startAnchorTime?: number; startBarOffset?: number;
   } | null;
 
+  positionDrag: {
+    drawingId: string;
+    handle: import('./positionHandlers').PositionDragHandle;
+    startX: number; startY: number;
+    startLogical: number; startPrice: number;
+    orig: import('./positionHandlers').PositionGeometry;
+    moved: boolean;
+  } | null;
+
   drawingDrag: {
     drawingId: string;
     type: 'hline' | 'vline' | 'rect' | 'oval' | 'arrowpath' | 'ruler' | 'freedraw' | 'frvp' | 'fib';
@@ -118,6 +127,7 @@ export function createDrawingState(): DrawingState {
     rulerDisplayActive: false,
     shiftRulerConsumed: false,
     ovalResize: null,
+    positionDrag: null,
     drawingDrag: null,
     drawingDragOccurred: false,
     drawingJustSelected: false,

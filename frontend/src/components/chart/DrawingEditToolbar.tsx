@@ -13,6 +13,7 @@ import { TemplatePopover } from './toolbar/TemplatePopover';
 import { RectSettingsPopover } from './toolbar/RectSettingsPopover';
 import { FRVPToolbarPanel } from './toolbar/FRVPToolbarPanel';
 import { FibToolbarPanel } from './toolbar/FibToolbarPanel';
+import { PositionSettingsPopover } from './toolbar/PositionSettingsPopover';
 import { useDraggable } from '../../hooks/useDraggable';
 import { TrashIcon } from '../icons/TrashIcon';
 
@@ -100,6 +101,7 @@ function DrawingEditToolbarInner({
   const [showRectSettings, setShowRectSettings] = useState(false);
   const [showFrvpSettings, setShowFrvpSettings] = useState(false);
   const [showFibSettings, setShowFibSettings] = useState(false);
+  const [showPositionSettings, setShowPositionSettings] = useState(false);
 
   const pendingDrawingSettingsOpen = useStore((s) => s.pendingDrawingSettingsOpen);
   const setPendingDrawingSettingsOpen = useStore((s) => s.setPendingDrawingSettingsOpen);
@@ -151,6 +153,8 @@ function DrawingEditToolbarInner({
       setShowFibSettings(true);
     } else if (drawing?.type === 'rect') {
       setShowRectSettings(true);
+    } else if (drawing?.type === 'position') {
+      setShowPositionSettings(true);
     }
   }, [pendingDrawingSettingsOpen, drawing?.type, setPendingDrawingSettingsOpen]);
 
@@ -163,6 +167,7 @@ function DrawingEditToolbarInner({
     setShowRectSettings(false);
     setShowFrvpSettings(false);
     setShowFibSettings(false);
+    setShowPositionSettings(false);
   }, []);
 
   // Shared analyses: a drawing this person may not change gets a "locked" note instead of edit tools
@@ -286,6 +291,29 @@ function DrawingEditToolbarInner({
           open={showFrvpSettings}
           onOpenChange={setShowFrvpSettings}
         />
+      ) : drawing.type === 'position' ? (
+        // Colours are fixed (profit / risk), so settings is the only tool
+        <div className="relative">
+          <PopoverToggleButton
+            open={showPositionSettings}
+            onToggle={() => setShowPositionSettings(!showPositionSettings)}
+            title="Position settings"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <polygon points="8,1 13.66,4.25 13.66,11.75 8,15 2.34,11.75 2.34,4.25" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" fill="none" />
+              <circle cx="8" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.3" fill="none" />
+            </svg>
+          </PopoverToggleButton>
+          {showPositionSettings && (
+            <PositionSettingsPopover
+              position={drawing}
+              drawingId={drawing.id}
+              updateDrawing={updateDrawing}
+              tickSize={autoTickSize}
+              onClose={() => setShowPositionSettings(false)}
+            />
+          )}
+        </div>
       ) : (
         <>
           {/* Color picker — pencil for most, bucket for fib (controls fill/lines via master color) */}
