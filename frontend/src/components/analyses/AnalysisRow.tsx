@@ -46,8 +46,10 @@ export function PeopleDots({ a, max = 4 }: { a: SharedAnalysis; max?: number }) 
 
 const ICON_BTN = { padding: 5, border: 'none', cursor: 'pointer' } as const;
 const MENU_WIDTH = 170;
-/** Left padding of every row: room for the checkbox beside the logo. */
-const CHECK_SPACE = 30;
+/** Left padding of a row outside folders: its logo sits in the same column as the folder icons. */
+const ROW_PAD = 12;
+const LOGO_SIZE = 24;
+const CHECKBOX_SIZE = 16;
 
 /** ⋯ button + menu (rendered on top of the page so the list's scrolling can't clip it). */
 export function MoreMenu({ onRename, onMove, onMoveOut, onDelete, deleteLabel, renameLabel = 'Rename', moveLabel = 'Move to folder…' }: {
@@ -103,7 +105,7 @@ export function MoreMenu({ onRename, onMove, onMoveOut, onDelete, deleteLabel, r
  * shown, one click on the name renames it in place. Hover: Duplicate, Share and ⋯ (Rename, Delete / Leave); the text
  * shortens to make room, so nothing covers it.
  * Right-click: the same actions as a menu (plus New analysis in its folder).
- * Selecting: hovering a row shows a checkbox left of the logo. While any row is ticked (`selecting`), a click
+ * Selecting: hovering a row shows a checkbox just under the logo (overlapping its bottom edge). While any row is ticked (`selecting`), a click
  * anywhere on a row ticks it; Ctrl-click ticks without opening; Shift-click selects a range.
  */
 export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onShare, onRename, onMove, onMoveOut, onDelete, onNewInFolder, deleteLabel, selecting, checked, onCheck, indent = 0, onDragStart, onDragEnd, dragging }: {
@@ -186,7 +188,7 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
 
   // Already on the chart (and not selecting): clicking does nothing, so no hand cursor
   const idle = current && !selecting;
-  const logo = <SymbolLogo src={coinLogoUrl(row.contract.base)} label={row.contract.base ?? row.symbol} size={24} />;
+  const logo = <SymbolLogo src={coinLogoUrl(row.contract.base)} label={row.contract.base ?? row.symbol} size={LOGO_SIZE} />;
 
   return (
     <div
@@ -196,13 +198,14 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
       onDragStart={onDragStart && !editing ? onDragStart : undefined}
       onDragEnd={onDragEnd}
       className={`group relative flex items-center select-none transition-colors ${dragging ? 'opacity-40' : ''} ${idle ? 'cursor-default' : 'cursor-pointer'} ${current || checked ? OPTION_SELECTED_BG : OPTION_HOVER}`}
-      style={{ padding: `8px 12px 8px ${CHECK_SPACE + indent}px`, gap: 10 }}
+      style={{ padding: `8px 12px 8px ${ROW_PAD + indent}px`, gap: 10 }}
     >
       {onCheck && (
-        // Checkbox in the space left of the logo: shown on hover, and on every row while selecting
+        // Checkbox just under the logo, over its bottom edge (filled so it reads on any logo):
+        // shown on hover, and on every row while selecting
         <span
-          className={`absolute flex items-center justify-center cursor-pointer ${selecting ? '' : 'opacity-0 group-hover:opacity-100'}`}
-          style={{ left: indent + 4, top: 0, bottom: 0, width: CHECK_SPACE - 6 }}
+          className={`absolute z-[2] flex rounded-md bg-(--color-panel) cursor-pointer ${selecting ? '' : 'opacity-0 group-hover:opacity-100'}`}
+          style={{ left: ROW_PAD + indent + (LOGO_SIZE - CHECKBOX_SIZE) / 2, top: 'calc(50% + 4px)' }}
           title={checked ? 'Unselect' : 'Select'}
           onClick={(e) => { e.stopPropagation(); onCheck(e.shiftKey); }}
         >

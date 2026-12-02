@@ -179,7 +179,7 @@ A clickable mockup was reviewed and approved: `.claude/tmp/analyses-mockup.html`
 - Build order: **A** multi-select, then **B** watchlist sharing, then **C** shared folders. All three are built.
 
 **A. Multi-select (built)**
-- Hovering a row shows a checkbox left of its coin logo. Once one is ticked, every row shows a box and clicking ticks or unticks it. Ctrl-click adds a row, Shift-click selects a range, and Esc or ✕ ends selecting. Default can't be ticked.
+- Hovering a row shows a checkbox just under its coin logo, overlapping its bottom edge. (Analyses outside folders line up with the folder icons; only those inside a folder are indented.) Once one is ticked, every row shows a box and clicking ticks or unticks it. Ctrl-click adds a row, Shift-click selects a range, and Esc or ✕ ends selecting. Default can't be ticked.
 - While selecting, the header becomes a bar: **"N selected · Share · Delete · ✕"**. A line under it explains mixed selections, e.g. "Share applies to your 2. Delete removes your 2 and leaves 1 shared with you."
 - **Share** opens one window: email plus role, applied to every selected analysis you own. Private ones are shared first. The other person gets **one** notice and **one** email: "X shared 10 analyses with you."
 - **Delete** asks once, listing what gets deleted and what gets left. If every selected analysis is private, the "Don't ask again" setting applies.
