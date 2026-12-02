@@ -213,6 +213,11 @@ Contract ID format: `CON.F.US.<PRODUCT>.<MONTH><YY>` (e.g. `CON.F.US.ENQ.M26`).
   populates, causing the badge to show normal hours even on early-close days.
 - Maximum bars per request: 20,000 (API limit); paginate if needed for longer
   history
+- **Loading timeline**: While a chart has no candles yet, the time axis is drawn
+  from the clock and timeframe (`chart/loadingTimeline.ts`), so the crosshair
+  follows the mouse. The price scale stays empty and shows no price readout until
+  bars arrive; the horizontal crosshair line is drawn by
+  `chart/LoadingCrosshairPrimitive.ts` meanwhile. Tick timeframes get no timeline (no fixed period).
 - **Whitespace padding + right offset**: After loading historical bars, future
   whitespace data points (`{ time }` only, no OHLC) are added to a separate
   invisible `LineSeries`. This extends the time scale so the crosshair time

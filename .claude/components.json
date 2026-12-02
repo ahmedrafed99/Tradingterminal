@@ -28,6 +28,8 @@
         "frontend/src/components/chart/sharedBarsCache.ts",
         "frontend/src/components/chart/persistentBarsCache.ts",
         "frontend/src/components/chart/barWindow.ts",
+        "frontend/src/components/chart/loadingTimeline.ts",
+        "frontend/src/components/chart/LoadingCrosshairPrimitive.ts",
         "frontend/src/components/chart/toolbar/LayoutPicker.tsx",
         "frontend/src/components/icons/LayoutIcon.tsx",
         "frontend/src/components/chart/ChartToolbar.tsx",

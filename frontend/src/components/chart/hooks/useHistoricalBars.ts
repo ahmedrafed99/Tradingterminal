@@ -22,6 +22,7 @@ import { earliestTimeOfDrawings } from '../drawings/drawingTimes';
 import { expandWindowStart, initialWindowStart, nextChartFrame, replayEndSec, setFutureWhitespace, windowCandles } from '../barWindow';
 import { barsCacheKey, getLiveBars, getSnapshot, hasCachedBars, registerLiveBars, setSnapshot } from '../sharedBarsCache';
 import { loadPersistedBars, persistBars } from '../persistentBarsCache';
+import { showLoadingTimeline } from '../loadingTimeline';
 import type { BacktestConfig } from '../CandlestickChart';
 import { getSchedule, getCurrentSessionStartSec } from '../../../utils/marketHours';
 
@@ -176,6 +177,13 @@ export function useHistoricalBars(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [backtestConfig?.exchange, backtestConfig?.symbol, backtestConfig?.dateFrom, backtestConfig?.dateTo, timeframe, contract]);
 
+  // -- Time axis while there are no candles yet (also before the broker connects).
+  // Declared before the loading effect so it runs first.
+  useEffect(() => {
+    if (backtestConfig || !contract) return;
+    showLoadingTimeline(refs, getCandlePeriodSeconds(timeframe), contract.marketType);
+  }, [contract, timeframe]);
+
   // -- Historical bars loading --
   useEffect(() => {
     if (backtestConfig) return; // handled by backtest effect above
@@ -194,7 +202,8 @@ export function useHistoricalBars(
     const isNewContract = prevContractIdRef.current !== contract.id;
     prevContractIdRef.current = contract.id;
     // Save horizontal scroll position so same-instrument timeframe changes can restore it
-    const savedScrollPos = !isNewContract ? (refs.chart.current?.timeScale().scrollPosition() ?? null) : null;
+    // (not from an empty chart: the loading timeline's position isn't the user's view).
+    const savedScrollPos = !isNewContract && series.data().length > 0 ? (refs.chart.current?.timeScale().scrollPosition() ?? null) : null;
 
     const tfKey = barsCacheKey(contract.id, timeframe);
     const isReconnect = prevReconnectRef.current !== reconnectCount;

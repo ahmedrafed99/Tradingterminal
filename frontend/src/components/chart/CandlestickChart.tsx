@@ -11,6 +11,7 @@ import { ChartSettingsButton } from './ChartSettingsButton';
 import { DrawingsPrimitive } from './drawings/DrawingsPrimitive';
 import { CountdownPrimitive } from './CountdownPrimitive';
 import { CrosshairLabelPrimitive } from './CrosshairLabelPrimitive';
+import { LoadingCrosshairPrimitive } from './LoadingCrosshairPrimitive';
 import { GoToMarkerPrimitive } from './GoToMarkerPrimitive';
 import { registerChart, unregisterChart } from './screenshot/chartRegistry';
 import { TradeZonePrimitive } from './TradeZonePrimitive';
@@ -255,6 +256,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       priceScaleId: '',
     });
     whitespaceSeriesRef.current = wsSeries;
+    wsSeries.attachPrimitive(new LoadingCrosshairPrimitive(series));
 
     // Attach countdown (price + bar-close timer) primitive — attached first so
     // DrawingsPrimitive's priceAxisPaneViews renders on top of it
