@@ -3,6 +3,7 @@ import { Modal } from '../shared/Modal';
 import { Button } from '../shared/Button';
 import { XIcon } from '../icons/XIcon';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { AuthSlideshow } from './AuthSlideshow';
 import { useStore } from '../../store/useStore';
 import { identityService } from '../../services/identityService';
 import type { AuthView } from '../../store/slices/identitySlice';
@@ -143,30 +144,29 @@ export function AuthModal() {
     >
       {/* What an account gives — hidden on narrow screens */}
       <div
-        className="hidden md:flex flex-col shrink-0 border-r border-(--color-border)"
-        style={{
-          width: 290,
-          padding: '28px 26px',
-          background: 'radial-gradient(120% 70% at 0% 0%, color-mix(in srgb, var(--color-accent) 27%, transparent), transparent 70%), var(--color-bg)',
-        }}
+        className="hidden md:flex flex-col shrink-0 relative overflow-hidden border-r border-(--color-border) bg-(--color-bg)"
+        style={{ width: 290 }}
       >
-        <span className="text-base font-semibold text-(--color-text-bright)" style={{ letterSpacing: '-0.01em' }}>{APP_NAME}</span>
-        <h3 className="font-semibold text-(--color-text-bright)" style={{ fontSize: 22, lineHeight: 1.2, margin: '28px 0 22px', letterSpacing: '-0.02em' }}>
-          {AUTH_HEADLINE.map((line) => <div key={line}>{line}</div>)}
-        </h3>
-        <ul className="flex flex-col gap-3.5 m-0 p-0" style={{ listStyle: 'none' }}>
-          {AUTH_BENEFITS.map((text) => (
-            <li key={text} className="flex items-start gap-2.5 text-sm text-(--color-text)" style={{ lineHeight: 1.4 }}>
-              <span
-                className="shrink-0 inline-flex items-center justify-center rounded-full text-(--color-buy)"
-                style={{ width: 18, height: 18, marginTop: 1, background: 'color-mix(in srgb, var(--color-buy) 20%, transparent)' }}
-              >
-                <CheckIcon />
-              </span>
-              {text}
-            </li>
-          ))}
-        </ul>
+        <AuthSlideshow />
+        <div className="relative" style={{ padding: '28px 26px' }}>
+          <span className="text-base font-semibold text-(--color-text-bright)" style={{ letterSpacing: '-0.01em' }}>{APP_NAME}</span>
+          <h3 className="font-semibold text-(--color-text-bright)" style={{ fontSize: 22, lineHeight: 1.2, margin: '28px 0 22px', letterSpacing: '-0.02em' }}>
+            {AUTH_HEADLINE.map((line) => <div key={line}>{line}</div>)}
+          </h3>
+          <ul className="flex flex-col gap-3.5 m-0 p-0" style={{ listStyle: 'none' }}>
+            {AUTH_BENEFITS.map((text) => (
+              <li key={text} className="flex items-start gap-2.5 text-sm text-(--color-text-bright)" style={{ lineHeight: 1.4 }}>
+                <span
+                  className="shrink-0 inline-flex items-center justify-center rounded-full text-(--color-buy)"
+                  style={{ width: 18, height: 18, marginTop: 1, background: 'color-mix(in srgb, var(--color-buy) 20%, transparent)' }}
+                >
+                  <CheckIcon />
+                </span>
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
 
       <div className="flex-1 min-w-0 flex flex-col">

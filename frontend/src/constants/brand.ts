@@ -15,6 +15,9 @@ export const AUTH_BENEFITS = [
 
 /** AI-generated photos (files in src/assets/auth/, mapped in components/auth/authImages.ts). */
 export const AUTH_ARTWORK_IMAGES = ['space-window', 'contour-terrain', 'night-ocean', 'glass-ribbon', 'summit'] as const;
+/** Sign-in window slideshow: time each photo stays, and the cross-fade length. */
+export const AUTH_SLIDE_MS = 6000;
+export const AUTH_SLIDE_FADE_MS = 1200;
 /** Artwork drawn in code (no image file). */
 export const AUTH_ARTWORK_DRAWN = ['aurora', 'contours', 'grid'] as const;
 

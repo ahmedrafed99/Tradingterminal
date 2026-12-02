@@ -52,9 +52,10 @@ The Vite dev proxy needs `/identity` (already in `frontend/vite.config.ts`).
 | `services/identityService.ts` | API calls |
 | `store/slices/identitySlice.ts` | `user`, `googleClientId`, auth modal state (not persisted) |
 | `hooks/useIdentitySession.ts` | Restores the user on load; handles `?verify=` and `?reset=` links |
-| `components/auth/AuthModal.tsx` | "Benefits + email first" window. Left: brand, headline, what an account gives. Right: Google button → "or" → email → **Continue**; the server says whether the email has an account, then the user gets a password step ("Welcome back" → Log in, or "Create your account" → Create account). Also forgot / reset / notice views |
-| `constants/brand.ts` | `APP_NAME`, the benefits panel text (`AUTH_HEADLINE`, `AUTH_BENEFITS` — keep it honest: only list what exists or ships before launch), plus the unused-for-now artwork settings |
-| `components/auth/AuthArtwork.tsx`, `authImages.ts`, `assets/auth/*.webp` | Image/drawn artwork from the earlier split-screen design (5 AI photos + 3 drawn variants). Not used by the current window; kept for a landing page or a later redesign |
+| `components/auth/AuthModal.tsx` | "Benefits + email first" window. Left: brand, headline, what an account gives, over a photo slideshow. Right: Google button → "or" → email → **Continue**; the server says whether the email has an account, then the user gets a password step ("Welcome back" → Log in, or "Create your account" → Create account). Also forgot / reset / notice views |
+| `constants/brand.ts` | `APP_NAME`, the benefits panel text (`AUTH_HEADLINE`, `AUTH_BENEFITS` — keep it honest: only list what exists or ships before launch), slideshow timing (`AUTH_SLIDE_MS`, `AUTH_SLIDE_FADE_MS`), plus the unused-for-now artwork settings |
+| `components/auth/AuthSlideshow.tsx`, `authImages.ts`, `assets/auth/*.webp` | The 5 AI photos behind the left panel: starts on a random one, cross-fades to the next, dark shade keeps text readable |
+| `components/auth/AuthArtwork.tsx` | Tagline artwork from the earlier split-screen design (photo or 3 drawn variants). Not used by the current window; kept for a landing page or a later redesign |
 | `components/auth/GoogleSignInButton.tsx` | Google's button (loads their script) |
 | `components/auth/AccountMenu.tsx` | The user icon: opens sign-in, or shows initial + menu (confirm email, sign out) |
 
