@@ -240,7 +240,7 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
             // (other rows: a click opens them). Text cursor over the name itself only.
             onClick={idle && onRename ? (e) => { e.stopPropagation(); startEdit(charIndexAt(e.clientX, e.clientY)); } : undefined}
             title={idle && onRename ? 'Click to rename' : undefined}
-            className={`text-xs font-medium truncate ${idle && onRename ? 'inline-block max-w-full align-top cursor-text' : ''} ${current ? SELECTED_TEXT : 'text-(--color-text)'}`}
+            className={`text-xs font-medium truncate ${idle && onRename ? 'w-fit max-w-full cursor-text' : ''} ${current ? SELECTED_TEXT : 'text-(--color-text)'}`}
           >
             {row.name}
           </div>
