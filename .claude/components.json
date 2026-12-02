@@ -831,6 +831,7 @@
         "frontend/src/store/slices/analysesSlice.ts",
         "frontend/src/components/analyses/AnalysesPanel.tsx",
         "frontend/src/components/analyses/AnalysisLabel.tsx",
+        "frontend/src/components/side-panel/sidePanelHighlight.ts",
         "frontend/src/components/analyses/analysisActions.ts",
         "frontend/src/components/icons/AnalysesIcon.tsx",
         "frontend/src/components/analyses/ShareAnalysisModal.tsx",

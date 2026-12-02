@@ -1,4 +1,5 @@
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { HIGHLIGHT_SIDE_PANEL_EVENT } from './sidePanelHighlight';
 import { useStore } from '../../store/useStore';
 import { WATCHLIST_MAX_WIDTH, WATCHLIST_MIN_WIDTH } from '../../store/slices/layoutSlice';
 import { RAIL_WIDTH } from './RightRail';
@@ -10,6 +11,14 @@ import { RAIL_WIDTH } from './RightRail';
 export function SidePanelShell({ children }: { children: ReactNode }) {
   const width = useStore((s) => s.watchlistWidth);
   const setWidth = useStore((s) => s.setWatchlistWidth);
+  // Non-zero while the highlight plays; a new number remounts the glow so it restarts
+  const [glow, setGlow] = useState(0);
+
+  useEffect(() => {
+    const onHighlight = () => setGlow(Date.now());
+    window.addEventListener(HIGHLIGHT_SIDE_PANEL_EVENT, onHighlight);
+    return () => window.removeEventListener(HIGHLIGHT_SIDE_PANEL_EVENT, onHighlight);
+  }, []);
 
   const startResize = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -35,6 +44,9 @@ export function SidePanelShell({ children }: { children: ReactNode }) {
         style={{ width: 4, marginLeft: -2 }}
       />
       {children}
+      {glow > 0 && (
+        <div key={glow} onAnimationEnd={() => setGlow(0)} className="absolute inset-0 z-20 pointer-events-none animate-panel-glow" />
+      )}
     </aside>
   );
 }

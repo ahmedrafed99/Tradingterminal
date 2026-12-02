@@ -72,7 +72,7 @@ A new button in the right rail under Alerts. The panel follows the **selected ch
 - **Rename** and **Share** are available to the Owner. Editors can rename too.
 
 ### Chart label
-Each chart's header shows a small label with the analysis name, and colored dots when it's shared: `NQ · 5m  [👥 Team ●●●]`. This shows at a glance which analysis you're drawing in. Clicking it opens the Analyses panel.
+Each chart's header shows a small label with the Analyses icon and the analysis name (its border appears only on hover), and colored dots when it's shared: `NQ · 5m  [👥 Team ●●●]`. This shows at a glance which analysis you're drawing in. Clicking it opens the Analyses panel; if the panel is already open for that chart, it glows orange briefly instead.
 
 ### Share window
 - **Add people by email**, with a role (Editor or Viewer).
@@ -216,7 +216,7 @@ A clickable mockup was reviewed and approved: `.claude/tmp/analyses-mockup.html`
 - **Analyses panel** (right rail, under Alerts): `[Symbol] [All]` tabs, **+ New**, and click to show an analysis on the selected chart. Hovering a row shows **Duplicate**, **Share** and **⋯** (Rename, Delete or Leave), and the text shortens to make room. On the row already shown on the chart, **one click on the name renames it** in place (text cursor). The name keeps its look while you edit, and the cursor starts where you clicked. A double click selects the whole name, whether or not you're already editing. Clicking that row elsewhere does nothing (arrow cursor, no tooltip). Default only gets Duplicate. Deleting a private analysis asks first, with a **"Don't ask again"** box. Settings → Alerts → Analyses → "Ask before deleting an analysis" turns the question back on. Deleting or leaving a shared analysis always asks.
   - Under "All", clicking an analysis of another instrument switches the selected chart to that instrument first. Futures go to the current front month.
   - Guests: + New opens sign-in. Hidden in the demo build.
-- **Chart label** under the symbol line: the analysis name. It only appears once that instrument has an analysis besides Default, so charts look unchanged for people who don't use analyses. Clicking it selects the chart and opens the panel.
+- **Chart label** under the symbol line: the analysis name. It only appears once that instrument has an analysis besides Default, so charts look unchanged for people who don't use analyses. Clicking it selects the chart and opens the panel (already open for that chart: the panel glows).
 - **Drawing toolbar "Clear All Drawings"** clears the selected chart's analysis only. A bot `clear-chart` only clears Default drawings.
 - **Edit toolbar, news markers and undo** work inside the chart's analysis.
 - **Futures roll fix:** drawings now carry over to the next contract month.
