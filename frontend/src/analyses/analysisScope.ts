@@ -2,6 +2,7 @@ import type { Drawing } from '../types/drawing';
 import type { ChartPane } from '../store/slices/chartPanesSlice';
 import type { Contract } from '../services/marketDataService';
 import { isViewOnlyId } from '../utils/viewOnly';
+import { isCTraderId } from '../utils/ctrader';
 
 /**
  * Analyses: separate named groups of drawings per instrument (docs/shared/analyses/).
@@ -136,7 +137,9 @@ export function analysisName(id: string, s: AnalysesSource): string {
 
 /** Short instrument name for display (futures without the month code: MNQZ25 → MNQ). */
 export function instrumentLabel(contract: Contract): string {
-  return isViewOnlyId(contract.id) ? contract.name : contract.name.replace(/[FGHJKMNQUVXZ]\d{2}$/, '');
+  return isViewOnlyId(contract.id) || isCTraderId(contract.id)
+    ? contract.name
+    : contract.name.replace(/[FGHJKMNQUVXZ]\d{2}$/, '');
 }
 
 /** Fields that place a new drawing in a chart's analysis. Default drawings carry no analysisId. */

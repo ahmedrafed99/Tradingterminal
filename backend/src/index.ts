@@ -257,6 +257,18 @@ server.on('upgrade', (req, socket, head) => {
     return;
   }
 
+  // cTrader native WebSocket — this user's own cTrader connection
+  if (url.startsWith('/ws/ct')) {
+    if (!isConnected(userId, 'ctrader')) return reject(socket, '401 Unauthorized');
+    const { realtime } = getAdapter(userId, 'ctrader');
+    if (realtime?.handleUpgrade) {
+      realtime.handleUpgrade(req, socket, head);
+    } else {
+      reject(socket, '404 Not Found');
+    }
+    return;
+  }
+
   reject(socket, '404 Not Found');
 });
 

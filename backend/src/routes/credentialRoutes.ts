@@ -4,7 +4,8 @@ import * as path from 'path';
 import { z } from 'zod';
 import { validateBody } from '../validate';
 import { getIdentityDb } from '../identity/db';
-import { encryptSecret, decryptSecret, decryptLegacy } from '../identity/secretBox';
+import { decryptLegacy } from '../identity/secretBox';
+import { readProfiles, upsertProfile, type CredentialProfile } from '../services/credentialStore';
 import { getOwnerUserId } from '../identity/admin';
 import { userIdOf } from '../identity/session';
 
@@ -25,29 +26,9 @@ const ProfileSchema = z.object({
   baseUrl: z.string().max(500).optional(),
   label: z.string().max(200).optional(),
 });
-type CredentialProfile = z.infer<typeof ProfileSchema>;
 
 /** Most saved profiles one user may keep. */
 const MAX_PROFILES_PER_USER = 20;
-
-function readProfiles(userId: number): CredentialProfile[] {
-  const rows = getIdentityDb()
-    .prepare('SELECT data FROM broker_credentials WHERE user_id = ? ORDER BY updated_at')
-    .all(userId) as { data: string }[];
-  const out: CredentialProfile[] = [];
-  for (const r of rows) {
-    try { out.push(JSON.parse(decryptSecret(r.data)) as CredentialProfile); }
-    catch { console.warn('[credentials] could not decrypt a saved profile (was CREDENTIALS_KEY changed?)'); }
-  }
-  return out;
-}
-
-function upsertProfile(userId: number, profile: CredentialProfile): void {
-  getIdentityDb().prepare(
-    `INSERT INTO broker_credentials (user_id, profile_id, data, updated_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT (user_id, profile_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
-  ).run(userId, profile.id, encryptSecret(JSON.stringify(profile)), Date.now());
-}
 
 /**
  * One-time move of the pre-accounts local file (`data/.credentials.enc`) into the
@@ -75,7 +56,8 @@ router.get('/', (req, res) => {
   try {
     const userId = userIdOf(req);
     importLegacyFile(userId);
-    res.json({ success: true, data: readProfiles(userId) });
+    // Server-only login data (OAuth tokens) stays on the server
+    res.json({ success: true, data: readProfiles(userId).map(({ secrets: _secrets, ...p }) => p) });
   } catch (err: unknown) {
     console.error('[credentials] read failed:', err instanceof Error ? err.message : err);
     res.status(500).json({ success: false, errorMessage: 'Could not load saved logins' });

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useStore } from '../../store/useStore';
 import { Button } from '../shared/Button';
 import { OrdersTab } from './OrdersTab';
@@ -17,6 +18,8 @@ export function BottomPanel() {
   const sessionTrades = useStore((s) => s.sessionTrades);
   const conditions = useStore((s) => s.conditions);
   const isAdmin = useIsAdmin();
+  // Right end of the tab bar, where the open tab puts its filters and actions
+  const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
   // Strategies is admin-only; anyone else lands on Orders
   const tab = savedTab === 'strategies' && !isAdmin ? 'orders' : savedTab;
 
@@ -48,12 +51,13 @@ export function BottomPanel() {
             Strategies
           </Button>
         )}
+        <div ref={setToolbarSlot} className="ml-auto flex items-center gap-2" />
       </div>
 
       {/* Content */}
       <div className="flex-1 min-h-0 overflow-auto border-t border-(--color-border) scrollbar-thin">
         {tab === 'orders' && <OrdersTab />}
-        {tab === 'positions' && <PositionsTab />}
+        {tab === 'positions' && <PositionsTab toolbarSlot={toolbarSlot} />}
         {(tab === 'trades' || tab === 'stats') && <TradesTab />}
         {/* Keep ConditionsTab mounted (SSE connection alive) but hidden when inactive */}
         <div className={tab === 'conditions' ? undefined : 'hidden'}>

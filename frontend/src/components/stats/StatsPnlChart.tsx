@@ -3,6 +3,7 @@ import type { TradeStats, DayPnl } from '../../utils/tradeStats';
 import { COLOR_BUY, COLOR_SELL, COLOR_TEXT_MUTED } from '../../constants/colors';
 import { niceStep } from './statsHelpers';
 import { EquityCurveChart } from '../backtest/EquityCurveChart';
+import { currencySymbol } from '../../utils/money';
 
 type Mode = 'equity' | 'daily';
 
@@ -85,6 +86,7 @@ export function StatsPnlChart({ stats, dailyData, exitTimes = [], entryTimes = [
 
       {mode === 'equity' ? (
         <EquityCurveChart
+          currency={currencySymbol()}
           points={equityPoints}
           initialEquity={0}
           height={CHART_HEIGHT}
@@ -396,7 +398,7 @@ function drawDailyBars(
       x: x + barW / 2,
       y: toY(data[i].net),
       label: data[i].date,
-      value: `${sign}$${Math.abs(data[i].net).toFixed(2)}`,
+      value: `${sign}${currencySymbol()}${Math.abs(data[i].net).toFixed(2)}`,
       sub: `${data[i].tradeCount} ${data[i].tradeCount === 1 ? 'trade' : 'trades'}`,
       color: barColor,
     });
@@ -434,7 +436,7 @@ function drawHorizontalGrid(
     ctx.moveTo(PAD.left, y);
     ctx.lineTo(canvasWidth - PAD.right, y);
     ctx.stroke();
-    ctx.fillText(`${gridValue.toFixed(0)}$`, PAD.left - 8, y + 3);
+    ctx.fillText(`${gridValue.toFixed(0)}${currencySymbol()}`, PAD.left - 8, y + 3);
   }
 }
 

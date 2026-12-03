@@ -11,8 +11,7 @@ import { selectActiveContract } from '../../store/chartSelectors';
 import type { WatchlistGroupBy, WatchlistSettings } from '../../store/slices/layoutSlice';
 import { useWatchlistQuotes, type WatchlistQuote } from '../../hooks/useWatchlistQuotes';
 import type { Contract } from '../../services/marketDataService';
-import { coinLogoUrl } from '../../constants/viewOnly';
-import { SymbolLogo } from '../shared/SymbolLogo';
+import { InstrumentLogo } from '../shared/InstrumentLogo';
 import { Button } from '../shared/Button';
 import { ChevronRight } from '../icons/ChevronRight';
 import { PlusIcon } from '../icons/PlusIcon';
@@ -68,7 +67,7 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
 
   const cells: React.ReactNode[] = [
     <div key="symbol" className="flex items-center gap-2 min-w-0">
-      {settings.showLogo && <SymbolLogo src={coinLogoUrl(contract.base)} label={contract.base ?? contract.name} size={18} />}
+      {settings.showLogo && <InstrumentLogo contract={contract} size={18} />}
       <span className={`text-xs font-medium truncate ${active ? SELECTED_TEXT : 'text-(--color-text)'}`} title={`${contract.name} · ${contract.exchangeLabel ?? ''}`}>
         {settings.symbolDisplay === 'name' ? (contract.description || contract.name) : contract.name}
       </span>

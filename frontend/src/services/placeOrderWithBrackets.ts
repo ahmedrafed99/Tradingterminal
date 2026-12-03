@@ -15,6 +15,7 @@ import type { BracketConfig } from '../types/bracket';
 import type { Contract } from './marketDataService';
 import { buildNativeBracketParams, buildNativeSLOnly } from '../types/bracket';
 import { pointsToPrice } from '../utils/instrument';
+import { isLotSized } from '../utils/sizing';
 import { fitTpsToOrderSize } from '../components/chart/hooks/resolvePreviewConfig';
 
 export interface PlaceWithBracketsRequest {
@@ -37,7 +38,12 @@ export interface PlaceWithBracketsResult {
 export async function placeOrderWithBrackets(
   req: PlaceWithBracketsRequest,
 ): Promise<PlaceWithBracketsResult> {
-  const { accountId, contractId, contract, side, size, orderType, limitPrice, stopPrice, bracketConfig } = req;
+  const { accountId, contractId, contract, side, size, orderType, limitPrice, stopPrice } = req;
+  // CFD brokers attach one stop and one target to the position itself. The client-side
+  // bracket engine (extra targets, move-stop rules) would open new positions there.
+  const bracketConfig = req.bracketConfig && isLotSized(contract)
+    ? { ...req.bracketConfig, takeProfits: req.bracketConfig.takeProfits.slice(0, 1).map((tp) => ({ ...tp, size })), conditions: [] }
+    : req.bracketConfig;
 
   const sym = contract.name.replace(/[A-Z]\d+$/i, '');
   if (useStore.getState().isBlacklisted(sym)) {

@@ -1,5 +1,7 @@
 /** Shared helpers for stats components. */
 
+import { currencySymbol } from '../../utils/money';
+
 /** Convert a hex color like '#26a69a' to 'rgba(38, 166, 154, alpha)'. */
 export function hexToRgba(hex: string, alpha: number): string {
   const red = parseInt(hex.slice(1, 3), 16);
@@ -16,7 +18,7 @@ export function pnlColor(value: number): string {
 
 export function fmtDollar(value: number): string {
   const sign = value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${Math.abs(value).toFixed(2)}`;
+  return `${sign}${currencySymbol()}${Math.abs(value).toFixed(2)}`;
 }
 
 /** Pick a human-friendly grid step for a given value range. */

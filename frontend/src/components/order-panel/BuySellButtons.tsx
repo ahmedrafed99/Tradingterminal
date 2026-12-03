@@ -4,6 +4,7 @@ import { useStore } from '../../store/useStore';
 import { selectActiveContract } from '../../store/chartSelectors';
 import { OrderType, OrderSide } from '../../types/enums';
 import { showToast } from '../../utils/toast';
+import { formatDistance } from '../../utils/pips';
 import { detectHedge } from '../../utils/hedgeDetection';
 import type { BracketConfig } from '../../types/bracket';
 import { placeOrderWithBrackets } from '../../services/placeOrderWithBrackets';
@@ -189,7 +190,7 @@ export function BuySellButtons() {
                        pointer-events-none py-0.5 rounded text-xs text-(--color-text-bright) text-center"
             style={{ background: 'var(--color-panel)', minWidth: 36 }}
           >
-            {fmtP(spread)}
+            {formatDistance(spread, orderContract, fmtP)}
           </div>
         )}
 

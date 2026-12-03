@@ -6,6 +6,7 @@ export interface CredentialProfile {
   apiKey: string;
   baseUrl?: string;
   label?: string;    // display name (optional)
+  exchange?: string; // broker id (constants/brokers); missing = projectx
 }
 
 export const credentialService = {

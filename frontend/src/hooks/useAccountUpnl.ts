@@ -46,17 +46,12 @@ export function useAccountUpnl(): number {
         subscribedRef.current.add(cid);
       }
       if (!contractsRef.current.has(cid)) {
-        // contractId format for futures: CON.F.US.<SYMBOL>.<MONTH>
-        const symbol = cid.split('.')[3];
-        if (symbol) {
-          marketDataService.searchContracts(symbol).then((contracts) => {
-            const match = contracts.find((c) => c.id === cid);
-            if (match) {
-              contractsRef.current.set(cid, match);
-              forceUpdate();
-            }
-          }).catch(() => { /* non-fatal — contract just stays missing, contributes 0 */ });
-        }
+        marketDataService.findContract(cid).then((match) => {
+          if (match) {
+            contractsRef.current.set(cid, match);
+            forceUpdate();
+          }
+        }).catch(() => { /* non-fatal — contract just stays missing, contributes 0 */ });
       }
     }
   }, [positions, activeAccountId, connected]);

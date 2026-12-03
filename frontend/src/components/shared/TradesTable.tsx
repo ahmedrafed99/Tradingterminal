@@ -2,9 +2,14 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Trade } from '../../services/tradeService';
 import { Z } from '../../constants/layout';
 import { TABLE_ROW_STRIPE } from '../../constants/styles';
-import { shortSymbol, formatTime, formatDuration } from '../../utils/formatters';
+import { formatTime, formatDuration } from '../../utils/formatters';
 import { tradingDurationMs } from '../../utils/marketHours';
 import { useStore } from '../../store/useStore';
+import { useCurrencySymbol } from '../../utils/money';
+import { roundSize } from '../../utils/sizing';
+import { useContracts } from '../../hooks/useContracts';
+import { contractSymbol } from '../../utils/contractSymbol';
+import { ContractSymbol } from './ContractSymbol';
 
 export interface TradeRowInput {
   entryId: string;
@@ -45,7 +50,7 @@ const RENDER_LIMIT = 50;
 function augment(g: TradeRowInput): AugGroup {
   const { exits, entry } = g;
   const dir = g.isLong ? 1 : -1;
-  const totalQty = exits.reduce((s, t) => s + t.size, 0);
+  const totalQty = roundSize(exits.reduce((s, t) => s + t.size, 0));
   const totalPnl = exits.reduce((s, t) => s + (t.profitAndLoss ?? 0), 0);
   const totalPts = entry ? exits.reduce((s, t) => s + (t.price - entry.price) * dir * t.size, 0) : null;
   const totalFees = exits.reduce((s, t) => s + t.fees, 0) + (entry?.fees ?? 0);
@@ -69,6 +74,7 @@ export function TradesTable({
 }: Props) {
   const pnlMode = useStore((s) => s.pnlMode);
   const setPnlMode = useStore((s) => s.setPnlMode);
+  const cur = useCurrencySymbol();
   const togglePnlMode = useCallback(() => setPnlMode(pnlMode === '$' ? 'points' : '$'), [pnlMode, setPnlMode]);
   const [sortCol, setSortCol] = useState<SortCol>('time');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
@@ -104,6 +110,8 @@ export function TradesTable({
     });
   }, []);
 
+  const contractOf = useContracts(groups.flatMap((g) => g.exits.map((t) => t.contractId)));
+
   const sortedGroups = useMemo(() => {
     const arr = [...augmented];
     const dir = sortDir === 'asc' ? 1 : -1;
@@ -111,7 +119,7 @@ export function TradesTable({
       switch (sortCol) {
         case 'time': return g.earliestTime;
         case 'side': return g.isLong ? 'Long' : 'Short';
-        case 'symbol': return g.exits[0] ? shortSymbol(g.exits[0].contractId) : '';
+        case 'symbol': return g.exits[0] ? contractSymbol(contractOf(g.exits[0].contractId), g.exits[0].contractId) : '';
         case 'qty': return g.totalQty;
         case 'entry': return g.entry?.price ?? 0;
         case 'exit': return g.exits.length === 1 ? g.exits[0].price : g.exits.length;
@@ -129,7 +137,7 @@ export function TradesTable({
       return ((va as number) - (vb as number)) * dir;
     });
     return arr;
-  }, [augmented, sortCol, sortDir]);
+  }, [augmented, sortCol, sortDir, contractOf]);
 
   const displayed = showAll ? sortedGroups : sortedGroups.slice(0, RENDER_LIMIT);
 
@@ -217,7 +225,7 @@ export function TradesTable({
                   </span>
                 </div>
                 <div className="px-3 text-center text-(--color-text) whitespace-nowrap">
-                  {shortSymbol(trade.contractId)}
+                  <ContractSymbol contract={contractOf(trade.contractId)} contractId={trade.contractId} />
                 </div>
                 <div className="px-3 text-center text-(--color-text)">{trade.size}</div>
                 <div className="px-3 text-center text-(--color-text) whitespace-nowrap">
@@ -230,7 +238,7 @@ export function TradesTable({
                 <div className="px-3 text-center whitespace-nowrap">
                   <span
                     onClick={(e) => { e.stopPropagation(); togglePnlMode(); }}
-                    title={pnlMode === '$' ? 'Switch to points' : 'Switch to dollars'}
+                    title={pnlMode === '$' ? 'Switch to points' : `Switch to ${cur}`}
                     className="cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) transition-all"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                   >
@@ -238,7 +246,7 @@ export function TradesTable({
                       {pnlVal == null ? '—' : `${pnlVal > 0 ? '+' : ''}${pnlVal.toFixed(2)}`}
                     </span>
                     <span className="font-normal text-(--color-text-muted)" style={{ opacity: 0.6 }}>
-                      {pnlMode === '$' ? '$' : 'pt'}
+                      {pnlMode === '$' ? cur : 'pt'}
                     </span>
                   </span>
                 </div>
@@ -281,7 +289,7 @@ export function TradesTable({
                   </span>
                 </div>
                 <div className="px-3 text-center text-(--color-text) whitespace-nowrap">
-                  {shortSymbol(group.exits[0].contractId)}
+                  <ContractSymbol contract={contractOf(group.exits[0].contractId)} contractId={group.exits[0].contractId} />
                 </div>
                 <div className="px-3 text-center text-(--color-text)">{group.totalQty}</div>
                 <div className="px-3 text-center text-(--color-text) whitespace-nowrap">
@@ -299,7 +307,7 @@ export function TradesTable({
                 <div className="px-3 text-center whitespace-nowrap">
                   <span
                     onClick={(e) => { e.stopPropagation(); togglePnlMode(); }}
-                    title={pnlMode === '$' ? 'Switch to points' : 'Switch to dollars'}
+                    title={pnlMode === '$' ? 'Switch to points' : `Switch to ${cur}`}
                     className="cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) transition-all"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                   >
@@ -307,7 +315,7 @@ export function TradesTable({
                       {groupPnlVal == null ? '—' : `${groupPnlVal > 0 ? '+' : ''}${groupPnlVal.toFixed(2)}`}
                     </span>
                     <span className="font-normal text-(--color-text-muted)" style={{ opacity: 0.6 }}>
-                      {pnlMode === '$' ? '$' : 'pt'}
+                      {pnlMode === '$' ? cur : 'pt'}
                     </span>
                   </span>
                 </div>

@@ -18,6 +18,8 @@ interface Props {
   markerThreshold?: number;
   /** Background color for the chart surface. Defaults to black to match the backtest panel. */
   background?: string;
+  /** Money sign in the hover readout. */
+  currency?: string;
 }
 
 function toRgba(hex: string, alpha: number): string {
@@ -115,7 +117,10 @@ export const EquityCurveChart = memo(function EquityCurveChart({
   showMarkers = false,
   markerThreshold = 80,
   background = '#000000',
+  currency = '$',
 }: Props) {
+  const currencyRef = useRef(currency);
+  currencyRef.current = currency;
   const containerRef  = useRef<HTMLDivElement>(null);
   const tooltipRef    = useRef<HTMLDivElement>(null);
   const tooltipSpan   = useRef<HTMLSpanElement | null>(null);
@@ -239,7 +244,7 @@ export const EquityCurveChart = memo(function EquityCurveChart({
 
         const value = arr[best].value;
         span.style.color = value >= 0 ? COLOR_BUY : COLOR_SELL;
-        span.textContent = `${value < 0 ? '-' : ''}$${Math.abs(value).toFixed(2)}`;
+        span.textContent = `${value < 0 ? '-' : ''}${currencyRef.current}${Math.abs(value).toFixed(2)}`;
         tooltip.style.opacity = '1';
       });
     });

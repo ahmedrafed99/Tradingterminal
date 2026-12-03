@@ -251,6 +251,7 @@ export class QuickOrderPrimitive implements ISeriesPrimitive<Time> {
   private _expanded = false;
   private _locked = false;
   private _orderSize = 1;
+  private _minSize = 1;
   private _maxSize: number | null = null;
 
   // Callbacks (wired by useQuickOrder)
@@ -291,6 +292,10 @@ export class QuickOrderPrimitive implements ISeriesPrimitive<Time> {
       this.onExpandChange?.(false);
     }
     this._requestUpdate?.();
+  }
+
+  setSizing(sizing: { min: number }): void {
+    this._minSize = sizing.min;
   }
 
   setOrderSize(size: number, max: number | null): void {
@@ -383,7 +388,7 @@ export class QuickOrderPrimitive implements ISeriesPrimitive<Time> {
     const defs = new Map<string, CellDef>();
     const sizeBg = this._isBuy ? BUY_COLOR : SELL_COLOR;
     const sizeHoverBg = this._isBuy ? BUY_HOVER : SELL_HOVER;
-    const minDisabled = this._orderSize <= 1;
+    const minDisabled = this._orderSize <= this._minSize;
     const plusDisabled = this._maxSize != null && this._orderSize >= this._maxSize;
 
     defs.set('label', {

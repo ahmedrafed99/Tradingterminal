@@ -8,6 +8,7 @@ import { markAsManualClose } from '../../../services/manualCloseTracker';
 import { showToast, errorMessage } from '../../../utils/toast';
 import type { ChartRefs } from './types';
 import { LABEL_TEXT, BUY_COLOR, SELL_COLOR, CLOSE_BG, contrastText } from './labelUtils';
+import { currencySymbol } from '../../../utils/money';
 
 interface Position {
   accountId: string;
@@ -45,7 +46,7 @@ export function buildPositionLabel(
   function fmtBoth(diff: number, pnl: number): { text: string; minWidthText: string } {
     const pts = roundToTick(diff, contract.tickSize);
     const ptsText = `${pts >= 0 ? '+' : ''}${pts.toFixed(2)} pts`;
-    const dolText = `${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`;
+    const dolText = `${pnl >= 0 ? '+' : ''}${currencySymbol()}${pnl.toFixed(2)}`;
     const text = useStore.getState().pnlMode === 'points' ? ptsText : dolText;
     // minWidthText is always the wider of both formats so toggling never shrinks the cell
     const minWidthText = ptsText.length >= dolText.length ? ptsText : dolText;

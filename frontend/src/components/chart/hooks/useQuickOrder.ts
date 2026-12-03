@@ -1,3 +1,4 @@
+import { roundSize, sizingFor } from '../../../utils/sizing';
 import { useEffect } from 'react';
 import type { Contract } from '../../../services/marketDataService';
 import type { Timeframe } from '../../../store/useStore';
@@ -13,6 +14,7 @@ import { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 import { QuickOrderPrimitive } from '../primitives/QuickOrderPrimitive';
 import type { ChartRefs } from './types';
 import { BUY_COLOR, SELL_COLOR, SELL_TEXT, BUY_TEXT } from './labelUtils';
+import { currencySymbol } from '../../../utils/money';
 
 export function useQuickOrder(
   refs: ChartRefs,
@@ -34,6 +36,7 @@ export function useQuickOrder(
 
     // Set initial order size
     const initSt = useStore.getState();
+    primitive.setSizing(sizingFor(contract));
     primitive.setOrderSize(initSt.orderSize, getPresetMaxSize());
 
     let snappedPrice: number | null = null;
@@ -45,6 +48,8 @@ export function useQuickOrder(
     let cancelAwaitHandler: ((e: MouseEvent) => void) | null = null;
 
     function getPresetMaxSize(): number | null {
+      const sizing = sizingFor(contract);
+      if (sizing.lots) return Number.isFinite(sizing.max) ? sizing.max : null;
       const st = useStore.getState();
       const preset = st.bracketPresets.find((p) => p.id === st.activePresetId);
       if (!preset) return null;
@@ -78,7 +83,7 @@ export function useQuickOrder(
           priceLabel: { visible: true, tickSize },
           cellOrder: ['pnl', 'size'],
           cells: {
-            pnl:  { text: `-$${Math.abs(slPnl).toFixed(2)}`, bg: SELL_COLOR, color: SELL_TEXT },
+            pnl:  { text: `-${currencySymbol()}${Math.abs(slPnl).toFixed(2)}`, bg: SELL_COLOR, color: SELL_TEXT },
             size: { text: String(st.orderSize), bg: SELL_COLOR, color: SELL_TEXT },
           },
         });
@@ -97,7 +102,7 @@ export function useQuickOrder(
           priceLabel: { visible: true, tickSize },
           cellOrder: ['pnl', 'size'],
           cells: {
-            pnl:  { text: `+$${Math.abs(tpPnl).toFixed(2)}`, bg: BUY_COLOR, color: BUY_TEXT },
+            pnl:  { text: `+${currencySymbol()}${Math.abs(tpPnl).toFixed(2)}`, bg: BUY_COLOR, color: BUY_TEXT },
             size: { text: String(tp.size), bg: BUY_COLOR, color: BUY_TEXT },
           },
         });
@@ -121,7 +126,7 @@ export function useQuickOrder(
           hoverPreviewLines[lineIdx].setPrice(slPrice);
           const slDiff = side === OrderSide.Buy ? ep - slPrice : slPrice - ep;
           const slPnl = calcPnl(slDiff, contract!, st.orderSize);
-          hoverPreviewLines[lineIdx].setCell('pnl', { text: `-$${Math.abs(slPnl).toFixed(2)}` });
+          hoverPreviewLines[lineIdx].setCell('pnl', { text: `-${currencySymbol()}${Math.abs(slPnl).toFixed(2)}` });
           lineIdx++;
         }
         const fittedTps = fitTpsToOrderSize(bc.takeProfits, st.orderSize);
@@ -131,7 +136,7 @@ export function useQuickOrder(
           hoverPreviewLines[lineIdx].setPrice(tpPrice);
           const tpDiff = side === OrderSide.Buy ? tpPrice - ep : ep - tpPrice;
           const tpPnl = calcPnl(tpDiff, contract!, tp.size);
-          hoverPreviewLines[lineIdx].setCell('pnl', { text: `+$${Math.abs(tpPnl).toFixed(2)}` });
+          hoverPreviewLines[lineIdx].setCell('pnl', { text: `+${currencySymbol()}${Math.abs(tpPnl).toFixed(2)}` });
           lineIdx++;
         });
       }
@@ -238,8 +243,9 @@ export function useQuickOrder(
 
     primitive.onSizeChange = (delta) => {
       const st = useStore.getState();
-      const newSize = st.orderSize + delta;
-      if (delta === -1 && newSize < 1) return;
+      const sizing = sizingFor(contract);
+      const newSize = roundSize(st.orderSize + delta * sizing.step);
+      if (delta === -1 && newSize < sizing.min) return;
       const max = getPresetMaxSize();
       if (delta === 1 && max != null && newSize > max) return;
       st.setOrderSize(newSize);

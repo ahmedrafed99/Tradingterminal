@@ -11,6 +11,7 @@ import type { ChartRefs } from './types';
 import { LABEL_TEXT, LABEL_BG, BUY_COLOR, SELL_COLOR, SELL_TEXT, BUY_TEXT, CLOSE_BG } from './labelUtils';
 import { COLOR_LINE_BUY, COLOR_LINE_SELL } from '../../../constants/colors';
 import { getSchedule } from '../../../utils/marketHours';
+import { currencySymbol } from '../../../utils/money';
 
 /**
  * Build labels for preview lines (entry, SL, TP).
@@ -176,7 +177,7 @@ export function buildPreviewLabels(
       const slPnl = calcPnl(slDiff, contract, displaySize);
       const pnlText = snap.pnlMode === 'points'
         ? `-${roundToTick(slDiff, contract.tickSize).toFixed(2)} pts`
-        : `-$${Math.abs(slPnl).toFixed(2)}`;
+        : `-${currencySymbol()}${Math.abs(slPnl).toFixed(2)}`;
 
       const onCancel = hasPreset
         ? () => useStore.getState().setDraftSlPoints(0)
@@ -198,7 +199,7 @@ export function buildPreviewLabels(
         primitive.setCell('pnl', {
           text: s1.pnlMode === 'points'
             ? `-${roundToTick(diff, contract.tickSize).toFixed(2)} pts`
-            : `-$${Math.abs(pnl).toFixed(2)}`,
+            : `-${currencySymbol()}${Math.abs(pnl).toFixed(2)}`,
           bg: SELL_COLOR,
           color: SELL_TEXT,
         });
@@ -214,7 +215,7 @@ export function buildPreviewLabels(
       const tpPnl = calcPnl(tpDiff, contract, displaySize);
       const pnlText = snap.pnlMode === 'points'
         ? `+${roundToTick(tpDiff, contract.tickSize).toFixed(2)} pts`
-        : `+$${Math.abs(tpPnl).toFixed(2)}`;
+        : `+${currencySymbol()}${Math.abs(tpPnl).toFixed(2)}`;
 
       const onCancel = hasPreset
         ? () => useStore.getState().setDraftTpPoints(role.index, 0)
@@ -241,7 +242,7 @@ export function buildPreviewLabels(
         primitive.setCell('pnl', {
           text: s2.pnlMode === 'points'
             ? `+${roundToTick(diff, contract.tickSize).toFixed(2)} pts`
-            : `+$${Math.abs(pnl).toFixed(2)}`,
+            : `+${currencySymbol()}${Math.abs(pnl).toFixed(2)}`,
           bg: BUY_COLOR,
           color: BUY_TEXT,
         });

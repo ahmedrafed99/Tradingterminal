@@ -1,6 +1,8 @@
 import api from './api';
 import { metricCollector } from './monitor/metricCollector';
 import { isViewOnlyId } from '../utils/viewOnly';
+import { isCTraderId } from '../utils/ctrader';
+import { PROJECTX_ID } from '../constants/brokers';
 import { readInstrumentList, writeInstrumentList } from './instrumentListStore';
 
 export interface Bar {
@@ -26,6 +28,13 @@ export interface Contract {
   quantityStep?: number;        // 1 for futures, 0.001 etc. for crypto
   pricePrecision?: number;      // decimal places for prices (derived from tickSize)
   quantityPrecision?: number;   // decimal places for quantities (0 for futures)
+  // CFD lot sizing (see utils/sizing.ts); absent = whole contracts
+  quantityUnit?: 'lots';
+  minQuantity?: number;
+  maxQuantity?: number;
+  unitsPerLot?: number;         // e.g. 100000 for most forex pairs, 100 for gold
+  unitName?: string;            // what one unit is, e.g. EUR or Oz
+  pipSize?: number;             // price of one pip, e.g. 0.0001; spread and trail offset show in pips (utils/pips.ts)
   takerFee?: number;            // backtest-only: per-side taker fee rate (e.g. 0.00055 = 0.055%)
   // View-only instruments (public exchange data, no trading) — see utils/viewOnly.ts
   viewOnly?: boolean;
@@ -90,7 +99,16 @@ const searchInflight = new Map<string, Promise<Contract[]>>();
 
 type ViewOnlyFilter = { exchange?: string; market?: 'spot' | 'perpetual' };
 
-const searchKey = (query: string, live: boolean) => `${query.toUpperCase()}:${live}`;
+/** Which broker to search; `accountId` narrows it to one account's symbols. */
+export interface BrokerSearchTarget { exchange?: string; accountId?: string }
+
+// ProjectX keys carry no broker suffix, so lists saved earlier are still found
+const searchKey = (query: string, live: boolean, target: BrokerSearchTarget = {}) => {
+  const exchange = target.exchange ?? PROJECTX_ID;
+  const suffix = exchange === PROJECTX_ID ? '' : `:${exchange}:${target.accountId ?? ''}`;
+  return `${query.toUpperCase()}:${live}${suffix}`;
+};
+const contractCache = new Map<string, Contract>();
 const viewOnlySearchKey = (query: string, filter: ViewOnlyFilter) =>
   `pub:${query.toUpperCase()}:${filter.exchange ?? ''}:${filter.market ?? ''}`;
 const EXCHANGES_KEY = 'pub-exchanges';
@@ -182,8 +200,8 @@ export const marketDataService = {
     return promise;
   },
 
-  async searchContracts(query: string, live = false): Promise<Contract[]> {
-    const key = searchKey(query, live);
+  async searchContracts(query: string, live = false, target: BrokerSearchTarget = {}): Promise<Contract[]> {
+    const key = searchKey(query, live, target);
 
     // 1. Cache hit
     const cached = searchCache.get(key);
@@ -195,10 +213,10 @@ export const marketDataService = {
 
     // 3. Network fetch
     const searchStart = performance.now();
+    const params = new URLSearchParams({ q: query, live: String(live), exchange: target.exchange ?? PROJECTX_ID });
+    if (target.accountId) params.set('accountId', target.accountId);
     const promise = api
-      .get<{ contracts: Contract[]; success: boolean }>(
-        `/market/contracts/search?q=${encodeURIComponent(query)}&live=${live}`,
-      )
+      .get<{ contracts: Contract[]; success: boolean }>(`/market/contracts/search?${params.toString()}`)
       .then((res) => {
         metricCollector.onApiCall('GET', '/market/contracts/search', performance.now() - searchStart, true);
         const contracts = (res.data.contracts ?? []).map(normalizeContract);
@@ -219,8 +237,30 @@ export const marketDataService = {
   },
 
   /** Last known result of `searchContracts`, however old — for instant rendering before the refresh. */
-  peekContracts(query: string, live = false): Contract[] | null {
-    return readInstrumentList<Contract[]>(searchKey(query, live));
+  peekContracts(query: string, live = false, target: BrokerSearchTarget = {}): Contract[] | null {
+    return readInstrumentList<Contract[]>(searchKey(query, live, target));
+  },
+
+  /** A contract `findContract` has already loaded, without a request. */
+  peekContract(contractId: string): Contract | null {
+    return contractCache.get(contractId) ?? null;
+  },
+
+  /** The details of one broker contract by its id (position rows, P&L). */
+  async findContract(contractId: string): Promise<Contract | null> {
+    const cached = contractCache.get(contractId);
+    if (cached) return cached;
+    let found: Contract | undefined;
+    if (isCTraderId(contractId)) {
+      const res = await api.get<{ contract?: Contract }>(`/market/contracts/${encodeURIComponent(contractId)}`);
+      found = res.data.contract && normalizeContract(res.data.contract);
+    } else {
+      // Futures ids look like CON.F.US.<SYMBOL>.<MONTH>
+      const symbol = contractId.split('.')[3] ?? contractId;
+      found = (await this.searchContracts(symbol)).find((c) => String(c.id) === contractId);
+    }
+    if (found) contractCache.set(contractId, found);
+    return found ?? null;
   },
 
   /** Last known result of `searchViewOnlyContracts`, however old. */

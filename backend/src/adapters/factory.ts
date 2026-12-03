@@ -1,10 +1,12 @@
 import type { ExchangeAdapter } from './types';
 import { createProjectXAdapter } from './projectx';
 import { createHyperliquidAdapter } from './hyperliquid';
+import { createCTraderAdapter } from './ctrader';
 
 const factories: Record<string, () => ExchangeAdapter> = {
   projectx: createProjectXAdapter,
   hyperliquid: createHyperliquidAdapter,
+  ctrader: createCTraderAdapter,
 };
 
 export function createAdapter(exchange: string): ExchangeAdapter {

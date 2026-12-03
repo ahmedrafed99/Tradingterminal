@@ -16,6 +16,8 @@ import { isBracketLegPrice } from '../../../utils/bracketUtils';
 import { usePreviewLines } from './usePreviewLines';
 import { usePositionDrag } from './usePositionDrag';
 import type { ChartRefs, OrderLineEntry, OrderLineMeta } from './types';
+import { currencySymbol } from '../../../utils/money';
+import { formatDistance } from '../../../utils/pips';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -117,7 +119,7 @@ function buildDragCallbacks(
     if (meta.kind === 'order' && meta.order.type === OrderType.TrailingStop) {
       const marketPrice = refs.lastBar.current?.close ?? 0;
       const offset = roundToTick(Math.abs(marketPrice - snapped), contract.tickSize);
-      entry.line.setCell('trail', { text: offset.toFixed(2) });
+      entry.line.setCell('trail', { text: formatDistance(offset, contract, (d) => d.toFixed(2)) });
     }
 
     // Update color relative to position
@@ -571,13 +573,13 @@ function computeOrderDesired(
         ? (pendingBracketInfo.side === OrderSide.Buy ? ep - price : price - ep)
         : (pendingBracketInfo.side === OrderSide.Buy ? price - ep : ep - price);
       const pnl = calcPnl(diff, contract, order.size);
-      pnlText = `${pnl >= 0 ? '+' : '-'}$${Math.abs(pnl).toFixed(2)}`;
+      pnlText = `${pnl >= 0 ? '+' : '-'}${currencySymbol()}${Math.abs(pnl).toFixed(2)}`;
       pnlBg = cls.isSl ? SELL_COLOR : BUY_COLOR;
     } else if (pos && !isSameSideEntry) {
       const isLong = pos.type === PositionType.Long;
       const diff = isLong ? price - pos.averagePrice : pos.averagePrice - price;
       const projPnl = calcPnl(diff, contract, order.size);
-      pnlText = `${projPnl >= 0 ? '+' : ''}$${projPnl.toFixed(2)}`;
+      pnlText = `${projPnl >= 0 ? '+' : ''}${currencySymbol()}${projPnl.toFixed(2)}`;
       pnlBg = cls.color;
     } else if (!pos) {
       if (order.type === OrderType.Stop || order.type === OrderType.TrailingStop) {
@@ -621,7 +623,7 @@ function computeOrderDesired(
         lineStyle: 'dashed',
         labelPos: 'mid',
         initialCells: {
-          pnl: { text: `${pnl >= 0 ? '+' : '-'}$${Math.abs(pnl).toFixed(2)}`, bg: SELL_COLOR, color: LABEL_TEXT },
+          pnl: { text: `${pnl >= 0 ? '+' : '-'}${currencySymbol()}${Math.abs(pnl).toFixed(2)}`, bg: SELL_COLOR, color: LABEL_TEXT },
           size: { text: String(bi.orderSize), bg: SELL_COLOR, color: LABEL_TEXT },
           close: { text: '✕', bg: CLOSE_BG, color: LABEL_TEXT },
         },
@@ -644,7 +646,7 @@ function computeOrderDesired(
           lineStyle: 'dashed',
           labelPos: 'mid',
           initialCells: {
-            pnl: { text: `${pnl >= 0 ? '+' : '-'}$${Math.abs(pnl).toFixed(2)}`, bg: BUY_COLOR, color: LABEL_TEXT },
+            pnl: { text: `${pnl >= 0 ? '+' : '-'}${currencySymbol()}${Math.abs(pnl).toFixed(2)}`, bg: BUY_COLOR, color: LABEL_TEXT },
             size: { text: String(tpSize), bg: BUY_COLOR, color: LABEL_TEXT },
             close: { text: '✕', bg: CLOSE_BG, color: LABEL_TEXT },
           },
@@ -770,7 +772,7 @@ export function useOrderLines(refs: ChartRefs, contract: Contract | null, isOrde
     if (lp != null) {
       const diff = isLong ? lp - pos.averagePrice : pos.averagePrice - lp;
       const initPnl = calcPnl(diff, contract, pos.size);
-      initText = `${initPnl >= 0 ? '+' : ''}$${initPnl.toFixed(2)}`;
+      initText = `${initPnl >= 0 ? '+' : ''}${currencySymbol()}${initPnl.toFixed(2)}`;
       initBg = initPnl >= 0 ? BUY_COLOR : SELL_COLOR;
       refs.lastPnlCache.current = { text: initText, bg: initBg };
     } else if (refs.lastPnlCache.current.text) {

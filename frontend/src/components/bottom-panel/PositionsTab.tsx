@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
-import { Z } from '../../constants/layout';
+import { RADIUS, Z } from '../../constants/layout';
 import { TABLE_ROW_STRIPE } from '../../constants/styles';
 import { marketDataService, type Contract } from '../../services/marketDataService';
 import { positionService } from '../../services/positionService';
@@ -9,7 +10,7 @@ import { tradeService, type Trade } from '../../services/tradeService';
 import { useStore } from '../../store/useStore';
 import { selectActiveContract, selectVisibleContractIds, visibleContracts } from '../../store/chartSelectors';
 import { OrderSide, OrderStatus, OrderType, PositionType } from '../../types/enums';
-import { shortSymbol, formatTime, formatDuration, formatAccountName } from '../../utils/formatters';
+import { formatTime, formatDuration, formatAccountName } from '../../utils/formatters';
 import { calcPnl, roundToTick } from '../../utils/instrument';
 import { tradingDurationMs } from '../../utils/marketHours';
 import { markAsManualClose } from '../../services/manualCloseTracker';
@@ -17,6 +18,12 @@ import { showToast, errorMessage } from '../../utils/toast';
 import { CustomSelect } from '../shared/CustomSelect';
 import { allTradesCache } from './TradesTab';
 import { getDateRange } from '../../utils/cmeSession';
+import { useCurrencySymbol } from '../../utils/money';
+import { roundSize } from '../../utils/sizing';
+import { Button } from '../shared/Button';
+import { useContracts } from '../../hooks/useContracts';
+import { contractSymbol } from '../../utils/contractSymbol';
+import { ContractSymbol } from '../shared/ContractSymbol';
 
 type SortColumn = 'time' | 'side' | 'symbol' | 'qty' | 'entry' | 'pts' | 'pnl' | 'tp' | 'sl' | 'duration';
 type SortDir = 'asc' | 'desc';
@@ -40,6 +47,9 @@ interface PositionRow {
 }
 
 const EMPTY = '—';
+
+/** Header and rows must share this width, or the columns drift apart. Full width on narrow panels. */
+const COLUMNS_WIDTH = 'min(100%, max(70%, 920px))';
 
 /**
  * Walk trades for one (accountId, contractId) to find the active OPEN segment:
@@ -94,10 +104,10 @@ function calcPtsTaken(closes: Trade[], averagePrice: number, isLong: boolean): {
     weightedPts += pts * c.size;
     contracts += c.size;
   }
-  return { pts: contracts > 0 ? weightedPts / contracts : 0, contracts };
+  return { pts: contracts > 0 ? weightedPts / contracts : 0, contracts: roundSize(contracts) };
 }
 
-export function PositionsTab() {
+export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null }) {
   // tick bumps on every rAF-batched quote update; rows useMemo depends on it
   // so live lastPrice flows through even when no other dep changes.
   const [tick, forceUpdate] = useReducer((x: number) => x + 1, 0);
@@ -193,16 +203,12 @@ export function PositionsTab() {
         subscribedRef.current.add(cid);
       }
       if (!contractsRef.current.has(cid)) {
-        const symbol = cid.split('.')[3];
-        if (symbol) {
-          marketDataService.searchContracts(symbol).then((contracts) => {
-            const match = contracts.find((c) => c.id === cid);
-            if (match) {
-              contractsRef.current.set(cid, match);
-              forceUpdate();
-            }
-          }).catch(() => { /* non-fatal */ });
-        }
+        marketDataService.findContract(cid).then((match) => {
+          if (match) {
+            contractsRef.current.set(cid, match);
+            forceUpdate();
+          }
+        }).catch(() => { /* non-fatal */ });
       }
     }
   }, [positions, connected, positionsAccountFilter, activeAccountId, orderContract, chartContractIds]);
@@ -310,6 +316,8 @@ export function PositionsTab() {
     orderContract, storeLastPrice, tick,
   ]);
 
+  const contractOf = useContracts(rows.map((r) => r.contractId));
+
   // ── Sort ──
   const [sortCol, setSortCol] = useState<SortColumn>('time');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
@@ -325,7 +333,7 @@ export function PositionsTab() {
       switch (sortCol) {
         case 'time': return r.openTime ?? '';
         case 'side': return r.isLong ? 'Long' : 'Short';
-        case 'symbol': return shortSymbol(r.contractId);
+        case 'symbol': return contractSymbol(contractOf(r.contractId), r.contractId);
         case 'qty': return r.size;
         case 'entry': return r.averagePrice;
         case 'pts': return r.ptsTaken ?? -Infinity;
@@ -344,7 +352,7 @@ export function PositionsTab() {
       if (typeof va === 'string' && typeof vb === 'string') return va.localeCompare(vb) * dir;
       return ((va as number) - (vb as number)) * dir;
     });
-  }, [rows, sortCol, sortDir]);
+  }, [rows, sortCol, sortDir, contractOf]);
 
   // ── Actions ──
   const [closingKey, setClosingKey] = useState<string | null>(null);
@@ -386,6 +394,7 @@ export function PositionsTab() {
     }
   }, [sortedRows]);
 
+  const cur = useCurrencySymbol();
   const togglePnlMode = useCallback(() => setPnlMode(pnlMode === '$' ? 'points' : '$'), [pnlMode, setPnlMode]);
 
   // TP/SL display mode — cycles independently of global pnlMode
@@ -397,7 +406,7 @@ export function PositionsTab() {
 
   // ── Layout ──
   // minmax(0,Nfr) prevents content from driving column width — badges never push neighbours
-  const cols = 'grid-cols-[minmax(0,1.1fr)_minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,0.5fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_minmax(0,0.5fr)]';
+  const cols = 'gap-x-2 pr-4 grid-cols-[minmax(0,1.2fr)_minmax(0,0.7fr)_minmax(0,1.6fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)]';
   let rowIdx = 0;
 
   const headerCells: [string, SortColumn][] = [
@@ -421,10 +430,10 @@ export function PositionsTab() {
         className="sticky top-0 bg-(--color-panel) border-b border-(--color-border)"
         style={{ zIndex: Z.HEADER }}
       >
-        <div className="flex items-center h-8 relative">
+        <div className="flex items-center h-8">
           <div
-            className={`grid ${cols} items-center h-8 text-(--color-text-muted) pl-4`}
-            style={{ width: '70%' }}
+            className={`grid ${cols} items-center h-8 text-(--color-text-muted) pl-4 shrink-0`}
+            style={{ width: COLUMNS_WIDTH }}
           >
             {headerCells.map(([label, col], i) => {
               const isLast = i === headerCells.length - 1;
@@ -432,7 +441,7 @@ export function PositionsTab() {
               return (
                 <div
                   key={`${label}-${i}`}
-                  className={`px-3 text-center select-none ${isLast ? '' : 'cursor-pointer hover:text-(--color-text) transition-colors'} ${active ? 'text-(--color-text)' : ''}`}
+                  className={`px-1 text-center whitespace-nowrap select-none ${isLast ? '' : 'cursor-pointer hover:text-(--color-text) transition-colors'} ${active ? 'text-(--color-text)' : ''}`}
                   onClick={isLast ? undefined : () => toggleSort(col)}
                 >
                   {label}
@@ -443,7 +452,7 @@ export function PositionsTab() {
               );
             })}
           </div>
-          <div className="ml-auto flex items-center gap-2" style={{ paddingRight: 16 }}>
+          {toolbarSlot && createPortal(<>
             <CustomSelect
               value={positionsAccountFilter}
               onChange={(v) => setPositionsAccountFilter(v as 'current' | 'all')}
@@ -464,11 +473,12 @@ export function PositionsTab() {
               padding="4px 8px"
               fontSize={11}
             />
-            <button
+            <Button
+              tone="danger"
               onClick={handleFlattenAll}
               disabled={flatteningAll || sortedRows.length === 0}
-              style={{ padding: '4px 10px' }}
-              className="text-xs font-medium rounded border border-(--color-sell)/40 text-(--color-sell) hover:bg-(--color-sell)/10 hover:border-(--color-sell) transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{ padding: '4px 10px', fontSize: 11, borderRadius: RADIUS.XL }}
+              className="whitespace-nowrap text-(--color-sell)! border-(--color-sell)/40! enabled:hover:border-(--color-sell)!"
               title={positionsAccountFilter === 'all'
                 ? `Close every position visible (across all accounts) — ${sortedRows.length}`
                 : `Close every visible position — ${sortedRows.length}`}
@@ -478,8 +488,8 @@ export function PositionsTab() {
                 : sortedRows.length > 0
                   ? `Flatten all (${sortedRows.length})`
                   : 'Flatten all'}
-            </button>
-          </div>
+            </Button>
+          </>, toolbarSlot)}
         </div>
       </div>
 
@@ -527,17 +537,17 @@ export function PositionsTab() {
               onClick={() => handleRowClick(r)}
               title={positionsAccountFilter === 'all' ? `${r.accountName} · click to switch` : 'Click to focus chart'}
             >
-              <div className={`grid ${cols} items-center pl-4 ${positionsAccountFilter === 'all' ? 'min-h-10 py-1' : 'h-7'}`} style={{ width: '70%' }}>
-                <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">
+              <div className={`grid ${cols} items-center pl-4 ${positionsAccountFilter === 'all' ? 'min-h-10 py-1' : 'h-7'}`} style={{ width: COLUMNS_WIDTH }}>
+                <div className="px-1 text-center text-(--color-text-muted) whitespace-nowrap">
                   {r.openTime ? formatTime(r.openTime, true) : EMPTY}
                 </div>
-                <div className="px-3 text-center whitespace-nowrap">
+                <div className="px-1 text-center whitespace-nowrap">
                   <span className={r.isLong ? 'text-(--color-buy)' : 'text-(--color-sell)'}>
                     {r.isLong ? 'Long' : 'Short'}
                   </span>
                 </div>
-                <div className="px-3 text-center text-(--color-text) whitespace-nowrap min-w-0 overflow-hidden">
-                  {shortSymbol(r.contractId)}
+                <div className="px-1 text-center text-(--color-text) whitespace-nowrap min-w-0 overflow-hidden">
+                  <ContractSymbol contract={contractOf(r.contractId)} contractId={r.contractId} />
                   {positionsAccountFilter === 'all' && (() => {
                     const { label, id } = formatAccountName(r.accountName);
                     const suffix = id ? id.slice(-2) : '';
@@ -552,11 +562,11 @@ export function PositionsTab() {
                     );
                   })()}
                 </div>
-                <div className="px-3 text-center text-(--color-text)">{r.size}</div>
-                <div className="px-3 text-center text-(--color-text) whitespace-nowrap">
+                <div className="px-1 text-center text-(--color-text)">{r.size}</div>
+                <div className="px-1 text-center text-(--color-text) whitespace-nowrap">
                   {r.averagePrice.toFixed(2)}
                 </div>
-                <div className="px-3 text-center whitespace-nowrap">
+                <div className="px-1 text-center whitespace-nowrap">
                   {r.ptsTaken == null ? (
                     <span className="text-(--color-text-dim)">{EMPTY}</span>
                   ) : (
@@ -566,13 +576,13 @@ export function PositionsTab() {
                     </span>
                   )}
                 </div>
-                <div className={`px-3 text-center whitespace-nowrap ${pnlColor} font-medium`}>
+                <div className={`px-1 text-center whitespace-nowrap ${pnlColor} font-medium`}>
                   {pnl == null || ptsLive == null ? (
                     EMPTY
                   ) : (
                     <span
                       onClick={(e) => { e.stopPropagation(); togglePnlMode(); }}
-                      title={pnlMode === '$' ? 'Switch to points' : 'Switch to dollars'}
+                      title={pnlMode === '$' ? 'Switch to points' : `Switch to ${cur}`}
                       className="cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) transition-all"
                       style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                     >
@@ -582,16 +592,16 @@ export function PositionsTab() {
                           : `${ptsLive >= 0 ? '+' : ''}${ptsLive.toFixed(2)}`}
                       </span>
                       <span className="font-normal text-(--color-text-muted)" style={{ opacity: 0.6 }}>
-                        {pnlMode === '$' ? '$' : 'pt'}
+                        {pnlMode === '$' ? cur : 'pt'}
                       </span>
                     </span>
                   )}
                 </div>
-                <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">
+                <div className="px-1 text-center text-(--color-text-muted) whitespace-nowrap">
                   {r.openTime ? formatDuration(tradingDurationMs(r.openTime, new Date().toISOString())) : EMPTY}
                 </div>
                 {/* TP */}
-                <div className="px-3 text-center whitespace-nowrap overflow-hidden">
+                <div className="px-1 text-center whitespace-nowrap overflow-hidden">
                   {r.tpPrice == null ? (
                     <span className="text-(--color-text-dim)">{EMPTY}</span>
                   ) : tpSlMode === 'price' ? (
@@ -614,13 +624,13 @@ export function PositionsTab() {
                         {tpVal != null ? `${tpVal >= 0 ? '+' : ''}${tpVal.toFixed(2)}` : EMPTY}
                       </span>
                       <span className="text-(--color-text-muted) font-normal" style={{ opacity: 0.6 }}>
-                        {tpSlMode === '$' ? '$' : 'pt'}
+                        {tpSlMode === '$' ? cur : 'pt'}
                       </span>
                     </span>
                   )}
                 </div>
                 {/* SL */}
-                <div className="px-3 text-center whitespace-nowrap overflow-hidden">
+                <div className="px-1 text-center whitespace-nowrap overflow-hidden">
                   {r.slPrice == null ? (
                     <span className="text-(--color-text-dim)">{EMPTY}</span>
                   ) : tpSlMode === 'price' ? (
@@ -642,12 +652,12 @@ export function PositionsTab() {
                         {slVal != null ? `${slVal >= 0 ? '+' : ''}${slVal.toFixed(2)}` : EMPTY}
                       </span>
                       <span className="text-(--color-text-muted) font-normal" style={{ opacity: 0.6 }}>
-                        {tpSlMode === '$' ? '$' : 'pt'}
+                        {tpSlMode === '$' ? cur : 'pt'}
                       </span>
                     </span>
                   )}
                 </div>
-                <div className="px-3 flex items-center justify-center">
+                <div className="px-1 flex items-center justify-center">
                   <button
                     onClick={(e) => { e.stopPropagation(); handleClose(r); }}
                     disabled={closingKey === r.key}

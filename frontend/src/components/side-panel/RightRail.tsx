@@ -4,6 +4,7 @@ import { WatchlistIcon } from '../icons/WatchlistIcon';
 import { AlarmClockIcon } from '../icons/AlarmClockIcon';
 import { AnalysesIcon } from '../icons/AnalysesIcon';
 import { useAlertsAvailable } from '../../hooks/useAlertsAvailable';
+import { SELECTED_COLOR } from '../../constants/styles';
 
 export const RAIL_WIDTH = 44;
 
@@ -36,8 +37,9 @@ export function RightRail() {
           variant="ghost"
           onClick={it.toggle}
           title={it.title}
-          className={it.open ? 'bg-(--color-hover-row) text-(--color-text)' : ''}
-          style={{ padding: 8, border: 'none' }}
+          aria-pressed={it.open}
+          // Inline so it beats the ghost variant's own background and text classes
+          style={{ padding: 8, border: 'none', ...(it.open && { background: 'var(--color-hover-row)', color: SELECTED_COLOR }) }}
         >
           {it.icon}
         </Button>

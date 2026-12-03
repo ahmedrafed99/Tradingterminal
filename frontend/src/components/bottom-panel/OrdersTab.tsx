@@ -2,9 +2,11 @@ import { memo, useState, useCallback } from 'react';
 import { Z } from '../../constants/layout';
 import { TABLE_ROW_STRIPE } from '../../constants/styles';
 import { orderService } from '../../services/orderService';
+import type { Contract } from '../../services/marketDataService';
 import { useStore } from '../../store/useStore';
 import { OrderType, OrderSide } from '../../types/enums';
-import { shortSymbol } from '../../utils/formatters';
+import { useContracts } from '../../hooks/useContracts';
+import { ContractSymbol } from '../shared/ContractSymbol';
 
 const TYPE_LABELS: Record<number, string> = {
   [OrderType.Limit]: 'Limit',
@@ -17,12 +19,13 @@ const cols = 'grid-cols-[0.7fr_0.8fr_1fr_0.5fr_1fr_0.4fr]';
 
 interface OrderRowProps {
   order: { id: string; side: number; type: number; contractId: string; size: number; limitPrice?: number | null; stopPrice?: number | null };
+  contract: Contract | null;
   index: number;
   cancelling: boolean;
   onCancel: (orderId: string) => void;
 }
 
-const OrderRow = memo(function OrderRow({ order, index, cancelling, onCancel }: OrderRowProps) {
+const OrderRow = memo(function OrderRow({ order, contract, index, cancelling, onCancel }: OrderRowProps) {
   const isBuy = order.side === OrderSide.Buy;
   const price = order.type === OrderType.Stop || order.type === OrderType.TrailingStop
     ? order.stopPrice
@@ -41,7 +44,7 @@ const OrderRow = memo(function OrderRow({ order, index, cancelling, onCancel }: 
           {TYPE_LABELS[order.type] ?? order.type}
         </div>
         <div className="px-3 text-center text-(--color-text) whitespace-nowrap">
-          {shortSymbol(order.contractId)}
+          <ContractSymbol contract={contract} contractId={order.contractId} />
         </div>
         <div className="px-3 text-center text-(--color-text)">{order.size}</div>
         <div className="px-3 text-center text-(--color-text) whitespace-nowrap">
@@ -67,6 +70,8 @@ export function OrdersTab() {
   const openOrders = useStore((s) => s.openOrders);
   const activeAccountId = useStore((s) => s.activeAccountId);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const contractOf = useContracts(openOrders.map((o) => o.contractId));
 
   const handleCancel = useCallback(async (orderId: string) => {
     if (activeAccountId == null) return;
@@ -104,6 +109,7 @@ export function OrdersTab() {
           <OrderRow
             key={order.id}
             order={order}
+            contract={contractOf(order.contractId)}
             index={i}
             cancelling={cancellingId === order.id}
             onCancel={handleCancel}

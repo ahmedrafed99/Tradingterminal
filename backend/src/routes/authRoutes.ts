@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { validateBody } from '../validate';
 import { getAdapter, listConnected, getDefaultExchangeId, setDefaultExchangeId } from '../adapters/registry';
 import { listExchanges } from '../adapters/factory';
+import { buildAuthorizeUrl } from '../adapters/ctrader';
 import { connectBroker, disconnectBroker } from '../services/brokerConnections';
 import { userIdOf } from '../identity/session';
 
@@ -44,6 +45,15 @@ router.post('/connect', validateBody(ConnectSchema), async (req, res) => {
   }
 });
 
+// GET /auth/ctrader/login-url — where to send the user for "Log in with cTrader"
+router.get('/ctrader/login-url', (_req, res) => {
+  try {
+    res.json({ success: true, url: buildAuthorizeUrl() });
+  } catch (err: unknown) {
+    res.status(503).json({ success: false, errorMessage: err instanceof Error ? err.message : 'cTrader unavailable' });
+  }
+});
+
 // POST /auth/disconnect
 router.post('/disconnect', (req, res) => {
   const body = req.body as Record<string, unknown>;
@@ -63,7 +73,10 @@ router.get('/status', (req, res) => {
   }
   const defaultId = getDefaultExchangeId(userId);
   const statuses = Object.fromEntries(
-    connected.map((id) => [id, getAdapter(userId, id).auth.getStatus()]),
+    connected.map((id) => {
+      const adapter = getAdapter(userId, id);
+      return [id, { ...adapter.auth.getStatus(), exchange: adapter.name }];
+    }),
   );
   res.json({
     connected: true,

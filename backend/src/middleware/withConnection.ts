@@ -1,10 +1,10 @@
 import type { Request, Response, RequestHandler } from 'express';
-import { isConnected, getAdapter, getAdapterForAccount } from '../adapters/registry';
+import { isConnected, getAdapter, getAdapterForAccount, getAdapterByExchange, getAdapterForContract } from '../adapters/registry';
 import { userIdOf } from '../identity/session';
 
 /**
  * Resolve the signed-in user's exchange adapter for a request.
- * Priority: accountId → explicit exchange/connectionId → the user's default.
+ * Priority: accountId → explicit exchange/connectionId → the contract's broker → the user's default.
  * Only ever looks at the caller's own connections. Must run behind `requireUser`.
  */
 export function resolveAdapter(req: Request) {
@@ -17,7 +17,11 @@ export function resolveAdapter(req: Request) {
   const exchangeId =
     (req.query['exchange'] as string | undefined) ??
     (req.body?.exchange as string | undefined);
-  return getAdapter(userId, exchangeId);
+  if (exchangeId) return getAdapterByExchange(userId, exchangeId);
+
+  const contractId = (req.body?.contractId as string | undefined) ?? (req.params?.['id'] as string | undefined);
+  if (contractId) return getAdapterForContract(userId, String(contractId));
+  return getAdapter(userId);
 }
 
 /**

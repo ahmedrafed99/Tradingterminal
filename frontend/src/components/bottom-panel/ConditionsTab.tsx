@@ -5,7 +5,8 @@ import { useStore } from '../../store/useStore';
 import { resolveConditionServerUrl } from '../../store/slices/conditionsSlice';
 import { conditionService } from '../../services/conditionService';
 import type { Condition } from '../../services/conditionService';
-import { shortSymbol } from '../../utils/formatters';
+import { useContracts } from '../../hooks/useContracts';
+import { ContractSymbol } from '../shared/ContractSymbol';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { syncForwarder } from '../../services/conditionTickForwarder';
 import { IS_DEMO } from '../../adapters/demo/index';
@@ -57,6 +58,8 @@ export function ConditionsTab() {
     () => conditions.filter((c) => statusFilter.has(c.status as ConditionStatus)),
     [conditions, statusFilter],
   );
+
+  const contractOf = useContracts(filteredConditions.map((c) => c.contractId));
 
   function toggleStatus(s: ConditionStatus) {
     setStatusFilter((prev) => {
@@ -356,7 +359,7 @@ export function ConditionsTab() {
               </div>
 
               {/* Symbol */}
-              <div className="px-3 text-center text-(--color-text)">{shortSymbol(c.contractId)}</div>
+              <div className="px-3 text-center text-(--color-text)"><ContractSymbol contract={contractOf(c.contractId)} contractId={c.contractId} /></div>
 
               {/* Bracket */}
               <div className="px-3 text-center text-(--color-text-muted)">

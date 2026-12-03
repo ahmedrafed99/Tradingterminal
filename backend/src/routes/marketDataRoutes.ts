@@ -146,6 +146,7 @@ router.get('/contracts/search', validateQuery(ContractSearchQuery), withConnecti
   const data = await resolveAdapter(req).marketData.searchContracts(
     (req.query['q'] as string) ?? '',
     live,
+    req.query['accountId'] as string | undefined,
   );
   res.json(data);
 }));

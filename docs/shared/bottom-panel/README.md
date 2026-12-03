@@ -53,6 +53,15 @@ A chevron button is centered on the `VerticalSeparator` drag bar in `App.tsx`:
 - Cancel calls `orderService.cancelOrder(accountId, orderId)`.
 - No additional data fetching needed — store is already live via SignalR.
 
+## Positions Tab
+
+- Filters (account, symbol) and the red **Flatten all** button sit at the right end of the tab bar (portalled into `BottomPanel`'s toolbar slot), so the columns get the full panel width.
+- Columns: Time, Side, Symbol, Qty, Entry, Pts Taken, Unreal P&L, Duration, TP, SL, Close. Header and rows share one width (`COLUMNS_WIDTH`) so they stay aligned: full width on narrow panels, up to 70% on wide ones.
+
+## Instrument cells
+
+Symbol cells in Orders, Positions, Trades and Conditions show logo + symbol (`shared/ContractSymbol`). Contract details come from `hooks/useContracts`; cTrader ids are only numbers, so a dash shows until the name has loaded.
+
 ## Trades Tab
 
 - **Date preset selector**: Dropdown in the header row lets the user choose between Today (default), This Week, and This Month. The selected preset determines the `startTimestamp` passed to `tradeService.searchTrades()`. Preset is persisted to localStorage. Results are cached in memory per `accountId:preset` key. Each option displays a closing-trade count in parentheses (e.g. "Today (7)"). Counts are fetched in parallel for all three presets on mount and refresh when trades change. The selected preset's count also appears on the trigger button. The dropdown animates open/close with a fade + slide transition (150ms ease).

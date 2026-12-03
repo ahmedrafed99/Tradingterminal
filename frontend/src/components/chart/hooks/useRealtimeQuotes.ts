@@ -18,6 +18,7 @@ import { debugLog } from '../../../utils/debugLog';
 import type { BacktestConfig } from '../CandlestickChart';
 import { getSchedule } from '../../../utils/marketHours';
 import { isViewOnlyContract } from '../../../utils/viewOnly';
+import { isCTraderId } from '../../../utils/ctrader';
 import { addVolumeAtPrice } from '../drawings/frvpProfile';
 
 export function useRealtimeQuotes(
@@ -41,7 +42,8 @@ export function useRealtimeQuotes(
 
     async function startRealtime() {
       // View-only feeds open their own sockets on subscribe — no broker connection needed.
-      if (!isViewOnlyContract(contract) && !realtimeService.isConnected()) {
+      // View-only and cTrader prices come over their own sockets, opened on first use
+      if (!isViewOnlyContract(contract) && !isCTraderId(contract?.id) && !realtimeService.isConnected()) {
         try {
           await realtimeService.connect();
         } catch (err) {

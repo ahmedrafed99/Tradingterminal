@@ -17,6 +17,11 @@ export interface ExchangeAuth {
   disconnect(): void;
   isConnected(): boolean;
   getStatus(): Record<string, unknown>;
+  /**
+   * Brokers whose login the server keeps (OAuth): calls `save` with the credentials that
+   * reconnect this session, now and every time they change.
+   */
+  onLoginChange?(save: (credentials: Record<string, string>) => void): void;
   getRealtimeCredentials?(): { token: string; rtcBaseUrl: string } | null;
   /** ProjectX-specific: returns the userapi base URL for the active connection. */
   getUserApiBaseUrl?(): string | null;
@@ -37,7 +42,7 @@ export interface ExchangeAccounts {
 // ---------------------------------------------------------------------------
 export interface ExchangeMarketData {
   retrieveBars(params: Record<string, unknown>): Promise<unknown>;
-  searchContracts(searchText: string, live: boolean): Promise<unknown>;
+  searchContracts(searchText: string, live: boolean, accountId?: string): Promise<unknown>;
   availableContracts(live: boolean): Promise<unknown>;
   searchContractById(contractId: string, live: boolean): Promise<unknown>;
 }
@@ -128,4 +133,6 @@ export interface ExchangeAdapter {
   readonly positions: ExchangePositions;
   readonly trades: ExchangeTrades;
   readonly realtime?: ExchangeRealtime;
+  /** Brokers with their own contract id format claim their ids, so requests are routed to them. */
+  ownsContract?(contractId: string): boolean;
 }

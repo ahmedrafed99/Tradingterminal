@@ -1,8 +1,16 @@
 import type { Contract } from '../../services/marketDataService';
+import { isLotSized, sizingFor, snapSize } from '../../utils/sizing';
 import type { Order } from '../../services/orderService';
 import type { RealtimePosition } from '../../services/realtimeService';
 import type { BracketPreset } from '../../types/bracket';
 import { OrderSide, OrderStatus, OrderType } from '../../types/enums';
+/** Order size a bracket preset asks for. Preset sizes count contracts, so they never set a lot size. */
+function presetSize(preset: BracketPreset | null | undefined, contract: Contract | null): { orderSize?: number } {
+  if (!preset || isLotSized(contract)) return {};
+  const total = preset.config.takeProfits.reduce((sum, tp) => sum + tp.size, 0);
+  return total > 0 ? { orderSize: total } : {};
+}
+
 // ---------------------------------------------------------------------------
 // Orders
 // ---------------------------------------------------------------------------
@@ -178,7 +186,20 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
 
   // Order Panel
   orderContract: null,
-  setOrderContract: (orderContract) => set({ orderContract }),
+  setOrderContract: (orderContract) =>
+    set((s) => {
+      const was = s.orderContract;
+      const lots = isLotSized(orderContract);
+      // A size never carries over between contracts and lots, or from one lot symbol to another:
+      // the same number can mean a very different amount of money.
+      const reset = lots !== isLotSized(was) || (lots && was?.id !== orderContract.id);
+      if (!reset) return { orderContract };
+      return {
+        orderContract,
+        orderSize: sizingFor(orderContract).min,
+        ...presetSize(s.bracketPresets.find((p) => p.id === s.activePresetId), orderContract),
+      };
+    }),
   orderLinkedToChart: null as number | null,
   setOrderLinkedToChart: (orderLinkedToChart) => set({ orderLinkedToChart }),
   orderType: 'market',
@@ -195,7 +216,7 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
   bestAsk: null,
   setOrderType: (orderType) => set({ orderType }),
   setLimitPrice: (limitPrice) => set({ limitPrice }),
-  setOrderSize: (orderSize) => set({ orderSize: Math.max(1, orderSize) }),
+  setOrderSize: (size) => set((s) => ({ orderSize: snapSize(size, sizingFor(s.orderContract)) })),
   togglePreview: () =>
     set((s) => ({
       previewEnabled: !s.previewEnabled,
@@ -206,7 +227,6 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
   setActivePresetId: (activePresetId) =>
     set((s) => {
       const preset = activePresetId ? s.bracketPresets.find((p) => p.id === activePresetId) : null;
-      const totalSize = preset ? preset.config.takeProfits.reduce((sum, tp) => sum + tp.size, 0) : 0;
       return {
         activePresetId,
         suspendedPresetId: null,
@@ -214,7 +234,7 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
         draftTpPoints: [],
         adHocSlPoints: null,
         adHocTpLevels: [],
-        ...(totalSize > 0 ? { orderSize: totalSize } : {}),
+        ...presetSize(preset, s.orderContract),
       };
     }),
   suspendPreset: () =>
@@ -233,11 +253,10 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
     set((s) => {
       if (s.suspendedPresetId === null) return s;
       const preset = s.bracketPresets.find((p) => p.id === s.suspendedPresetId);
-      const totalSize = preset ? preset.config.takeProfits.reduce((sum, tp) => sum + tp.size, 0) : 0;
       return {
         activePresetId: s.suspendedPresetId,
         suspendedPresetId: null,
-        ...(totalSize > 0 ? { orderSize: totalSize } : {}),
+        ...presetSize(preset, s.orderContract),
       };
     }),
   savePreset: (preset) =>
@@ -246,8 +265,7 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
       const bracketPresets = idx === -1
         ? [...s.bracketPresets, preset]
         : s.bracketPresets.map((p, i) => (i === idx ? preset : p));
-      const totalSize = preset.config.takeProfits.reduce((sum, tp) => sum + tp.size, 0);
-      const syncSize = s.activePresetId === preset.id && totalSize > 0 ? { orderSize: totalSize } : {};
+      const syncSize = s.activePresetId === preset.id ? presetSize(preset, s.orderContract) : {};
       return { bracketPresets, ...syncSize };
     }),
   deletePreset: (id) =>

@@ -10,6 +10,7 @@ import { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 import type { ChartRefs } from './types';
 import { BUY_COLOR, SELL_COLOR, SELL_TEXT, LABEL_TEXT, CLOSE_BG } from './labelUtils';
 import { CROSSHAIR_CURSOR } from './drawingInteraction';
+import { currencySymbol } from '../../../utils/money';
 
 /**
  * Handle position drag-to-create SL/TP.
@@ -103,8 +104,8 @@ export function usePositionDrag(
       const orderSz = direction === 'sl' ? drag.posSize : 1;
       const pnl = calcPnl(diff, contract!, orderSz);
       const pnlText = direction === 'sl'
-        ? (pnlMode === 'points' ? `-${roundToTick(diff, tickSize).toFixed(2)} pts` : `-$${Math.abs(pnl).toFixed(2)}`)
-        : (pnlMode === 'points' ? `+${roundToTick(diff, tickSize).toFixed(2)} pts` : `+$${Math.abs(pnl).toFixed(2)}`);
+        ? (pnlMode === 'points' ? `-${roundToTick(diff, tickSize).toFixed(2)} pts` : `-${currencySymbol()}${Math.abs(pnl).toFixed(2)}`)
+        : (pnlMode === 'points' ? `+${roundToTick(diff, tickSize).toFixed(2)} pts` : `+${currencySymbol()}${Math.abs(pnl).toFixed(2)}`);
       const labelText = direction === 'sl' ? 'SL' : 'TP';
       const textColor = color === BUY_COLOR ? LABEL_TEXT : SELL_TEXT;
 

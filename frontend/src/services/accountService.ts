@@ -7,6 +7,10 @@ export interface Account {
   balance: number;
   canTrade: boolean;
   isVisible: boolean;
+  /** Broker id the account belongs to (constants/brokers). */
+  exchange?: string;
+  /** ISO code of the account's money, when the broker reports it (default USD). */
+  currency?: string;
   ineligible?: boolean;
   /** Maximum Loss Limit floor (ProjectX/TopstepX only). Account is blown when balance <= maximumLoss. Updates once per day at session close. */
   maximumLoss?: number;

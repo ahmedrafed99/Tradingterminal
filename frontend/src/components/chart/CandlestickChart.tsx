@@ -55,9 +55,16 @@ import { usePriceLimitLines } from './hooks/usePriceLimitLines';
 import { useRiskGuardLine } from './hooks/useRiskGuardLine';
 import { MarketStatusBadge } from './MarketStatusBadge';
 import { isViewOnlyContract } from '../../utils/viewOnly';
-import { coinLogoUrl, exchangeLogoUrl } from '../../constants/viewOnly';
+import { exchangeLogoUrl } from '../../constants/viewOnly';
+import { isCTraderId } from '../../utils/ctrader';
+import { InstrumentLogo } from '../shared/InstrumentLogo';
+import { getBroker } from '../../constants/brokers';
+import { instrumentLabel } from '../../analyses/analysisScope';
 import { SymbolLogo } from '../shared/SymbolLogo';
 import type { ChartId, ChartRefs, HitTarget, PreviewLineRole, OrderLineEntry, PosDragState } from './hooks/types';
+
+/** Header logo: large enough for both circles of a pair to stay sharp. */
+const CHART_LOGO_SIZE = 22;
 
 export interface BacktestConfig {
   exchange: string;
@@ -527,14 +534,14 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
             className="text-(--color-text) text-xs font-medium leading-tight whitespace-nowrap shrink-0 inline-flex items-center gap-1"
             style={{ background: '#00000080', borderRadius: RADIUS.SM, padding: '1px 3px', display: showSymbol || showTimeframe ? undefined : 'none' }}
           >
-            {showSymbol && viewOnly && <SymbolLogo src={coinLogoUrl(contract.base)} label={contract.base ?? contract.name} size={14} />}
-            {showSymbol && <span>{viewOnly ? contract.name : contract.name.replace(/[FGHJKMNQUVXZ]\d{2}$/, '')}</span>}
+            {showSymbol && (viewOnly || isCTraderId(contract.id)) && <InstrumentLogo contract={contract} size={CHART_LOGO_SIZE} />}
+            {showSymbol && <span>{instrumentLabel(contract)}</span>}
             {showSymbol && showTimeframe && <span>·</span>}
             {showTimeframe && <span>{timeframe.label}</span>}
-            {showSymbol && viewOnly && contract.exchangeLabel && (
+            {showSymbol && contract.exchangeLabel && (
               <>
                 <span>·</span>
-                <SymbolLogo src={exchangeLogoUrl(contract.exchange)} label={contract.exchangeLabel} size={12} round={false} />
+                <SymbolLogo src={getBroker(contract.exchange)?.logo ?? exchangeLogoUrl(contract.exchange)} label={contract.exchangeLabel} size={12} round={false} />
                 <span>{contract.exchangeLabel}</span>
               </>
             )}

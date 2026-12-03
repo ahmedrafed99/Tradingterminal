@@ -34,6 +34,10 @@ Stores connected adapters by ID. Supports multiple simultaneous connections:
 - `setDefaultExchangeId(id)` / `getDefaultExchangeId()`
 - `listConnected()` — all active exchange IDs
 
+Routes pick the adapter by account id, then explicit `exchange`, then contract id (`ownsContract`, for brokers with their own id format), then the user's default (`middleware/withConnection.ts`).
+
+The brokers offered in Settings and symbol search are listed in `frontend/src/constants/brokers.ts`.
+
 ### Order Placement Contract (`PlaceOrderParams`)
 
 `ExchangeOrders.place()` accepts a typed `PlaceOrderParams` (defined in `adapters/types.ts`):
@@ -185,6 +189,7 @@ This will drive:
 | Exchange | Status | Category | Realtime Mode | Auth Method |
 |----------|--------|----------|--------------|-------------|
 | [ProjectX](projectx.md) | ✅ Live | Futures | SignalR proxy | API key + username → JWT |
+| [cTrader](ctrader.md) | 🔄 Built, login verified, trading not yet verified | CFD (all cTrader brokers) | Native WebSocket `/ws/ct` | OAuth "Log in with cTrader" |
 | [Hyperliquid](hyperliquid.md) | 🔄 Backend complete, frontend pending | Crypto | Native WebSocket | Private key → EIP-712 signing |
 | Binance, Bybit, OKX, Coinbase, Kraken, Hyperliquid (public data) | ✅ View-only | Crypto | Public WebSocket from the browser | None — see [view-only-exchanges](../shared/view-only-exchanges/README.md) |
 

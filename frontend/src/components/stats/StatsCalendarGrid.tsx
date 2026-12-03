@@ -1,6 +1,7 @@
 import type { DayPnl } from '../../utils/tradeStats';
 import { pnlColor, hexToRgba } from './statsHelpers';
 import { COLOR_HEAT_GREEN, COLOR_HEAT_RED } from '../../constants/colors';
+import { currencySymbol } from '../../utils/money';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 
@@ -99,7 +100,7 @@ export function StatsCalendarGrid({ dailyData, onDayClick }: { dailyData: DayPnl
                   <div
                     key={dow}
                     className={`text-center transition-colors${dayData ? ' stats-day-cell' : ''}`}
-                    title={dayData ? `${dayData.date} · ${dayData.tradeCount} ${dayData.tradeCount === 1 ? 'trade' : 'trades'} · Net: ${dayData.net > 0 ? '+' : dayData.net < 0 ? '-' : ''}$${Math.abs(dayData.net).toFixed(2)}` : undefined}
+                    title={dayData ? `${dayData.date} · ${dayData.tradeCount} ${dayData.tradeCount === 1 ? 'trade' : 'trades'} · Net: ${dayData.net > 0 ? '+' : dayData.net < 0 ? '-' : ''}${currencySymbol()}${Math.abs(dayData.net).toFixed(2)}` : undefined}
                     onClick={dayData && onDayClick ? () => onDayClick(dayData.date) : undefined}
                     style={{
                       padding: '22px 10px',

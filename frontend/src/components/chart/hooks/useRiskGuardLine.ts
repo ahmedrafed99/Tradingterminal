@@ -6,6 +6,7 @@ import { PositionType } from '../../../types/enums';
 import type { ChartRefs, ChartId } from './types';
 import { SELL_TEXT } from './labelUtils';
 import { roundToTick } from '../../../utils/instrument';
+import { currencySymbol } from '../../../utils/money';
 
 const LINE_COLOR = 'rgba(239, 68, 68, 0.70)';
 const GUARD_COLOR = '#9f1239';
@@ -53,7 +54,7 @@ export function useRiskGuardLine(
       if (useStore.getState().pnlMode === 'points') {
         return `-${roundToTick(offset, contract.tickSize).toFixed(2)} pts`;
       }
-      return `-$${maxLoss.toFixed(2)}`;
+      return `-${currencySymbol()}${maxLoss.toFixed(2)}`;
     };
 
     const draw = () => {

@@ -6,7 +6,7 @@ export interface AuthStatus {
   connected: boolean;
   baseUrl: string;
   defaultExchange?: string;
-  exchanges?: Record<string, { connected: boolean; baseUrl: string }>;
+  exchanges?: Record<string, { connected: boolean; baseUrl?: string; exchange?: string }>;
 }
 
 export const authService = {
@@ -16,6 +16,22 @@ export const authService = {
     try { await api.post('/auth/connect', { exchange, userName, apiKey, baseUrl }); }
     catch (e) { ok = false; throw e; }
     finally { metricCollector.onApiCall('POST', '/auth/connect', performance.now() - startTime, ok); }
+  },
+
+  /** Where to send the user to approve access on cTrader. */
+  async ctraderLoginUrl(): Promise<string> {
+    const res = await api.get<{ url: string }>('/auth/ctrader/login-url');
+    return res.data.url;
+  },
+
+  /** Finish "Log in with cTrader" with the code cTrader redirected back with. */
+  async connectCTrader(code: string): Promise<void> {
+    await api.post('/auth/connect', { exchange: 'ctrader', credentials: { code } });
+  },
+
+  /** Reconnect a broker with the login the server saved. */
+  async reconnectSaved(exchange: string): Promise<void> {
+    await api.post('/auth/connect', { exchange });
   },
 
   async disconnect(exchange?: string): Promise<void> {

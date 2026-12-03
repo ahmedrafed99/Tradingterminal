@@ -10,6 +10,7 @@ import { markAsManualClose } from '../../services/manualCloseTracker';
 import { showToast, errorMessage } from '../../utils/toast';
 import { calcPnl, roundToTick } from '../../utils/instrument';
 import { formatPrice } from '../../utils/formatters';
+import { useCurrencySymbol } from '../../utils/money';
 
 export function PositionDisplay() {
   const { positions, orderContract, lastPrice, activeAccountId, pnlMode, setPnlMode } = useStore(useShallow((s) => ({
@@ -20,6 +21,7 @@ export function PositionDisplay() {
     pnlMode: s.pnlMode,
     setPnlMode: s.setPnlMode,
   })));
+  const cur = useCurrencySymbol();
   const pnlRef = useRef<number>(0);
   const priceDiffRef = useRef<number>(0);
   const togglePnlMode = useCallback(() => setPnlMode(pnlMode === '$' ? 'points' : '$'), [pnlMode, setPnlMode]);
@@ -96,14 +98,14 @@ export function PositionDisplay() {
           className="transition-colors"
           style={{ background: pnlBg, padding: '8px 12px', textAlign: 'center', cursor: 'pointer' }}
           onClick={togglePnlMode}
-          title={pnlMode === '$' ? 'Switch to points' : 'Switch to dollars'}
+          title={pnlMode === '$' ? 'Switch to points' : `Switch to ${cur}`}
         >
           <div
             className="tabular-nums"
             style={{ color: pnlColor, fontSize: 18, lineHeight: 1.1, letterSpacing: '-0.02em' }}
           >
             {pnlMode === '$'
-              ? `${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} $`
+              ? `${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} ${cur}`
               : `${priceDiff >= 0 ? '+' : ''}${priceDiff.toFixed(2)} pts`}
           </div>
         </div>

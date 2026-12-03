@@ -7,12 +7,11 @@ import { charIndexAt } from '../../utils/charIndexAt';
 const DOUBLE_CLICK_MS = 400;
 import { personColor, type Analysis, type SharedAnalysis } from '../../analyses/analysisScope';
 import type { Contract } from '../../services/marketDataService';
-import { coinLogoUrl } from '../../constants/viewOnly';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { Button } from '../shared/Button';
 import { Dropdown } from '../shared/Dropdown';
 import { MenuItem } from '../shared/MenuItem';
-import { SymbolLogo } from '../shared/SymbolLogo';
+import { InstrumentLogo } from '../shared/InstrumentLogo';
 import { Checkbox } from '../shared/Checkbox';
 import { DuplicateIcon } from '../icons/DuplicateIcon';
 import { ShareIcon } from '../icons/ShareIcon';
@@ -188,7 +187,7 @@ export function AnalysisRow({ row, current, subtitle, onOpen, onDuplicate, onSha
 
   // Already on the chart (and not selecting): clicking does nothing, so no hand cursor
   const idle = current && !selecting;
-  const logo = <SymbolLogo src={coinLogoUrl(row.contract.base)} label={row.contract.base ?? row.symbol} size={LOGO_SIZE} />;
+  const logo = <InstrumentLogo contract={row.contract} size={LOGO_SIZE} />;
 
   return (
     <div

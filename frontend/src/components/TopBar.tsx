@@ -18,6 +18,7 @@ import { metricCollector } from '../services/monitor/metricCollector';
 import { MonitorPanel } from './monitor/MonitorPanel';
 import type { NodeState } from '../services/monitor/types';
 import { optionState } from '../constants/styles';
+import { useCurrencySymbol } from '../utils/money';
 
 function EyeIcon() {
   return (
@@ -115,6 +116,8 @@ export function TopBar() {
     copyMasterAccountId: s.copyMasterAccountId,
     copyFollowerIds: s.copyFollowerIds,
   })));
+
+  const cur = useCurrencySymbol();
 
   function getCopyRole(accountId: string): 'master' | 'follower' | null {
     if (!copyEnabled) return null;
@@ -305,7 +308,7 @@ export function TopBar() {
               style={{ marginLeft: 64 }}
             >
               Balance: <span className="text-(--color-text-muted)" style={{ display: 'inline-block', transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: hideBalance ? 0.4 : 1, filter: hideBalance ? 'blur(5px)' : 'none', userSelect: hideBalance ? 'none' : 'auto' }}>
-                ${((activeAccount.balance ?? 0) + unrealizedPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {cur}{((activeAccount.balance ?? 0) + unrealizedPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </span>
             {activeAccount.maximumLoss != null && (() => {
@@ -318,13 +321,13 @@ export function TopBar() {
                 <span
                   className="text-xs text-(--color-text) cursor-pointer select-none transition-colors hover:text-(--color-text-bright)"
                   onClick={() => setMllShowDistance(!mllShowDistance)}
-                  title={mllShowDistance ? `MLL floor: $${mll.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} — click to show floor` : `Distance to MLL: $${distance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} — click to show distance`}
+                  title={mllShowDistance ? `MLL floor: ${cur}${mll.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} — click to show floor` : `Distance to MLL: ${cur}${distance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} — click to show distance`}
                 >
                   MLL: <span
                     className={danger ? 'text-(--color-sell)' : 'text-(--color-text-muted)'}
                     style={{ display: 'inline-block', transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: hideBalance ? 0.4 : 1, filter: hideBalance ? 'blur(5px)' : 'none', userSelect: hideBalance ? 'none' : 'auto' }}
                   >
-                    {value < 0 ? '-' : ''}${Math.abs(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {value < 0 ? '-' : ''}{cur}{Math.abs(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </span>
               );
@@ -343,7 +346,7 @@ export function TopBar() {
           >
             RP&L: {(() => { const net = realizedPnl - realizedFees; return (
               <span className={getPnlColorClass(net)} style={{ display: 'inline-block', transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: hideRpnl ? 0.4 : 1, filter: hideRpnl ? 'blur(5px)' : 'none', userSelect: hideRpnl ? 'none' : 'auto' }}>
-                {net > 0 ? '+' : ''}{net.toFixed(2)} $
+                {net > 0 ? '+' : ''}{net.toFixed(2)} {cur}
               </span>
             ); })()}
           </span>
@@ -353,7 +356,7 @@ export function TopBar() {
             title={hideUpnl ? 'Show UP&L' : 'Hide UP&L'}
           >
             UP&L: <span className={getPnlColorClass(unrealizedPnl)} style={{ display: 'inline-block', transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: hideUpnl ? 0.4 : 1, filter: hideUpnl ? 'blur(5px)' : 'none', userSelect: hideUpnl ? 'none' : 'auto' }}>
-              {unrealizedPnl > 0 ? '+' : ''}{unrealizedPnl.toFixed(2)} $
+              {unrealizedPnl > 0 ? '+' : ''}{unrealizedPnl.toFixed(2)} {cur}
             </span>
           </span>
         </div>

@@ -1,10 +1,11 @@
 import type { Account } from '../../services/accountService';
 
 // ---------------------------------------------------------------------------
-// Connection profiles — one per authenticated ProjectX user
+// Connection profiles — one per broker login
 // ---------------------------------------------------------------------------
 export interface ConnectionProfile {
   id: string;            // username / connectionId
+  exchange?: string;     // broker id (constants/brokers); missing = projectx
   userName: string;
   label?: string;
   baseUrl: string;

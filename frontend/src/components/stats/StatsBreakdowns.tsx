@@ -4,6 +4,7 @@ import { buildHourlyData } from '../../utils/tradeStats';
 import { formatDuration } from '../../utils/formatters';
 import { pnlColor, hexToRgba } from './statsHelpers';
 import { COLOR_BUY, COLOR_SELL } from '../../constants/colors';
+import { currencySymbol } from '../../utils/money';
 
 const NY_DOW = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'America/New_York' });
 
@@ -62,7 +63,7 @@ function TimeOfDay({ allData, filteredData, filterDay }: { allData: HourPnl[]; f
           const sign = display.net > 0 ? '+' : display.net < 0 ? '-' : '';
           const avg = display.count > 0 ? display.net / display.count : 0;
           const tooltipText = display.count > 0
-            ? `${display.count} trades · Net: ${sign}$${Math.abs(display.net).toFixed(0)} · Avg: $${avg.toFixed(0)}`
+            ? `${display.count} trades · Net: ${sign}${currencySymbol()}${Math.abs(display.net).toFixed(0)} · Avg: ${currencySymbol()}${avg.toFixed(0)}`
             : 'No trades this day';
           const barColor = isPos ? COLOR_BUY : COLOR_SELL;
 
@@ -104,7 +105,7 @@ function TimeOfDay({ allData, filteredData, filterDay }: { allData: HourPnl[]; f
                     fontFeatureSettings: '"tnum"',
                   }}
                 >
-                  {display.count > 0 ? `$${display.net.toFixed(0)}` : '—'}
+                  {display.count > 0 ? `${currencySymbol()}${display.net.toFixed(0)}` : '—'}
                 </div>
               </div>
           );
@@ -177,16 +178,16 @@ function LongVsShort({ long, short }: { long: DirectionStats; short: DirectionSt
           <div className="text-center">
             <div style={{ fontSize: 13, color: 'var(--color-text-dim)', marginBottom: 5, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Avg Win / Loss</div>
             <div style={{ fontFeatureSettings: '"tnum"' }}>
-              <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-buy)' }}>{long.avgWinner > 0 ? `+$${long.avgWinner.toFixed(2)}` : '—'}</span>
+              <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-buy)' }}>{long.avgWinner > 0 ? `+${currencySymbol()}${long.avgWinner.toFixed(2)}` : '—'}</span>
               <span style={{ fontSize: 13, color: 'var(--color-text-dim)', margin: '0 6px' }}>/</span>
-              <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-sell)' }}>{long.avgLoser > 0 ? `-$${long.avgLoser.toFixed(2)}` : '—'}</span>
+              <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-sell)' }}>{long.avgLoser > 0 ? `-${currencySymbol()}${long.avgLoser.toFixed(2)}` : '—'}</span>
             </div>
           </div>
 
           {/* Total net */}
           <div className="text-center">
             <div style={{ fontSize: 13, color: 'var(--color-text-dim)', marginBottom: 5, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Net</div>
-            <div style={{ fontSize: 20, fontWeight: 600, color: pnlColor(long.totalNet), fontFeatureSettings: '"tnum"' }}>${long.totalNet.toFixed(2)}</div>
+            <div style={{ fontSize: 20, fontWeight: 600, color: pnlColor(long.totalNet), fontFeatureSettings: '"tnum"' }}>{currencySymbol()}{long.totalNet.toFixed(2)}</div>
           </div>
         </div>
 
@@ -207,16 +208,16 @@ function LongVsShort({ long, short }: { long: DirectionStats; short: DirectionSt
           <div className="text-center">
             <div style={{ fontSize: 13, color: 'var(--color-text-dim)', marginBottom: 5, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Avg Win / Loss</div>
             <div style={{ fontFeatureSettings: '"tnum"' }}>
-              <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-buy)' }}>{short.avgWinner > 0 ? `+$${short.avgWinner.toFixed(2)}` : '—'}</span>
+              <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-buy)' }}>{short.avgWinner > 0 ? `+${currencySymbol()}${short.avgWinner.toFixed(2)}` : '—'}</span>
               <span style={{ fontSize: 13, color: 'var(--color-text-dim)', margin: '0 6px' }}>/</span>
-              <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-sell)' }}>{short.avgLoser > 0 ? `-$${short.avgLoser.toFixed(2)}` : '—'}</span>
+              <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-sell)' }}>{short.avgLoser > 0 ? `-${currencySymbol()}${short.avgLoser.toFixed(2)}` : '—'}</span>
             </div>
           </div>
 
           {/* Total net */}
           <div className="text-center">
             <div style={{ fontSize: 13, color: 'var(--color-text-dim)', marginBottom: 5, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Net</div>
-            <div style={{ fontSize: 20, fontWeight: 600, color: pnlColor(short.totalNet), fontFeatureSettings: '"tnum"' }}>${short.totalNet.toFixed(2)}</div>
+            <div style={{ fontSize: 20, fontWeight: 600, color: pnlColor(short.totalNet), fontFeatureSettings: '"tnum"' }}>{currencySymbol()}{short.totalNet.toFixed(2)}</div>
           </div>
         </div>
       </div>
@@ -249,7 +250,7 @@ function DayOfWeek({ data, selectedDay, onDaySelect }: { data: DayOfWeekPnl[]; s
           const barW = Math.max(0, pct * 100);
           const sign = d.totalNet > 0 ? '+' : d.totalNet < 0 ? '-' : '';
           const tooltipText = d.count > 0
-            ? `${d.count} days · Total: ${sign}$${Math.abs(d.totalNet).toFixed(0)} · Avg: $${d.avgNet.toFixed(0)}`
+            ? `${d.count} days · Total: ${sign}${currencySymbol()}${Math.abs(d.totalNet).toFixed(0)} · Avg: ${currencySymbol()}${d.avgNet.toFixed(0)}`
             : 'No trades';
           const barColor = d.avgNet >= 0 ? COLOR_BUY : COLOR_SELL;
           const isSelected = selectedDay === d.day;
@@ -298,7 +299,7 @@ function DayOfWeek({ data, selectedDay, onDaySelect }: { data: DayOfWeekPnl[]; s
                     fontFeatureSettings: '"tnum"',
                   }}
                 >
-                  {d.count > 0 ? `$${d.avgNet.toFixed(0)}` : '—'}
+                  {d.count > 0 ? `${currencySymbol()}${d.avgNet.toFixed(0)}` : '—'}
                 </div>
               </div>
           );

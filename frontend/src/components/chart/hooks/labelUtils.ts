@@ -7,6 +7,7 @@ import {
   COLOR_LINE_BUY, COLOR_LINE_SELL,
   COLOR_LINE_BUY_HOVER, COLOR_LINE_SELL_HOVER,
 } from '../../../constants/colors';
+import { currencySymbol } from '../../../utils/money';
 
 // ── Shared colors (re-exported from central tokens) ────
 export const LABEL_BG = COLOR_LABEL_BG;
@@ -137,7 +138,7 @@ export function classifyOrderLine(order: Order, ctx: OrderLineCtx): OrderLineCla
 /** Format P&L as "+$X.XX" or "-$X.XX" given a price difference, contract, and size. */
 export function formatPnl(priceDiff: number, contract: Contract, size: number): string {
   const pnl = calcPnl(priceDiff, contract, size);
-  return pnl >= 0 ? `+$${Math.abs(pnl).toFixed(2)}` : `-$${Math.abs(pnl).toFixed(2)}`;
+  return pnl >= 0 ? `+${currencySymbol()}${Math.abs(pnl).toFixed(2)}` : `-${currencySymbol()}${Math.abs(pnl).toFixed(2)}`;
 }
 
 /** SL projected P&L text (always negative). */
@@ -154,7 +155,7 @@ export function formatTpPnl(
 ): string {
   const diff = isBuy ? tpPrice - orderPrice : orderPrice - tpPrice;
   const pnl = calcPnl(diff, contract, size);
-  return `+$${Math.abs(pnl).toFixed(2)}`;
+  return `+${currencySymbol()}${Math.abs(pnl).toFixed(2)}`;
 }
 
 // ── Size buttons ───────────────────────────────────────

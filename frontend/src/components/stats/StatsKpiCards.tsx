@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GroupedTrade, TradeStats } from '../../utils/tradeStats';
 import { formatTime } from '../../utils/formatters';
 import { pnlColor } from './statsHelpers';
+import { currencySymbol } from '../../utils/money';
 
 // ── Animated number hook ─────────────────────────────────────────────────────
 
@@ -37,7 +38,7 @@ function AnimatedDollar({ value, fontSize = 28, color }: { value: number; fontSi
       className="font-semibold"
       style={{ fontSize, color, fontFeatureSettings: '"tnum"', lineHeight: 1 }}
     >
-      {sign}${Math.abs(animated).toFixed(2)}
+      {sign}{currencySymbol()}{Math.abs(animated).toFixed(2)}
     </span>
   );
 }
@@ -202,7 +203,7 @@ function BestWorstToggle({ mode, onChange }: { mode: BestWorstMode; onChange: (m
             color: mode === opt ? 'var(--color-warning)' : 'var(--color-text-muted)',
           }}
         >
-          {opt}
+          {opt === '$' ? currencySymbol() : opt}
         </button>
       ))}
     </div>
@@ -244,9 +245,9 @@ export function StatsKpiCards({ stats }: { stats: TradeStats }) {
       <StatCard label="Avg Win / Avg Loss">
         <div className="flex items-center" style={{ height: 90 }}>
           <div style={{ fontFeatureSettings: '"tnum"' }}>
-            <AnimatedNumber value={stats.avgWinner} fontSize={28} color="var(--color-buy)" prefix="+$" />
+            <AnimatedNumber value={stats.avgWinner} fontSize={28} color="var(--color-buy)" prefix={`+${currencySymbol()}`} />
             <span style={{ fontSize: 20, color: 'var(--color-text-dim)', margin: '0 8px' }}>/</span>
-            <AnimatedNumber value={stats.avgLoser} fontSize={28} color="var(--color-sell)" prefix="-$" />
+            <AnimatedNumber value={stats.avgLoser} fontSize={28} color="var(--color-sell)" prefix={`-${currencySymbol()}`} />
             <div style={{ marginTop: 8, fontSize: 13, color: 'var(--color-text-muted)' }}>
               Avg RR:{' '}
               <AnimatedNumber value={stats.avgRR} fontSize={13} color="var(--color-text-bright)" suffix="R" />

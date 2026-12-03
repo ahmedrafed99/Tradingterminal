@@ -3,6 +3,7 @@ import { useStore } from '../../store/useStore';
 import { SECTION_LABEL } from '../../constants/styles';
 import { Toggle } from '../shared/Toggle';
 import { SpinnerInput } from '../SpinnerInput';
+import { useCurrencySymbol } from '../../utils/money';
 
 export function RiskGuardBox() {
   const { riskGuardEnabled, riskGuardMaxLoss, setRiskGuardEnabled, setRiskGuardMaxLoss } =
@@ -14,6 +15,8 @@ export function RiskGuardBox() {
         setRiskGuardMaxLoss: s.setRiskGuardMaxLoss,
       })),
     );
+
+  const cur = useCurrencySymbol();
 
   return (
     <div>
@@ -34,7 +37,7 @@ export function RiskGuardBox() {
               onChange={setRiskGuardMaxLoss}
               min={1}
               step={1}
-              suffix="$"
+              suffix={cur}
               inputWidth={48}
               height={24}
             />

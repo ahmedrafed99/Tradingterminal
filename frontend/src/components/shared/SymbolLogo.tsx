@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 interface SymbolLogoProps {
   /** Image URL; when missing or failing to load, a letter avatar is shown instead. */
@@ -9,10 +9,12 @@ interface SymbolLogoProps {
   /** Round (coins, like TradingView) vs. slightly rounded square. */
   round?: boolean;
   className?: string;
+  /** Shown instead of the letter avatar when there is no image. */
+  fallback?: ReactNode;
 }
 
 /** Logo with a letter-avatar fallback — logos come from third-party CDNs and some assets have none. */
-export function SymbolLogo({ src, label, size = 28, round = true, className = '' }: SymbolLogoProps) {
+export function SymbolLogo({ src, label, size = 28, round = true, className = '', fallback }: SymbolLogoProps) {
   // Remember which src failed so a new symbol gets a fresh attempt.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showImage = src !== null && failedSrc !== src;
@@ -32,6 +34,8 @@ export function SymbolLogo({ src, label, size = 28, round = true, className = ''
       />
     );
   }
+
+  if (fallback) return <>{fallback}</>;
 
   return (
     <span

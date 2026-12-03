@@ -46,6 +46,28 @@ export function getAdapter(userId: number, exchangeId?: string): ExchangeAdapter
   return adapter;
 }
 
+/** A connection by its id, or the first one of that broker type (ProjectX ids are usernames). */
+export function getAdapterByExchange(userId: number, exchange: string): ExchangeAdapter {
+  const s = scope(userId);
+  const found = s.adapters.get(exchange) ?? [...s.adapters.values()].find((a) => a.name === exchange);
+  if (!found) throw new Error(`Broker connection "${exchange}" not found`);
+  return found;
+}
+
+/**
+ * The connection that serves a contract: the broker claiming its id format, otherwise
+ * the default one — skipping brokers with their own format, which can't serve foreign ids.
+ */
+export function getAdapterForContract(userId: number, contractId: string): ExchangeAdapter {
+  const s = scope(userId);
+  const all = [...s.adapters.values()];
+  const owner = all.find((a) => a.ownsContract?.(contractId));
+  if (owner) return owner;
+  const fallback = getAdapter(userId);
+  if (!fallback.ownsContract) return fallback;
+  return all.find((a) => !a.ownsContract) ?? fallback;
+}
+
 export function setAdapter(userId: number, exchangeId: string, adapter: ExchangeAdapter): void {
   const s = scope(userId);
   s.adapters.set(exchangeId, adapter);

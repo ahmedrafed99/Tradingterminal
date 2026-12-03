@@ -660,6 +660,9 @@
         "frontend/src/components/bottom-panel/PositionsTab.tsx",
         "frontend/src/components/bottom-panel/BottomPanel.tsx",
         "frontend/src/services/positionService.ts",
+        "frontend/src/hooks/useContracts.ts",
+        "frontend/src/utils/contractSymbol.ts",
+        "frontend/src/components/shared/ContractSymbol.tsx",
         "frontend/src/store/slices/layoutSlice.ts"
       ],
       "dependencies": [
@@ -667,7 +670,9 @@
         "positionService (searchOpenPositions, closePosition, closeMany)",
         "realtimeService (subscribeQuotes, onQuote — for live lastPrice per non-active contract)",
         "tradeService + TradesTab.allTradesCache (history used to derive openTime + ptsTaken)",
-        "marketDataService.searchContracts (lazy contract metadata fetch)",
+        "marketDataService.findContract / peekContract (lazy contract metadata fetch)",
+        "useContracts + ContractSymbol (logo + symbol cell, also used by OrdersTab, ConditionsTab, TradesTable)",
+        "BottomPanel toolbarSlot (filters + Flatten all are portalled to the right end of the tab bar)",
         "CustomSelect (filter dropdowns)",
         "formatAccountName (shared from utils/formatters — same label as TopBar selector)"
       ],
@@ -933,6 +938,34 @@
         "double-click: own hit test (|line y - cursor y| <= 6px on pane 0, whole pane for pane studies); useChartInteraction skips chart settings via refs.studies.isOverStudyLine()",
         "pane scale: autoscaleInfoProvider widens to include def.levels"
       ]
+    },
+    {
+      "name": "BrokerConnections",
+      "keywords": ["add connection", "broker", "ctrader", "topstepx", "projectx", "log in with ctrader", "oauth", "data feed settings", "cfd", "broker logo", "saved login", "lots", "lot size", "volume", "symbol logo", "instrument logo", "flags"],
+      "files": [
+        "frontend/src/components/shared/InstrumentLogo.tsx",
+        "frontend/src/utils/instrumentLogo.ts",
+        "frontend/src/constants/instrumentLogos.ts",
+        "frontend/src/constants/brokers.ts",
+        "frontend/src/components/SettingsModal.tsx",
+        "frontend/src/components/settings/AddConnectionPanel.tsx",
+        "frontend/src/components/CTraderCallback.tsx",
+        "frontend/src/services/savedLogin.ts",
+        "frontend/src/components/InstrumentSearchModal.tsx",
+        "frontend/src/adapters/ctrader/realtimeAdapter.ts",
+        "backend/src/services/brokerConnections.ts",
+        "backend/src/services/credentialStore.ts",
+        "backend/src/adapters/ctrader/",
+        "frontend/src/utils/sizing.ts",
+        "frontend/src/utils/money.ts",
+        "frontend/src/utils/pips.ts",
+        "frontend/src/components/order-panel/ContractsSpinner.tsx"
+      ],
+      "dependencies": [
+        "shared/Button, Checkbox, SymbolLogo",
+        "authService, credentialService"
+      ],
+      "notes": "constants/brokers.ts is the list of connectable brokers. OAuth logins are saved server-side only (credential `secrets`). See docs/exchange-adapters/ctrader.md. CFD contracts are sized in lots (utils/sizing.ts): ContractsSpinner becomes \"Lots\", one stop and one target, size resets to the minimum when switching symbols. A position's stop/target are presented as orders (adapters/ctrader/protection.ts). Spread and trail offset show in pips (utils/pips.ts, contract.pipSize). Guests see a Sign in button in Add Connection."
     }
   ]
 }

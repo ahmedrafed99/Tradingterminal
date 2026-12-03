@@ -9,7 +9,12 @@ const router = Router();
 router.get('/', withConnection(async (req, res) => {
   const userId = userIdOf(req);
   const results = await Promise.allSettled(
-    listConnected(userId).map((id) => getAdapter(userId, id).accounts.list() as Promise<{ accounts?: unknown[] }>),
+    listConnected(userId).map(async (id) => {
+      const adapter = getAdapter(userId, id);
+      const data = await adapter.accounts.list() as { accounts?: object[] };
+      // Tag each account with its broker so the app can tell them apart
+      return { accounts: (data.accounts ?? []).map((a) => ({ ...a, exchange: adapter.name })) };
+    }),
   );
   const allAccounts = results.flatMap((r) =>
     r.status === 'fulfilled' ? (r.value.accounts ?? []) : [],

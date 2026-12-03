@@ -1,5 +1,6 @@
 import { useStore } from '../../../store/useStore';
 import type { BracketConfig } from '../../../types/bracket';
+import { isLotSized } from '../../../utils/sizing';
 
 /**
  * Trim TPs to fit within orderSize. First TPs get priority.
@@ -10,6 +11,8 @@ export function fitTpsToOrderSize<T extends { size: number }>(
   orderSize: number,
 ): T[] {
   if (tps.length === 0 || orderSize <= 0) return [];
+  // Lot-sized (CFD) positions carry one take profit, for the whole size
+  if (isLotSized(useStore.getState().orderContract)) return [{ ...tps[0], size: orderSize }];
   const totalTpSize = tps.reduce((sum, tp) => sum + tp.size, 0);
   if (totalTpSize <= orderSize) return tps;
 

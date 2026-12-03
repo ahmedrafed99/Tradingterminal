@@ -4,6 +4,7 @@ import './index.css'
 import './utils/debugLog'
 import App from './App.tsx'
 import { bootstrapDemoMode } from './adapters/demo/index'
+import { CTraderCallback } from './components/CTraderCallback'
 import { TooltipLayer } from './components/shared/TooltipLayer'
 
 const TestingChart = lazy(() =>
@@ -31,6 +32,8 @@ createRoot(document.getElementById('root')!).render(
       <Suspense fallback={null}>
         <DialogGallery />
       </Suspense>
+    ) : window.location.pathname === '/auth/ctrader/callback' ? (
+      <CTraderCallback />
     ) : test === 'orderline' ? (
       <Suspense fallback={null}>
         <TestingChart />

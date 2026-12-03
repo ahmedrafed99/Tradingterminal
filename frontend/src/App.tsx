@@ -9,7 +9,9 @@ import { BottomPanel } from './components/bottom-panel/BottomPanel';
 import { OrderPanel } from './components/order-panel';
 import { authService } from './services/authService';
 import { accountService } from './services/accountService';
-import { credentialService } from './services/credentialService';
+import { credentialService, type CredentialProfile } from './services/credentialService';
+import { connectSavedProfile } from './services/savedLogin';
+import { BROKERS, brokerIdOf, getBroker } from './constants/brokers';
 import { marketDataService } from './services/marketDataService';
 import { realtimeService } from './services/realtimeService';
 import { useStore } from './store/useStore';
@@ -34,8 +36,7 @@ import { WatchlistPanel } from './components/watchlist/WatchlistPanel';
 import { AlertsPanel } from './components/alerts/AlertsPanel';
 import { AnalysesPanel } from './components/analyses/AnalysesPanel';
 import { RightRail } from './components/side-panel/RightRail';
-import { useIdentitySession } from './hooks/useIdentitySession';
-import { useAlertsSync } from './hooks/useAlertsSync';
+import { useIdentitySession } from './hooks/useIdentitySession';import { useAlertsSync } from './hooks/useAlertsSync';
 import { DEFAULT_VIEW_ONLY_CONTRACT_ID } from './constants/viewOnly';
 
 /**
@@ -114,9 +115,9 @@ export default function App() {
       return;
     }
 
-    const connectProfile = (p: { id: string; userName: string; label?: string; apiKey: string; baseUrl?: string }) => {
-      store.addConnection({ id: p.id, userName: p.userName, label: p.label, baseUrl: p.baseUrl ?? 'https://api.topstepx.com', status: 'connecting' });
-      authService.connect(p.userName, p.apiKey, p.baseUrl)
+    const connectProfile = (p: CredentialProfile) => {
+      store.addConnection({ id: p.id, exchange: p.exchange, userName: p.userName, label: p.label, baseUrl: p.baseUrl ?? 'https://api.topstepx.com', status: 'connecting' });
+      connectSavedProfile(p)
         .then(async () => {
           store.updateConnection(p.id, { status: 'connected' });
           const accts = await accountService.searchAccounts().catch(() => []);
@@ -135,7 +136,7 @@ export default function App() {
           const accounts = await accountService.searchAccounts();
           store.setAccounts(accounts);
           for (const [id, s] of Object.entries(status.exchanges ?? {})) {
-            store.addConnection({ id, userName: id, baseUrl: (s as { baseUrl?: string }).baseUrl ?? 'https://api.topstepx.com', status: 'connected' });
+            store.addConnection({ id, exchange: s.exchange, userName: id, baseUrl: s.baseUrl ?? 'https://api.topstepx.com', status: 'connected' });
             restoredIds.add(id);
           }
         }
@@ -177,16 +178,22 @@ export default function App() {
     };
   }, [userId]);
 
-  // Auto-load NQ into chart and order panel when connected (single search)
+  // The broker whose default symbol fills an empty chart: the first listed one that's connected
+  const primaryBrokerId = useStore((s) =>
+    BROKERS.find((b) => s.connections.some((c) => c.status === 'connected' && brokerIdOf(c) === b.id))?.id,
+  );
+
+  // Auto-load that broker's default symbol into chart and order panel when connected (single search)
   useEffect(() => {
-    if (!connected || !settingsHydrated) return;
+    const broker = getBroker(primaryBrokerId);
+    if (!connected || !settingsHydrated || !broker) return;
     const { orderContract: oc } = useStore.getState();
     const c = selectPane(useStore.getState(), 0).contract;
     // The guest placeholder chart gives way to NQ once a broker connects; a chart the user picked never does.
     const replaceGuestDefault = autoDefaultContractRef.current && isViewOnlyContract(c);
     if (c && oc && !replaceGuestDefault) return; // both already set
     marketDataService
-      .searchContracts('NQ')
+      .searchContracts(broker.defaultSymbol, false, { exchange: broker.id })
       .then((contracts) => {
         const active = contracts.find((ct) => ct.activeContract);
         if (!active) return;
@@ -198,9 +205,9 @@ export default function App() {
         if (!state.orderContract) state.setOrderContract(active);
       })
       .catch((err) => {
-        console.error('[App] Auto-load NQ failed:', err instanceof Error ? err.message : err);
+        console.error('[App] Auto-load default symbol failed:', err instanceof Error ? err.message : err);
       });
-  }, [connected, settingsHydrated]);
+  }, [connected, settingsHydrated, primaryBrokerId]);
 
   // Guests (no Topstep connection) still get a chart: load the default view-only instrument.
   useEffect(() => {

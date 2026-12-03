@@ -9,6 +9,8 @@ import type { ChartRefs } from './types';
 import { LABEL_TEXT, LABEL_BG, CLOSE_BG, BUY_COLOR, SELL_COLOR, SELL_TEXT, BUY_TEXT, contrastText, classifyOrderLine } from './labelUtils';
 import { COLOR_ACCENT, COLOR_TEXT_BRIGHT, COLOR_TRAIL_HOVER } from '../../../constants/colors';
 import { isBracketLegPrice } from '../../../utils/bracketUtils';
+import { currencySymbol } from '../../../utils/money';
+import { formatDistance } from '../../../utils/pips';
 
 // Guard against double-clicks firing two place calls before the optimistic remove re-renders.
 const _trailTogglingIds = new Set<string>();
@@ -46,7 +48,7 @@ export function buildOrderLabels(
     if (useStore.getState().pnlMode === 'points') {
       return `+${roundToTick(diff, contract.tickSize).toFixed(2)} pts`;
     }
-    return `+$${Math.abs(pnl).toFixed(2)}`;
+    return `+${currencySymbol()}${Math.abs(pnl).toFixed(2)}`;
   }
 
   // diff is naturally signed (live TP/SL relative to position avg)
@@ -55,7 +57,7 @@ export function buildOrderLabels(
       const pts = roundToTick(diff, contract.tickSize);
       return `${pts >= 0 ? '+' : ''}${pts.toFixed(2)} pts`;
     }
-    return `${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`;
+    return `${pnl >= 0 ? '+' : ''}${currencySymbol()}${pnl.toFixed(2)}`;
   }
 
   for (const order of openOrders) {
@@ -425,19 +427,20 @@ export function buildOrderLabels(
 
     const trailIcon = oSide === OrderSide.Sell ? 'arrow-up' as const : 'arrow-down' as const;
     function getTrailText(): string {
-      const offset = useStore.getState().trailOffsets[orderId] ?? 0;
-      return offset.toFixed(2);
+      let offset = useStore.getState().trailOffsets[orderId];
+      if (offset === undefined) {
+        // Already trailing at session start: estimate once there is a market price to measure from
+        const close = refs.lastBar.current?.close;
+        if (close == null) return '';
+        offset = roundToTick(Math.abs(close - getOrderRefPrice()), contract.tickSize);
+        useStore.getState().setTrailOffset(orderId, offset);
+      }
+      return formatDistance(offset, contract, (d) => d.toFixed(2));
     }
 
     if (isWorkingSl) {
       const isTrail = oType === OrderType.TrailingStop;
       if (isTrail) {
-        // Seed the store once for orders that were already trailing at session start
-        // Seed the store once for orders that were already trailing at session start
-        if (useStore.getState().trailOffsets[orderId] === undefined) {
-          const fallback = roundToTick(Math.abs((refs.lastBar.current?.close ?? 0) - getOrderRefPrice()), contract.tickSize);
-          useStore.getState().setTrailOffset(orderId, fallback);
-        }
         // Compact always-visible arrow + live offset — clicking converts back to regular Stop
         primitive.setCell('trail', {
           text: getTrailText(),

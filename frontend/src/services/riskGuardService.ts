@@ -8,6 +8,7 @@ import { calcPnl } from '../utils/instrument';
 import { showToast } from '../utils/toast';
 import { PositionType } from '../types/enums';
 import type { GatewayQuote, RealtimePosition } from './realtimeService';
+import { currencySymbol } from '../utils/money';
 
 class RiskGuardService {
   private started = false;
@@ -79,7 +80,7 @@ class RiskGuardService {
     showToast(
       'error',
       'Risk guard — position flattened',
-      `Loss -$${Math.abs(Math.round(pnl))} exceeded limit of -$${threshold}`,
+      `Loss -${currencySymbol()}${Math.abs(Math.round(pnl))} exceeded limit of -${currencySymbol()}${threshold}`,
       null,
     );
   }
@@ -88,8 +89,7 @@ class RiskGuardService {
     if (this.pendingFetches.has(contractId)) return;
     this.pendingFetches.add(contractId);
     try {
-      const results = await marketDataService.searchContracts(contractId);
-      const c = results.find((r) => String(r.id) === contractId);
+      const c = await marketDataService.findContract(contractId);
       if (c) this.contractCache.set(contractId, c);
     } catch { /* ignore — will retry on next tick */ } finally {
       this.pendingFetches.delete(contractId);

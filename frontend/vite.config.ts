@@ -46,7 +46,12 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/auth':    { target: BACKEND, changeOrigin: true },
+      '/auth':    {
+        target: BACKEND,
+        changeOrigin: true,
+        // cTrader sends the user back here after login — that page belongs to the app, not the API
+        bypass: (req) => (req.url?.startsWith('/auth/ctrader/callback') ? '/index.html' : undefined),
+      },
       '/accounts':{ target: BACKEND, changeOrigin: true },
       '/market':  { target: BACKEND, changeOrigin: true },
       '/public':  { target: BACKEND, changeOrigin: true },
