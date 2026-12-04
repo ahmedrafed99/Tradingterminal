@@ -39,10 +39,11 @@ export async function placeOrderWithBrackets(
   req: PlaceWithBracketsRequest,
 ): Promise<PlaceWithBracketsResult> {
   const { accountId, contractId, contract, side, size, orderType, limitPrice, stopPrice } = req;
-  // Decimal-sized brokers (CFD, crypto) get one stop and one target, for the whole size, sent
-  // with the order. The client-side bracket engine (extra targets, move-stop rules) is futures only.
+  // Decimal-sized brokers (CFD, crypto) get the stop and targets sent with the order; where
+  // several targets are possible the server places them. The client-side bracket engine
+  // (move-stop rules included) is futures only.
   const bracketConfig = req.bracketConfig && isDecimalSized(contract)
-    ? { ...req.bracketConfig, takeProfits: req.bracketConfig.takeProfits.slice(0, 1).map((tp) => ({ ...tp, size })), conditions: [] }
+    ? { ...req.bracketConfig, takeProfits: fitTpsToOrderSize(req.bracketConfig.takeProfits, size, contract), conditions: [] }
     : req.bracketConfig;
 
   const sym = contract.name.replace(/[A-Z]\d+$/i, '');
@@ -115,7 +116,7 @@ export async function placeOrderWithBrackets(
     useStore.getState().setPendingEntryOrderId(null);
     const entryPrice = limitPrice ?? useStore.getState().lastPrice ?? 0;
     const toP = (points: number) => pointsToPrice(points, contract);
-    const fittedTps = fitTpsToOrderSize(bracketConfig.takeProfits, size);
+    const fittedTps = fitTpsToOrderSize(bracketConfig.takeProfits, size, contract);
 
     useStore.getState().setPendingBracketInfo({
       entryPrice,

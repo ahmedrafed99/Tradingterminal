@@ -12,7 +12,11 @@
         "decimal size",
         "broker connection",
         "stop loss",
-        "take profit"
+        "take profit",
+        "multiple take profits",
+        "multiple tps",
+        "target percent",
+        "held targets"
       ],
       "files": [
         "backend/src/adapters/hyperliquid/",
@@ -26,12 +30,23 @@
         "frontend/src/services/realtimeService.ts",
         "frontend/src/components/settings/AddConnectionPanel.tsx",
         "frontend/src/components/InstrumentSearchModal.tsx",
-        "frontend/src/components/order-panel/OrderSizeInput.tsx", "frontend/src/components/order-panel/QuickSizes.tsx", "frontend/src/utils/quickSizes.ts", "frontend/src/utils/amountSizing.ts", "frontend/src/__tests__/amountSizing.test.ts"
+        "frontend/src/components/order-panel/OrderSizeInput.tsx",
+        "frontend/src/components/order-panel/QuickSizes.tsx",
+        "frontend/src/utils/quickSizes.ts",
+        "frontend/src/utils/amountSizing.ts",
+        "frontend/src/__tests__/amountSizing.test.ts",
+        "frontend/src/utils/targets.ts",
+        "frontend/src/__tests__/targets.test.ts",
+        "frontend/src/components/order-panel/BracketSettingsModal.tsx",
+        "frontend/src/components/order-panel/BracketSummary.tsx",
+        "frontend/src/components/order-panel/BracketDistance.tsx",
+        "frontend/src/utils/bracketUnits.ts",
+        "frontend/src/__tests__/bracketUnits.test.ts"
       ],
       "dependencies": [
         "BrokerInfo (constants/brokers) drives settings, symbol search tab, id routing, trailing-stop support"
       ],
-      "notes": "Contract ids HL.<coin> / HL.TEST.<coin>. Contract.quantityUnit 'units' = coin sizing; isDecimalSized covers lots and coins (one SL + one TP sent with the order). cTrader and Hyperliquid share BrokerSocketAdapter. Size switch quantity/currency inside the size box (store sizeUnit + orderAmount, utils/amountSizing) for decimal-sized instruments; orderSize stays the quantity. Quick-size buttons are user-editable (QuickSizes, utils/quickSizes, store quickSizes). See docs/exchange-adapters/hyperliquid.md and docs/shared/order-panel/."
+      "notes": "Contract ids HL.<coin> / HL.TEST.<coin>. Contract.quantityUnit 'units' = coin sizing; isDecimalSized covers lots and coins (stop and targets sent with the order; cTrader takes one target, Hyperliquid several by percent: BrokerInfo.multipleTargets, utils/targets; the server holds extra targets until the fill, adapters/hyperliquid/deferredTargets.ts). cTrader and Hyperliquid share BrokerSocketAdapter. Size switch quantity/currency inside the size box (store sizeUnit + orderAmount, utils/amountSizing) for decimal-sized instruments; orderSize stays the quantity. Quick-size buttons are user-editable (QuickSizes, utils/quickSizes, store quickSizes). See docs/exchange-adapters/hyperliquid.md and docs/shared/order-panel/."
     },
     {
       "name": "OrderPanelTab",

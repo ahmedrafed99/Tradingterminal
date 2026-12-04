@@ -31,7 +31,8 @@ export function MenuItem({ onClick, icon, children, disabled, selected = false, 
       disabled={disabled}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className={`flex items-center gap-2.5 text-left font-medium transition-colors cursor-pointer rounded-md
+      className={`flex items-center gap-2.5 text-left font-medium transition-colors rounded-md
+        ${selected && !onClick ? 'cursor-default' : 'cursor-pointer'}
         ${danger
           ? 'text-(--color-error) hover:bg-red-500/10'
           : `text-(--color-text) ${selected ? OPTION_SELECTED_BG : OPTION_HOVER}`}

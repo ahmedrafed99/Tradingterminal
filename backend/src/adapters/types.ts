@@ -59,7 +59,7 @@ export interface ExchangeMarketData {
  * Adapters narrow to the correct variant at their boundary.
  */
 export type BracketParam =
-  | { ticks: number; type: number; tickSize?: number }
+  | { ticks: number; type: number; tickSize?: number; size?: number }
   | { price: number; size?: number };
 
 /** Canonical params for placing an order — shared by route validation and adapters. */

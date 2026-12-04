@@ -16,6 +16,8 @@ export interface BrokerInfo {
   category: { id: string; label: string };
   /** False when the broker can't trail a stop: the chart hides the Trail button. */
   trailingStops?: boolean;
+  /** Decimal-sized orders can carry several take profits (otherwise one, for the whole size). */
+  multipleTargets?: boolean;
   /** Start of this broker's contract ids. The default broker (ProjectX) has none. */
   contractPrefix?: string;
 }
@@ -54,6 +56,7 @@ export const BROKERS: BrokerInfo[] = [
     category: { id: 'hyperliquid', label: 'Hyperliquid' },
     contractPrefix: 'HL.',
     trailingStops: false,
+    multipleTargets: true,
   },
 ];
 

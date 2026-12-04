@@ -83,7 +83,7 @@ const router = Router();
 
 // Brackets are tick offsets from the entry (tickSize: what the offset was measured in) or absolute prices
 const BracketSchema = z.union([
-  z.object({ ticks: z.number().int(), type: z.number().int(), tickSize: z.number().positive().optional() }),
+  z.object({ ticks: z.number().int(), type: z.number().int(), tickSize: z.number().positive().optional(), size: z.number().positive().optional() }),
   z.object({ price: z.number(), size: z.number().positive().optional() }),
 ]);
 

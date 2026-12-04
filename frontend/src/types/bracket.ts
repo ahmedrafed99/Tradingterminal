@@ -15,6 +15,8 @@ export interface TakeProfitLevel {
   id: string;
   points: number;
   size: number; // number of contracts (whole numbers)
+  /** Decimal-sized instruments: share of the order (see utils/targets). */
+  percent?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -61,6 +63,8 @@ export interface BracketPreset {
 import { OrderType, OrderSide } from './enums';
 import type { Contract } from '../services/marketDataService';
 import { pointsToTicks, minPoints } from '../utils/instrument';
+import { maxTargets } from '../utils/targets';
+import { isDecimalSized } from '../utils/sizing';
 
 /** One gateway bracket leg: a whole number of ticks from the entry. */
 function leg(ticks: number, type: number, contract: Contract) {
@@ -81,8 +85,9 @@ export function slTypeToApiType(type: StopLossType): typeof OrderType.Stop | typ
 }
 
 /**
- * Build gateway-native bracket params when the config has <= 1 TP.
- * Returns null when 2+ TPs (must use client-side bracket engine).
+ * Build the bracket params sent with the order: up to one TP, or several (with their sizes)
+ * for brokers whose server handles them. Returns null when 2+ TPs need the client-side
+ * bracket engine.
  *
  * Gateway expects signed ticks (price direction relative to entry):
  *   Long  → SL ticks negative (below entry), TP ticks positive (above entry)
@@ -92,11 +97,12 @@ export function buildNativeBracketParams(
   config: BracketConfig,
   side: OrderSide,
   contract: Contract,
-): { stopLossBracket?: { ticks: number; type: number }; takeProfitBrackets?: { ticks: number; type: number }[] } | null {
-  if (config.takeProfits.length > 1) return null;
+): { stopLossBracket?: { ticks: number; type: number }; takeProfitBrackets?: { ticks: number; type: number; size?: number }[] } | null {
+  const several = config.takeProfits.length > 1;
+  if (several && !(isDecimalSized(contract) && maxTargets(contract) > 1)) return null;
 
   const isBuy = side === OrderSide.Buy;
-  const result: { stopLossBracket?: { ticks: number; type: number }; takeProfitBrackets?: { ticks: number; type: number }[] } = {};
+  const result: { stopLossBracket?: { ticks: number; type: number }; takeProfitBrackets?: { ticks: number; type: number; size?: number }[] } = {};
 
   if (config.stopLoss.points >= minPoints(contract)) {
     result.stopLossBracket = leg(
@@ -105,11 +111,12 @@ export function buildNativeBracketParams(
     );
   }
 
-  if (config.takeProfits.length === 1 && config.takeProfits[0].points >= minPoints(contract)) {
-    result.takeProfitBrackets = [leg(
-      pointsToTicks(config.takeProfits[0].points, contract) * (isBuy ? 1 : -1),
-      OrderType.Limit, contract,
-    )];
+  const targets = config.takeProfits.filter((tp) => tp.points >= minPoints(contract));
+  if (targets.length > 0) {
+    result.takeProfitBrackets = targets.map((tp) => ({
+      ...leg(pointsToTicks(tp.points, contract) * (isBuy ? 1 : -1), OrderType.Limit, contract),
+      ...(several ? { size: tp.size } : {}),
+    }));
   }
 
   if (!result.stopLossBracket && !result.takeProfitBrackets) return null;

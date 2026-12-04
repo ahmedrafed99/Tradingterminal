@@ -20,7 +20,7 @@ no third-party SDK.
 | Connect | Settings → Add Connection → Hyperliquid: network (Test / Live) + API wallet private key. With "Remember key" the server keeps it encrypted; it is never sent back to the browser. |
 | Symbols | Symbol search → Hyperliquid tab, sorted by 24h volume. Charts use the connected network's data. |
 | Order size | In coins or in money (see below). The box starts at a round size worth at least $10.50 (e.g. 0.001 BTC); smallest step = `szDecimals`. |
-| SL / TP | From the panel, bracket presets and the chart. Distances are in dollars of price. One stop and one target per order, for the whole size; extra targets, preset sizes and move-stop rules are ignored. |
+| SL / TP | From the panel, bracket presets and the chart. Distances are in dollars of price. One stop for the whole size. One or several targets; with several, each takes a percent of the order (set in the bracket preset, split equally if not set) and must be worth at least $10. Preset contract quantities and move-stop rules are ignored. |
 | Live updates | Orders, positions, fills, balance and quotes over `/ws/hl`. |
 
 Not supported: trailing stops (the chart's Trail button is hidden), changing leverage or margin mode
@@ -95,6 +95,7 @@ backend/src/adapters/hyperliquid/
 ├── accounts.ts     balance → account list
 ├── marketData.ts   metaAndAssetCtxs / candleSnapshot → Contract, Bar
 ├── orders.ts       place / cancel / modify / searchOpen
+├── deferredTargets.ts  extra take profits, held until the entry fills
 ├── positions.ts    clearinghouseState → positions, close position
 ├── trades.ts       userFillsByTime → trades
 └── realtime.ts     Browser socket at /ws/hl
@@ -198,33 +199,27 @@ All are created or none are. While the entry rests, the legs are listed as suspe
 
 > **Note**: the grouping string is `"normalTpsl"` (lowercase s). The wrong case causes HTTP 422.
 
-### Multiple TPs
+### Multiple TPs (held by the server)
 
-When two or more TP legs are specified, `normalTpsl` is not used (it only supports one TP).
-Instead the adapter places the entry first, then all bracket legs in one batched `na` call:
+Hyperliquid refuses two targets sent with an order (`Unexpected number of trigger orders`). So:
 
-```typescript
-// place() schema
-{
-  contractId: 'BTC',
-  type: OrderType.Limit,
-  side: OrderSide.Buy,
-  size: 0.002,
-  limitPrice: 60000,
-  stopLossBracket: { price: 58000 },           // one SL
-  takeProfitBrackets: [
-    { price: 65000, size: 0.001 },             // TP1 — explicit size
-    { price: 70000, size: 0.001 },             // TP2 — explicit size
-  ],
-}
+1. The entry goes in with the stop (`normalTpsl`), so it is protected from the start.
+2. The targets are held by the server (`deferredTargets.ts`) and listed as suspended orders
+   (id `<coin>:pt-<entry oid>-<n>`). They can be moved or cancelled while they wait.
+3. Every 2 seconds the server asks how the entry stands. Once filled, each target is sent as a
+   reduce-only take profit (a reduce-only limit if the market is already past it). A cancelled entry
+   drops them; a partly filled one gets them in proportion.
 
-// If size is omitted from TP legs, the entry size is split equally:
-takeProfitBrackets: [{ price: 65000 }, { price: 70000 }]
-// → each TP gets size / 2
-```
+The browser can be closed. What is waiting is saved in `backend/data/hl-pending-targets.json`, and
+after a restart the server reconnects saved logins to carry on (needs "Remember key"). When a target
+fills, Hyperliquid shrinks the stop to what is left.
 
-The SL always covers the full entry size. As TP legs fill and reduce the position, HL
-automatically adjusts the effective SL size.
+Limits: targets are only sent once the whole entry is done (filled, or cancelled after a partial
+fill); an entry modified on Hyperliquid's own site looks cancelled to the server, which then drops
+its targets.
+
+Sending standalone targets while the entry rests is not an option: they stay behind if the entry
+is cancelled. And a `normalTpsl` target for part of the size cancels the stop when it fills.
 
 ### Modifying a TP or SL
 
@@ -276,7 +271,7 @@ During heavy testnet congestion the exchange rejects cancels and non post-only o
 | 11 | Market order (IOC at mid ± 5%) |
 | 12 | Open positions after fill |
 | 13 | 1 TP + 1 SL via atomic normalTpsl |
-| 14 | 2 TPs + 1 SL — equal size split |
+| 14 | 2 TPs + 1 SL — equal size split (targets held until the fill) |
 | 15 | 2 TPs with explicit sizes |
 | 16 | Modify TP trigger price |
 | 17 | Cancel individual TP — other orders survive |

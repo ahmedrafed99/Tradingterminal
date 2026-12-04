@@ -34,7 +34,7 @@ export interface PlaceOrderParams {
   limitPrice?: number;
   stopPrice?: number;
   stopLossBracket?: OrderBracket;
-  takeProfitBrackets?: OrderBracket[];
+  takeProfitBrackets?: (OrderBracket & { size?: number })[];
 }
 
 export interface ModifyOrderParams {

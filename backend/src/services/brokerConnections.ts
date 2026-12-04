@@ -4,7 +4,8 @@ import {
 } from '../adapters/registry';
 import { createAdapter } from '../adapters/factory';
 import { realtimeService } from './realtimeService';
-import { findProfile, upsertProfile } from './credentialStore';
+import { findProfile, upsertProfile, usersWithProfile } from './credentialStore';
+import { hasHeldTargets } from '../adapters/hyperliquid/deferredTargets';
 
 /**
  * Connect one app user to a broker. The connection belongs to that user only.
@@ -59,6 +60,28 @@ export async function connectBroker(
     for (const a of accountsData.accounts ?? []) registerAccountConnection(userId, String(a.id), connectionId);
   }
   return connectionId;
+}
+
+const RESUME_RETRY_MS = 30_000;
+
+/**
+ * After a restart nobody may open the app for a while, so reconnect the saved Hyperliquid
+ * logins when take profits are still waiting for their entry to fill.
+ */
+export async function resumeHeldTargets(): Promise<void> {
+  if (!hasHeldTargets()) return;
+  let failed = false;
+  for (const userId of usersWithProfile('hyperliquid')) {
+    if (isConnected(userId, 'hyperliquid')) continue;
+    try {
+      await connectBroker(userId, 'hyperliquid', {});
+      console.log('[broker] reconnected Hyperliquid for waiting take profits');
+    } catch (err) {
+      failed = true;
+      console.warn('[broker] could not reconnect Hyperliquid, retrying:', err instanceof Error ? err.message : err);
+    }
+  }
+  if (failed) setTimeout(() => { resumeHeldTargets().catch(() => {}); }, RESUME_RETRY_MS).unref();
 }
 
 /** Disconnect one of a user's broker connections, or all of them when `connectionId` is omitted. */

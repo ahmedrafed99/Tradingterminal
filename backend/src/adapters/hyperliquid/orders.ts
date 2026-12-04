@@ -5,6 +5,7 @@ import { formatPrice, formatSize } from './client';
 import { getAssetIndex, getAssetSzDecimals, getTickSize } from './marketData';
 import { coinOf, isPerpCoin, type HlIds } from './ids';
 import { openPositions } from './positions';
+import { isHeldTargetId, type DeferredTargets } from './deferredTargets';
 
 // ---------------------------------------------------------------------------
 // HL API types
@@ -87,7 +88,7 @@ export function normalizeOrder(o: HlOpenOrder, accountId: string, ids: HlIds) {
 
 export type AppOrder = ReturnType<typeof normalizeOrder>;
 
-export async function openOrders(client: HlClient, ids: HlIds): Promise<AppOrder[]> {
+export async function openOrders(client: HlClient, ids: HlIds, held: DeferredTargets): Promise<AppOrder[]> {
   const wallet = client.getWalletAddress();
   await ids.settled();
   const raw = (await client.info<HlOpenOrder[]>({ type: 'frontendOpenOrders', user: wallet }))
@@ -96,7 +97,7 @@ export async function openOrders(client: HlClient, ids: HlIds): Promise<AppOrder
   // A stop / target attached to the whole position carries no size of its own
   const positions = raw.some((o) => o.isPositionTpsl && !parseFloat(o.sz)) ? await openPositions(client, ids) : [];
 
-  return raw.flatMap((o) => {
+  const listed = raw.flatMap((o) => {
     const order = normalizeOrder(o, wallet, ids);
     if (!order.size) order.size = positions.find((p) => p.contractId === order.contractId)?.size ?? 0;
     const waiting = (o.children ?? []).map((child) => ({
@@ -106,6 +107,12 @@ export async function openOrders(client: HlClient, ids: HlIds): Promise<AppOrder
     }));
     return [order, ...waiting];
   });
+  // A waiting stop / target is also listed on its own; keep only the copy that says it waits
+  const waitingIds = new Set(listed.filter((o) => o.status === STATUS.suspended).map((o) => o.id));
+  const unique = listed.filter((o) => o.status === STATUS.suspended || !waitingIds.has(o.id));
+
+  // Take profits the server is still holding back until their entry fills
+  return [...unique, ...held.orders(wallet)];
 }
 
 /**
@@ -224,7 +231,7 @@ async function legPrice(client: HlClient, coin: string, leg: BracketParam, entry
   if ('price' in leg) return leg;
   if (leg.type === OrderType.TrailingStop) throw new Error('Hyperliquid has no trailing stop orders');
   const tickSize = leg.tickSize ?? await getTickSize(client, coin);
-  return { price: await entry() + leg.ticks * tickSize };
+  return { price: await entry() + leg.ticks * tickSize, size: leg.size };
 }
 
 async function sendOrders(client: HlClient, orders: Record<string, unknown>[], grouping: string, context: string) {
@@ -245,10 +252,25 @@ export async function placeReduceOnlyMarket(
   });
 }
 
+/** Hyperliquid's smallest order value, in dollars. */
+const MIN_ORDER_VALUE = 10;
+
 // ---------------------------------------------------------------------------
 // Adapter implementation
 // ---------------------------------------------------------------------------
-export function createOrders(client: HlClient, ids: HlIds): ExchangeOrders {
+export function createOrders(client: HlClient, ids: HlIds, held: DeferredTargets): ExchangeOrders {
+  held.useSender(async ({ coin, side, size, price }) => {
+    const exit = { contractId: ids.contract(coin), side, size, reduceOnly: true };
+    try {
+      const wire = await buildOrderWire(client, ids, { ...exit, type: OrderType.Stop, stopPrice: price, takeProfit: true });
+      await sendOrders(client, [wire], 'na', 'take profit');
+    } catch {
+      // The market is already past the target: a limit there fills at that price or better
+      const wire = await buildOrderWire(client, ids, { ...exit, type: OrderType.Limit, limitPrice: price });
+      await sendOrders(client, [wire], 'na', 'take profit');
+    }
+  });
+
   const placed = (result: unknown, contractId: string) => {
     const oid = extractFirstOid(result);
     return { success: true, orderId: oid != null ? ids.appId(coinOf(contractId), oid) : '' };
@@ -290,14 +312,34 @@ export function createOrders(client: HlClient, ids: HlIds): ExchangeOrders {
         return placed(result, contractId);
       }
 
-      // Several targets: entry first, then every leg in one batch
+      // Several targets: the stop goes in with the entry, the targets wait for it to fill
+      const small = takeProfits.findIndex((tp, i) => tpSizes[i] * tp.price < MIN_ORDER_VALUE);
+      if (small >= 0) {
+        throw new Error(`Take profit ${small + 1} is worth less than $${MIN_ORDER_VALUE}, Hyperliquid's smallest order. Use a bigger size or fewer targets.`);
+      }
+      const stopWires = legWires.slice(takeProfits.length);
       const result = await withMarketSlippage(type, async (slippage) =>
-        sendOrders(client, [await entryWire(slippage)], 'na', 'place (entry)'));
-      await sendOrders(client, legWires, 'na', 'place (bracket legs)');
+        sendOrders(client, [await entryWire(slippage), ...stopWires], stopWires.length ? 'normalTpsl' : 'na', 'place (entry)'));
+      const oid = extractFirstOid(result);
+      if (oid != null) {
+        const szDecimals = await getAssetSzDecimals(client, coin);
+        held.add({
+          coin, oid, side, size,
+          targets: takeProfits.map((tp, i) => ({
+            price: parseFloat(formatPrice(tp.price, szDecimals)),
+            size: parseFloat(formatSize(tpSizes[i], szDecimals)),
+          })),
+        });
+        if (type === OrderType.Market) await held.check();
+      }
       return placed(result, contractId);
     },
 
     async cancel({ orderId }) {
+      if (isHeldTargetId(orderId)) {
+        await held.cancel(orderId);
+        return { success: true };
+      }
       await ids.settled();
       const { coin, oid } = ids.resolve(orderId);
       const result = await client.exchange({
@@ -305,6 +347,7 @@ export function createOrders(client: HlClient, ids: HlIds): ExchangeOrders {
         cancels: [{ a: await getAssetIndex(client, coin), o: oid }],
       });
       assertOrderStatuses(result, 'cancel');
+      await held.check(); // drops the targets of a cancelled entry right away
       return { success: true };
     },
 
@@ -316,7 +359,11 @@ export function createOrders(client: HlClient, ids: HlIds): ExchangeOrders {
         stopPrice?: number;
       };
 
-      return ids.modifying(async () => {
+      if (isHeldTargetId(orderId)) {
+        return held.modify(orderId, { price: limitPrice ?? stopPrice, size }).then(() => ({ success: true }));
+      }
+
+      return held.exclusive(() => ids.modifying(async () => {
         const { coin, oid } = ids.resolve(orderId);
         const wallet = client.getWalletAddress();
         const list = () => client.info<HlOpenOrder[]>({ type: 'frontendOpenOrders', user: wallet });
@@ -358,13 +405,16 @@ export function createOrders(client: HlClient, ids: HlIds): ExchangeOrders {
           const known = new Set(before.map((o) => o.oid));
           newOid = (await list()).find((o) => o.coin === coin && o.side === existing.side && !known.has(o.oid))?.oid ?? null;
         }
-        if (newOid != null && newOid !== oid) ids.replaced(oid, newOid);
+        if (newOid != null && newOid !== oid) {
+          ids.replaced(oid, newOid);
+          held.entryMoved(oid, newOid);
+        }
         return { success: true };
-      });
+      }));
     },
 
     async searchOpen() {
-      return { success: true, orders: await openOrders(client, ids) };
+      return { success: true, orders: await openOrders(client, ids, held) };
     },
   };
 }

@@ -52,7 +52,10 @@ Presets always store points; the unit only changes what is shown and typed.
 - Currency = money lost or made at that distance. Futures: each target uses its own quantity; the
   stop and automation rules use the total of the targets (the order size without targets). Typed
   amounts are rounded to whole ticks.
-- Non-futures (lots, coins): everything uses the current order size, and targets show no quantity.
+- Non-futures (lots, coins): distances use the current order size; targets show no quantity. On brokers
+  that take several targets (Hyperliquid), two or more targets each show **Share of order** (percent,
+  split equally until set, 100% at most; under 100% leaves the rest to the stop only), and money amounts
+  use that share. cTrader takes the first target only.
 - Without a symbol (or when its currency can't be converted) the modal opens in pts.
 
 ---

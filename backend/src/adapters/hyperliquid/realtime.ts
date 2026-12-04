@@ -9,6 +9,7 @@ import { openOrders, STATUS, normalizeOrder, type AppOrder, type HlOpenOrder } f
 import { openPositions, type AppPosition } from './positions';
 import { mapFill, type HlFill } from './trades';
 import { coinOf, isPerpCoin, type HlIds } from './ids';
+import type { DeferredTargets } from './deferredTargets';
 
 const PING_MS = 30_000;
 /** Safety net in case an account event is missed. */
@@ -37,7 +38,7 @@ export interface HlRealtime extends NativeWsRealtime {
  *   { event: 'GatewayUserOrder' | 'GatewayUserPosition' | 'GatewayUserAccount' | 'GatewayUserTrade', data, action }
  *   { event: 'hubState', hub, state }
  */
-export function createRealtime(client: HlClient, state: HlState, ids: HlIds): HlRealtime {
+export function createRealtime(client: HlClient, state: HlState, ids: HlIds, held: DeferredTargets): HlRealtime {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   const clients = new Set<WebSocket>();
   /** coin → browser sockets watching it (one upstream subscription per coin). */
@@ -78,7 +79,7 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds): Hl
   // ── Account refresh: read the account and report what changed ──
   async function readSnapshot(): Promise<Snapshot> {
     const [orders, positions, account] = await Promise.all([
-      openOrders(client, ids), openPositions(client, ids), readAccount(client, state),
+      openOrders(client, ids, held), openPositions(client, ids), readAccount(client, state),
     ]);
     return {
       orders: new Map(orders.map((o) => [o.id, o])),

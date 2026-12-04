@@ -14,6 +14,7 @@ import { getSchedule } from '../../../utils/marketHours';
 import { currencySymbol } from '../../../utils/money';
 import { defaultBracketPoints, minPoints } from '../../../utils/instrument';
 import { isDecimalSized } from '../../../utils/sizing';
+import { maxTargets } from '../../../utils/targets';
 import { amountProblem } from '../../../utils/amountSizing';
 
 /**
@@ -154,7 +155,8 @@ export function buildPreviewLabels(
           });
           cellOrder.push('addsl');
         }
-        if (remainingContracts > 0) {
+        // Contracts: while some are unallocated. Decimal sizes: while the broker takes another target
+        if (isDecimalSized(contract) ? snap.adHocTpLevels.length < maxTargets(contract) : remainingContracts > 0) {
           primitive.setCell('addtp', {
             text: '+TP',
             bg: `${COLOR_LINE_BUY}80`,

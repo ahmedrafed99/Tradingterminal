@@ -7,6 +7,7 @@ import { CustomSelect } from '../shared/CustomSelect';
 import { SpinnerInput } from '../SpinnerInput';
 import { getTicksPerPoint, minPoints } from '../../utils/instrument';
 import { isDecimalSized, quantityName, roundSize } from '../../utils/sizing';
+import { maxTargets, targetShares } from '../../utils/targets';
 import { useCurrencySymbol } from '../../utils/money';
 import type {
   BracketConfig,
@@ -130,6 +131,11 @@ function getErrors(name: string, c: BracketConfig, triedSave: boolean, minPts: n
     if (c.takeProfits[i].points < minPts) errs.push(`TP ${i + 1}: distance is too small`);
     if (!decimal && c.takeProfits[i].size < 1) errs.push(`TP ${i + 1}: size must be at least 1 contract`);
   }
+  if (decimal && c.takeProfits.length > 1) {
+    const shares = targetShares(c.takeProfits);
+    if (shares.reduce((sum, v) => sum + v, 0) > 100.001) errs.push('Targets add up to more than 100% of the order');
+    shares.forEach((v, i) => { if (v <= 0) errs.push(`TP ${i + 1}: share of the order must be above 0%`); });
+  }
   for (const cond of c.conditions) {
     if (cond.trigger.kind === 'tpFilled' && cond.trigger.tpIndex >= c.takeProfits.length) {
       errs.push(`Condition references TP ${cond.trigger.tpIndex + 1} which does not exist`);
@@ -195,6 +201,8 @@ export function BracketSettingsModal() {
 
   if (!isOpen) return null;
 
+  // Decimal sizes with several targets: each takes a percent of the order
+  const shared = decimal && maxTargets(orderContract) > 1 && draft.takeProfits.length > 1;
   const errors = getErrors(name, draft, triedSave, minPts, decimal);
   const targetsSize = draft.takeProfits.reduce((sum, tp) => sum + tp.size, 0);
   const positionSize = decimal || targetsSize === 0 ? orderSize : targetsSize;
@@ -273,6 +281,7 @@ export function BracketSettingsModal() {
                 refPrice={refPrice}
                 valuePerPoint={valuePerPoint}
                 wholeSize={decimal ? orderSize : null}
+                shares={shared ? targetShares(draft.takeProfits) : null}
                 minPts={minPts}
               />
               {draft.takeProfits.length < MAX_TP_LEVELS && (
@@ -435,6 +444,7 @@ function TakeProfitList({
   refPrice,
   valuePerPoint,
   wholeSize,
+  shares,
   minPts,
 }: {
   tps: TakeProfitLevel[];
@@ -445,6 +455,8 @@ function TakeProfitList({
   valuePerPoint: number;
   /** Set when targets have no quantity of their own (non-futures): the size they apply to. */
   wholeSize: number | null;
+  /** Percent of that size per target, when it is split between several. */
+  shares: number[] | null;
   minPts: number;
 }) {
   function updateTP(index: number, updated: TakeProfitLevel) {
@@ -477,7 +489,8 @@ function TakeProfitList({
           unitMode={unitMode}
           tpp={tpp}
           refPrice={refPrice}
-          perPoint={valuePerPoint * (wholeSize ?? tp.size)}
+          perPoint={valuePerPoint * (wholeSize === null ? tp.size : wholeSize * (shares ? shares[i] / 100 : 1))}
+          share={shares ? shares[i] : null}
           hasQuantity={wholeSize === null}
           minPts={minPts}
         />
@@ -496,6 +509,7 @@ function TakeProfitRow({
   refPrice,
   perPoint,
   hasQuantity,
+  share,
   minPts,
 }: {
   tp: TakeProfitLevel;
@@ -507,6 +521,7 @@ function TakeProfitRow({
   refPrice: number;
   perPoint: number;
   hasQuantity: boolean;
+  share: number | null;
   minPts: number;
 }) {
   const sign = useCurrencySymbol();
@@ -531,7 +546,7 @@ function TakeProfitRow({
       <div>
         <div className="flex items-center justify-between" style={{ marginBottom: '6px' }}>
           <span className="text-xs text-(--color-text)">Target {index + 1}</span>
-          {!hasQuantity && removeButton}
+          {!hasQuantity && share === null && removeButton}
         </div>
         <SpinnerInput
           value={displayVal}
@@ -550,6 +565,27 @@ function TakeProfitRow({
           commitOnBlur={money}
         />
       </div>
+
+      {/* Share of the order — decimal sizes split between targets */}
+      {share !== null && (
+        <div>
+          <div className="flex items-center justify-between" style={{ marginBottom: '6px' }}>
+            <span className="text-xs text-(--color-text)">Share of order</span>
+            {removeButton}
+          </div>
+          <SpinnerInput
+            value={+share.toFixed(2)}
+            onChange={(val) => onChange({ ...tp, percent: Math.min(100, Math.max(1, val)) })}
+            min={1}
+            step={5}
+            fullWidth
+            height={34}
+            textAlign="left"
+            suffix="%"
+            commitOnBlur
+          />
+        </div>
+      )}
 
       {/* Quantity field — contracts only */}
       {hasQuantity && (

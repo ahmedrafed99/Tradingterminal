@@ -28,6 +28,14 @@ export function readProfiles(userId: number): CredentialProfile[] {
   return out;
 }
 
+/** Users who saved a login under this profile id. */
+export function usersWithProfile(profileId: string): number[] {
+  const rows = getIdentityDb()
+    .prepare('SELECT user_id FROM broker_credentials WHERE profile_id = ?')
+    .all(profileId) as { user_id: number }[];
+  return rows.map((r) => r.user_id);
+}
+
 export function findProfile(userId: number, profileId: string): CredentialProfile | undefined {
   return readProfiles(userId).find((p) => p.id === profileId);
 }

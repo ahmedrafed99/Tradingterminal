@@ -5,6 +5,7 @@ import { amountForSize, isAmountSized, withAmountSize, type SizeUnit } from '../
 import type { Order } from '../../services/orderService';
 import type { RealtimePosition } from '../../services/realtimeService';
 import type { BracketPreset } from '../../types/bracket';
+import type { DistanceUnit, SizingKind } from '../../utils/bracketUnits';
 import { OrderSide, OrderStatus, OrderType } from '../../types/enums';
 /** Order size a bracket preset asks for. Preset sizes count contracts, so they never set a decimal size. */
 function presetSize(preset: BracketPreset | null | undefined, contract: Contract | null): { orderSize?: number } {
@@ -56,6 +57,9 @@ export interface OrderPanelState {
   /** The user's own quick-size buttons, by list (utils/quickSizes); a missing list uses the defaults. */
   quickSizes: Record<string, number[]>;
   setQuickSizes: (key: string, sizes: number[] | null) => void;
+  /** Unit the bracket summary shows distances in, for each kind of sizing (utils/bracketUnits). */
+  bracketUnits: Partial<Record<SizingKind, DistanceUnit>>;
+  setBracketUnit: (kind: SizingKind, unit: DistanceUnit) => void;
   previewEnabled: boolean;
   previewSide: OrderSide;
   previewHideEntry: boolean;
@@ -237,6 +241,8 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
       else delete quickSizes[key];
       return { quickSizes };
     }),
+  bracketUnits: {},
+  setBracketUnit: (kind, unit) => set((s) => ({ bracketUnits: { ...s.bracketUnits, [kind]: unit } })),
   previewEnabled: false,
   previewSide: OrderSide.Buy,
   previewHideEntry: false,

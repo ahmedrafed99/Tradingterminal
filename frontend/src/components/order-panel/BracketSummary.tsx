@@ -3,18 +3,22 @@ import { useShallow } from 'zustand/react/shallow';
 import { Z, SHADOW } from '../../constants/layout';
 import { useStore } from '../../store/useStore';
 import { SECTION_LABEL, optionState } from '../../constants/styles';
-import type { ConditionAction, TakeProfitLevel } from '../../types/bracket';
+import type { ConditionAction } from '../../types/bracket';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { TrashIcon } from '../icons/TrashIcon';
 import { isDecimalSized } from '../../utils/sizing';
+import { maxTargets, targetShares } from '../../utils/targets';
+import { chosenUnit, formatDistance, sizingKind, type DistanceUnit } from '../../utils/bracketUnits';
+import { useCurrencySymbol } from '../../utils/money';
+import { BracketDistance } from './BracketDistance';
 
-function formatAction(action: ConditionAction, _tps: TakeProfitLevel[]): string {
+function formatAction(action: ConditionAction, distance: (points: number) => string): string {
   switch (action.kind) {
     case 'moveSLToBreakeven': return 'SL → BE';
-    case 'moveSLToPrice': return `SL → +${action.points}pt`;
+    case 'moveSLToPrice': return `SL → +${distance(action.points)}`;
     case 'moveSLToTP': return `SL → TP${action.tpIndex + 1}`;
     case 'cancelRemainingTPs': return 'Cancel TPs';
-    case 'customOffset': return `SL → +${action.points}pt`;
+    case 'customOffset': return `SL → +${distance(action.points)}`;
   }
 }
 
@@ -22,6 +26,7 @@ export function BracketSummary() {
   const {
     bracketPresets, activePresetId, suspendedPresetId, setActivePresetId, setEditingPresetId,
     deletePreset, draftSlPoints, draftTpPoints, orderContract,
+    orderSize, orderType, limitPrice, lastPrice, bracketUnits, setBracketUnit,
   } = useStore(useShallow((s) => ({
     bracketPresets: s.bracketPresets,
     activePresetId: s.activePresetId,
@@ -32,7 +37,19 @@ export function BracketSummary() {
     draftSlPoints: s.draftSlPoints,
     draftTpPoints: s.draftTpPoints,
     orderContract: s.orderContract,
+    orderSize: s.orderSize,
+    orderType: s.orderType,
+    limitPrice: s.limitPrice,
+    lastPrice: s.lastPrice,
+    bracketUnits: s.bracketUnits,
+    setBracketUnit: s.setBracketUnit,
   })));
+  const currencySign = useCurrencySymbol();
+  const unit = chosenUnit(bracketUnits, orderContract);
+  const context = { contract: orderContract, price: (orderType === 'limit' ? limitPrice : null) ?? lastPrice, currencySign };
+  const pickUnit = (u: DistanceUnit) => setBracketUnit(sizingKind(orderContract), u);
+  // Rules apply to the whole order
+  const ruleDistance = (points: number) => formatDistance(points, unit, orderSize, context) ?? `${points}pt`;
 
   const activePreset = bracketPresets.find((p) => p.id === activePresetId) ?? null;
   // Show suspended preset config (dimmed) so layout doesn't shift when position opens
@@ -154,11 +171,19 @@ export function BracketSummary() {
             return (
               <div className="flex justify-between">
                 <span className="text-(--color-text-muted)">SL</span>
-                <span className={slPts > 0 ? (isDraft ? 'text-(--color-sell)' : 'text-(--color-btn-sell-hover)') : 'text-(--color-text-dim)'}>
-                  {slPts > 0
-                    ? `${slPts}pt ${config.stopLoss.type === 'TrailingStop' ? '(Trail)' : ''}${isDraft ? ' *' : ''}`
-                    : 'Off'}
-                </span>
+                {slPts > 0 ? (
+                  <BracketDistance
+                    points={slPts}
+                    size={orderSize}
+                    unit={unit}
+                    context={context}
+                    onPickUnit={pickUnit}
+                    className={isDraft ? 'text-(--color-sell)' : 'text-(--color-btn-sell-hover)'}
+                    suffix={`${config.stopLoss.type === 'TrailingStop' ? ' (Trail)' : ''}${isDraft ? ' *' : ''}`}
+                  />
+                ) : (
+                  <span className="text-(--color-text-dim)">Off</span>
+                )}
               </div>
             );
           })()}
@@ -170,15 +195,24 @@ export function BracketSummary() {
               <span className="text-(--color-text-dim)">Off</span>
             </div>
           ) : (
-            config.takeProfits.map((tp, i) => {
+            config.takeProfits.slice(0, maxTargets(orderContract)).map((tp, i, shown) => {
               const tpPts = draftTpPoints[i] ?? tp.points;
               const isDraft = draftTpPoints[i] != null;
+              const decimal = isDecimalSized(orderContract);
+              const share = shown.length > 1 ? targetShares(shown)[i] : 100;
+              const part = !decimal ? ` / ${tp.size}ct` : shown.length > 1 ? ` / ${+share.toFixed(1)}%` : '';
               return (
                 <div key={tp.id} className="flex justify-between">
                   <span className="text-(--color-text-muted)">TP{i + 1}</span>
-                  <span className={isDraft ? 'text-(--color-buy)' : 'text-(--color-btn-buy-hover)'}>
-                    {tpPts}pt{isDecimalSized(orderContract) ? '' : ` / ${tp.size}ct`}{isDraft ? ' *' : ''}
-                  </span>
+                  <BracketDistance
+                    points={tpPts}
+                    size={decimal ? (orderSize * share) / 100 : tp.size}
+                    unit={unit}
+                    context={context}
+                    onPickUnit={pickUnit}
+                    className={isDraft ? 'text-(--color-buy)' : 'text-(--color-btn-buy-hover)'}
+                    suffix={`${part}${isDraft ? ' *' : ''}`}
+                  />
                 </div>
               );
             })
@@ -190,9 +224,9 @@ export function BracketSummary() {
               <span className="text-(--color-text-muted)">
                 {cond.trigger.kind === 'tpFilled'
                   ? `TP${cond.trigger.tpIndex + 1} hit`
-                  : `+${cond.trigger.points} pts profit`}
+                  : `+${ruleDistance(cond.trigger.points)} profit`}
               </span>
-              <span className="text-(--color-accent-text)">{formatAction(cond.action, config.takeProfits)}</span>
+              <span className="text-(--color-accent-text)">{formatAction(cond.action, ruleDistance)}</span>
             </div>
           ))}
         </div>

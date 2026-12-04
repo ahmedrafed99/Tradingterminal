@@ -117,6 +117,7 @@ switch is also hidden for a cTrader symbol whose currency can't be converted (ti
 
 ### `BracketSummary`
 - Preset dropdown (no chevron arrow) + read-only config summary (SL, TPs, conditions)
+- **Distance units**: clicking an SL or TP value opens a list (money / pt / %) with the value in each (`BracketDistance`, `utils/bracketUnits`). The pick applies to all rows, condition rules included, and is remembered per sizing kind (`bracketUnits` in the store). Default: money for coins (`quantityUnit: 'units'`), pt for futures and lots. Money follows the order size (a target's share of it; a futures target's contracts); % is of the limit price, else the last price. A unit that can't be worked out is greyed in the list and the row falls back to pt
 - Dropdown styled like timeframe selector: `bg-black border-(--color-border) rounded-lg`, items `rounded-md`, selected item `text-(--color-warning) bg-(--color-hover-row)`, hover `bg-(--color-hover-soft)`
 - SL values: `text-(--color-btn-sell-hover)` (draft: `text-(--color-sell)`), TP values: `text-(--color-btn-buy-hover)` (draft: `text-(--color-buy)`), conditions: `text-(--color-accent-text)`
 - Plus icon opens new preset; hover reveals edit (pencil) and delete (trash) icons per preset

@@ -1,3 +1,4 @@
+import { isDecimalSized } from '../../utils/sizing';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
@@ -462,6 +463,9 @@ export function OrderPanel() {
               } else {
                 useStore.setState({ previewEnabled: false, previewHideEntry: false, draftSlPoints: null, draftTpPoints: [] });
               }
+            } else if (isDecimalSized(contract) && (resolvePreviewConfig()?.takeProfits.length ?? 0) > 1) {
+              // Several targets on a decimal size: the server places them at their final prices
+              useStore.setState({ previewEnabled: false, previewHideEntry: false, draftSlPoints: null, draftTpPoints: [] });
             } else {
               // Normal bracket order: prices come from preset + draft adjustments.
               // resolvePreviewConfig merges draftSlPoints/draftTpPoints with preset.
@@ -640,7 +644,7 @@ export function OrderPanel() {
             if (existingPrice != null) {
               // Order exists — preserve whichever price is already in the store.
               effectiveLimitPrice = existingPrice;
-            } else if (bi?.tpPrices[0] != null) {
+            } else if (bi?.tpPrices[0] != null && (bi.tpPrices.length === 1 || order.limitPrice == null)) {
               // New order — use current bracket's TP price.
               effectiveLimitPrice = bi.tpPrices[0];
             }
