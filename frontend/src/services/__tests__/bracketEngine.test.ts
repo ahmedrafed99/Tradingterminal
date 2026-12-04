@@ -17,6 +17,9 @@ vi.mock('../orderService', () => ({
   },
 }));
 
+// Sounds need a browser
+vi.mock('../audioService', () => ({ audioService: { play: vi.fn() } }));
+
 vi.mock('../../utils/toast', () => ({
   showToast: vi.fn(),
   errorMessage: (err: unknown) => (err instanceof Error ? err.message : String(err)),
@@ -316,7 +319,7 @@ describe('SL fill cancels TPs', () => {
     }));
 
     // TP should be cancelled
-    expect(cancelOrder).toHaveBeenCalledWith(100, tpOrderId);
+    expect(cancelOrder).toHaveBeenCalledWith('100', tpOrderId);
   });
 });
 
@@ -556,7 +559,7 @@ describe('native SL discovery', () => {
     }));
 
     expect(modifyOrder).toHaveBeenCalledWith(
-      expect.objectContaining({ orderId: 888, size: 2 }),
+      expect.objectContaining({ orderId: '888', size: 2 }),
     );
   });
 
