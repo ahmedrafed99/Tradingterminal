@@ -99,6 +99,12 @@ interface CellRect {
   rightZoneW: number;
 }
 
+/** Pending look: awaiting broker confirmation. */
+const PENDING_ALPHA = 0.5;
+const PENDING_DASH = [3, 3];
+const SPINNER_PERIOD_MS = 900;
+const SPINNER_RADIUS = 5;
+
 const DRAG_THRESHOLD_PX = 4;
 const CELL_HEIGHT = 20;
 const CELL_PAD_H = 8;
@@ -124,11 +130,12 @@ function _cursorStyleEl(): HTMLStyleElement {
   }
   return styleElement;
 }
-function applyCursorOverride(cursor: 'grab' | 'grabbing' | 'pointer'): void {
+type OverrideCursor = 'grab' | 'grabbing' | 'pointer' | 'not-allowed';
+function applyCursorOverride(cursor: OverrideCursor): void {
   _cursorRefs++;
   _cursorStyleEl().textContent = `.tv-lightweight-charts canvas{cursor:${cursor} !important}`;
 }
-function updateCursorOverride(cursor: 'grab' | 'grabbing' | 'pointer'): void {
+function updateCursorOverride(cursor: OverrideCursor): void {
   if (_cursorRefs > 0) _cursorStyleEl().textContent = `.tv-lightweight-charts canvas{cursor:${cursor} !important}`;
 }
 function removeCursorOverride(): void {
@@ -167,6 +174,38 @@ function brighten(color: string, factor = 1.25): string {
   } catch { /* keep original */ }
   _brightenCache.set(cacheKey, out);
   return out;
+}
+
+/** The pending colour as an opaque one, for the price-scale tag. */
+function faded(color: string): string {
+  const cacheKey = `faded|${color}`;
+  const cached = _brightenCache.get(cacheKey);
+  if (cached) return cached;
+  let out = color;
+  const ctx = _measureCtx();
+  ctx.save();
+  ctx.fillStyle = COLOR_BG;
+  ctx.fillRect(0, 0, 1, 1);
+  ctx.globalAlpha = PENDING_ALPHA;
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  out = `rgb(${r},${g},${b})`;
+  ctx.restore();
+  _brightenCache.set(cacheKey, out);
+  return out;
+}
+
+function drawSpinner(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string): void {
+  const start = ((performance.now() % SPINNER_PERIOD_MS) / SPINNER_PERIOD_MS) * Math.PI * 2;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, cy, SPINNER_RADIUS, start, start + Math.PI * 1.5);
+  ctx.stroke();
+  ctx.restore();
 }
 
 // ── Renderer ─────────────────────────────────────────────────────────
@@ -257,7 +296,10 @@ class PriceLevelLineRenderer implements IPrimitivePaneRenderer {
   private _lineWidth: number;
   private _lineStyle: 'solid' | 'dashed';
 
-  constructor(y: number | null, plotWidth: number, lineColor: string, lineWidth: number, lineStyle: 'solid' | 'dashed') {
+  private _pending: boolean;
+
+  constructor(y: number | null, plotWidth: number, lineColor: string, lineWidth: number, lineStyle: 'solid' | 'dashed', pending: boolean) {
+    this._pending = pending;
     this._y = y;
     this._plotWidth = plotWidth;
     this._lineColor = lineColor;
@@ -273,7 +315,10 @@ class PriceLevelLineRenderer implements IPrimitivePaneRenderer {
       ctx.save();
       ctx.strokeStyle = this._lineColor;
       ctx.lineWidth = this._lineWidth;
-      if (this._lineStyle === 'dashed') ctx.setLineDash([4, 4]);
+      if (this._pending) {
+        ctx.globalAlpha = PENDING_ALPHA;
+        ctx.setLineDash(PENDING_DASH);
+      } else if (this._lineStyle === 'dashed') ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.moveTo(0, yCoord);
       ctx.lineTo(plotWidth, yCoord);
@@ -291,6 +336,7 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
   private _hoveredZone: 'left' | 'right' | null;
   private _cellAnimations: Map<string, CellAnimation>;
   private _frame: LabelFrame;
+  private _pending: boolean;
 
   constructor(
     y: number | null,
@@ -300,7 +346,9 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
     hoveredZone: 'left' | 'right' | null,
     cellAnimations: Map<string, CellAnimation>,
     frame: LabelFrame,
+    pending: boolean,
   ) {
+    this._pending = pending;
     this._y = y;
     this._cellRects = cellRects;
     this._cells = cells;
@@ -321,7 +369,13 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
       for (let i = 0; i < this._cellRects.length; i++) {
         const cr = this._cellRects[i];
         const cell = this._cells[cr.key];
-        const isHover = cr.key === this._hoveredKey;
+        const isHover = !this._pending && cr.key === this._hoveredKey;
+        if (this._pending) {
+          // Opaque backing, so the line doesn't show through the faded cell
+          ctx.fillStyle = COLOR_BG;
+          ctx.fillRect(cr.x, cr.y, cr.w, cr.h);
+          ctx.globalAlpha = PENDING_ALPHA;
+        }
         const bg = isHover ? (cell.hoverBg ?? brighten(cell.bg, 1.25)) : cell.bg;
 
         const anim = this._cellAnimations.get(cr.key);
@@ -343,12 +397,19 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
           ctx.globalAlpha = (1 - animEased) * 0.55;
           ctx.fillStyle = anim.flashColor;
           ctx.fillRect(cr.x, cr.y, cr.w, cr.h);
-          ctx.globalAlpha = 1;
+          ctx.globalAlpha = this._pending ? PENDING_ALPHA : 1;
         }
 
         if (i > 0) {
           ctx.fillStyle = this._frame.divider;
           ctx.fillRect(cr.x, cr.y, 1, cr.h); // 1px separator
+        }
+
+        // Only the fills fade: text and spinner stay solid so they read clearly
+        ctx.globalAlpha = 1;
+        if (this._pending && cr.key === 'close') {
+          drawSpinner(ctx, cr.x + cr.w / 2, cr.y + cr.h / 2, cell.color);
+          continue;
         }
 
         // Left zone
@@ -403,6 +464,7 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
           if (zoneHot) ctx.font = FONT;
         }
       }
+      ctx.globalAlpha = 1;
       if (this._frame.border) {
         const first = this._cellRects[0];
         const last = this._cellRects[this._cellRects.length - 1];
@@ -425,7 +487,10 @@ class PriceLevelLinePaneView implements IPrimitivePaneView {
   private _lineWidth = 1;
   private _lineStyle: 'solid' | 'dashed' = 'solid';
 
-  update(y: number | null, plotWidth: number, lineColor: string, lineWidth: number, lineStyle: 'solid' | 'dashed'): void {
+  private _pending = false;
+
+  update(y: number | null, plotWidth: number, lineColor: string, lineWidth: number, lineStyle: 'solid' | 'dashed', pending: boolean): void {
+    this._pending = pending;
     this._y = y;
     this._plotWidth = plotWidth;
     this._lineColor = lineColor;
@@ -434,7 +499,7 @@ class PriceLevelLinePaneView implements IPrimitivePaneView {
   }
 
   renderer(): IPrimitivePaneRenderer {
-    return new PriceLevelLineRenderer(this._y, this._plotWidth, this._lineColor, this._lineWidth, this._lineStyle);
+    return new PriceLevelLineRenderer(this._y, this._plotWidth, this._lineColor, this._lineWidth, this._lineStyle, this._pending);
   }
 
   zOrder(): PrimitivePaneViewZOrder { return this._zOrder; }
@@ -448,6 +513,7 @@ class PriceLevelCellsPaneView implements IPrimitivePaneView {
   private _hoveredZone: 'left' | 'right' | null = null;
   private _cellAnimations: Map<string, CellAnimation> = new Map();
   private _frame: LabelFrame = { border: null, divider: COLOR_LABEL_TEXT };
+  private _pending = false;
 
   update(
     y: number | null,
@@ -457,7 +523,9 @@ class PriceLevelCellsPaneView implements IPrimitivePaneView {
     hoveredZone: 'left' | 'right' | null,
     cellAnimations: Map<string, CellAnimation>,
     frame: LabelFrame,
+    pending: boolean,
   ): void {
+    this._pending = pending;
     this._y = y;
     this._cellRects = cellRects;
     this._cells = cells;
@@ -468,7 +536,7 @@ class PriceLevelCellsPaneView implements IPrimitivePaneView {
   }
 
   renderer(): IPrimitivePaneRenderer {
-    return new PriceLevelCellsRenderer(this._y, this._cellRects, this._cells, this._hoveredKey, this._hoveredZone, this._cellAnimations, this._frame);
+    return new PriceLevelCellsRenderer(this._y, this._cellRects, this._cells, this._hoveredKey, this._hoveredZone, this._cellAnimations, this._frame, this._pending);
   }
 
   zOrder(): PrimitivePaneViewZOrder { return 'top'; }
@@ -535,6 +603,11 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
   private _cellAnimations = new Map<string, CellAnimation>();
   private _animRafId: number | null = null;
 
+  // Awaiting broker confirmation
+  private _locked = false;
+  private _pendingShown = false;
+  private _spinRafId: number | null = null;
+
   /** When false, paneViews() returns empty — used to exclude lines from screenshots */
   visible = true;
 
@@ -577,6 +650,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
     if (this._cursorActive) { removeCursorOverride(); this._cursorActive = false; }
     this._removeWindowListeners();
     if (this._animRafId !== null) { cancelAnimationFrame(this._animRafId); this._animRafId = null; }
+    this._stopSpinner();
     this._series = null;
     this._chart = null;
     this._chartEl = null;
@@ -592,7 +666,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
 
   private _syncCoordinator(): void {
     if (!this._coordinator || !this._priceLabelVisible) return;
-    const labelBg = this._priceLabelColor ?? this._lineColor;
+    const labelBg = this._axisColor();
     this._coordinator.registerAxisLabel(
       this._coordinatorId,
       this._price,
@@ -600,6 +674,36 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
       this._price.toFixed(this._decimals),
       contrastText(labelBg, COLOR_BG),
     );
+  }
+
+  private _axisColor(): string {
+    const color = this._priceLabelColor ?? this._lineColor;
+    return this._pendingShown ? faded(color) : color;
+  }
+
+  /**
+   * `locked`: a request for this line is in flight, so it can't be clicked or dragged.
+   * `shown`: the wait is long enough to fade the line and spin.
+   */
+  setPending(locked: boolean, shown: boolean): void {
+    if (locked === this._locked && shown === this._pendingShown) return;
+    this._locked = locked;
+    this._pendingShown = shown;
+    this._stopSpinner();
+    if (shown) {
+      const spin = () => {
+        this._requestUpdate?.();
+        this._spinRafId = requestAnimationFrame(spin);
+      };
+      this._spinRafId = requestAnimationFrame(spin);
+    }
+    if (this._cursorActive) updateCursorOverride(locked ? 'not-allowed' : 'grab');
+    this._syncCoordinator();
+    this._requestUpdate?.();
+  }
+
+  private _stopSpinner(): void {
+    if (this._spinRafId !== null) { cancelAnimationFrame(this._spinRafId); this._spinRafId = null; }
   }
 
   /** Attach DOM listeners to chart container for hit-test/drag/hover. */
@@ -720,8 +824,8 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
 
     this._cellRects = (yCoord === null) ? [] : this._computeCellRects(yCoord, plotWidth);
 
-    this._lineView.update(yCoord, plotWidth, this._lineColor, this._lineWidth, this._lineStyle);
-    this._cellsView.update(yCoord, this._cellRects, this._cells, this._hoveredKey, this._hoveredZone, this._cellAnimations, this._frame);
+    this._lineView.update(yCoord, plotWidth, this._lineColor, this._lineWidth, this._lineStyle, this._pendingShown);
+    this._cellsView.update(yCoord, this._cellRects, this._cells, this._hoveredKey, this._hoveredZone, this._cellAnimations, this._frame, this._pendingShown);
     return this._paneViewsArr;
   }
 
@@ -730,7 +834,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
     if (!this._priceLabelVisible || !this._series) return [];
     const yCoord = this._series.priceToCoordinate(this._price);
     if (yCoord === null) return [];
-    const labelBg = this._priceLabelColor ?? this._lineColor;
+    const labelBg = this._axisColor();
     return [new PriceLevelAxisView(
       yCoord,
       this._price.toFixed(this._decimals),
@@ -837,7 +941,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
       if (hit) {
         const cell = this._cells[hit];
         const isClickable = !!(cell.onClick || cell.leftClick || cell.rightClick || cell.leftText || cell.rightText);
-        const cursor = isClickable ? 'pointer' : 'grab';
+        const cursor = this._locked ? 'not-allowed' : isClickable ? 'pointer' : 'grab';
         if (!this._cursorActive) { applyCursorOverride(cursor); this._cursorActive = true; }
         else { updateCursorOverride(cursor); }
       } else if (this._cursorActive) {
@@ -871,6 +975,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
+    if (this._locked) return;
     this._chart?.applyOptions({ handleScroll: false, handleScale: false });
     // onDragStart is deferred to _onWindowMove so it only fires when drag is confirmed.
     if (this._cursorActive) updateCursorOverride('grabbing');

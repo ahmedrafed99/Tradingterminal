@@ -399,8 +399,20 @@ function buildDragCallbacks(
     refs.isDragging.current = false;
     refs.draggingKey.current = null;
 
+    // Keep the line where it was dropped while the broker confirms
+    const movePrice = (price: number) => {
+      const current = useStore.getState().openOrders.find((o) => o.id === order.id);
+      if (!current) return; // filled or cancelled meanwhile
+      useStore.getState().upsertOrder({
+        ...current,
+        ...(order.type === OrderType.Limit ? { limitPrice: price } : { stopPrice: price }),
+      });
+    };
+    movePrice(snapped);
+
     orderService.modifyOrder(params).catch((err) => {
       showToast('error', 'Order modification failed', errorMessage(err));
+      movePrice(originalPrice);
       const revertEntry = refs.orderEntries.current.find((e) => e.key === key);
       if (revertEntry) {
         const st = useStore.getState();
@@ -421,10 +433,7 @@ function buildDragCallbacks(
         revertEntry.price = originalPrice;
         refs.updateOverlay.current();
       }
-      if (prevBi) {
-        useStore.getState().setPendingBracketInfo(prevBi);
-        useStore.getState().upsertOrder({ ...order, limitPrice: originalPrice });
-      }
+      if (prevBi) useStore.getState().setPendingBracketInfo(prevBi);
       if (wasHideEntry) {
         refs.previewPrices.current[0] = originalPrice;
         useStore.getState().setLimitPrice(originalPrice);

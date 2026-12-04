@@ -17,6 +17,15 @@ import { isDecimalSized } from '../../../utils/sizing';
 // Guard against double-clicks firing two place calls before the optimistic remove re-renders.
 const _trailTogglingIds = new Set<string>();
 
+/** Cancels bracket legs, removing each once confirmed (a refusal means it's already gone with its entry). */
+function cancelLegs(accountId: string, legs: Order[]): void {
+  for (const leg of legs) {
+    orderService.cancelOrder(accountId, leg.id)
+      .catch(() => {})
+      .finally(() => useStore.getState().removeOrder(leg.id));
+  }
+}
+
 interface Position {
   accountId: string;
   contractId: string;
@@ -269,11 +278,10 @@ export function buildOrderLabels(
     function handleCancel(): void {
       const acct = useStore.getState().activeAccountId;
       if (!acct) return;
-      useStore.getState().removeOrder(cancelOrder.id);
-      orderService.cancelOrder(acct, cancelOrder.id).catch((err) => {
-        useStore.getState().upsertOrder(cancelOrder);
-        showToast('error', 'Failed to cancel order', errorMessage(err));
-      });
+      // The line stays (shown as pending) until the broker confirms the cancel
+      orderService.cancelOrder(acct, cancelOrder.id)
+        .then(() => useStore.getState().removeOrder(cancelOrder.id))
+        .catch((err) => showToast('error', 'Failed to cancel order', errorMessage(err)));
       if (cancelOrder.status === OrderStatus.Suspended) {
         bracketEngine.handleLegCancel(cls.isSl, cls.tpIndex);
       } else if (cls.isEntry) {
@@ -300,10 +308,7 @@ export function buildOrderLabels(
           st.setPendingEntryOrderId(null);
           useStore.setState({ previewEnabled: false, previewHideEntry: false, draftSlPoints: null, draftTpPoints: [] });
           bracketEngine.clearSession();
-          for (const leg of bracketLegs) {
-            st.removeOrder(leg.id);
-            orderService.cancelOrder(acct, leg.id).catch(() => {});
-          }
+          cancelLegs(acct, bracketLegs);
         } else if (!isCancellingCurrentEntry) {
           // Cancel only the other bracket's legs (those not matching pendingBracketInfo)
           const bracketLegs = st.openOrders.filter(
@@ -311,10 +316,7 @@ export function buildOrderLabels(
               String(o.contractId) === String(cancelOrder.contractId) &&
               !legMatchesBi(o),
           );
-          for (const leg of bracketLegs) {
-            st.removeOrder(leg.id);
-            orderService.cancelOrder(acct, leg.id).catch(() => {});
-          }
+          cancelLegs(acct, bracketLegs);
         }
       }
     }

@@ -48,6 +48,7 @@ import { GoToModal } from './GoToModal';
 import { useQuickOrder } from './hooks/useQuickOrder';
 import { useOrderLines } from './hooks/useOrderLines';
 import { useOverlayLabels } from './hooks/useOverlayLabels';
+import { usePendingOrderLines } from './hooks/usePendingOrderLines';
 import { useConditionLines } from './hooks/useConditionLines';
 import { useNewsEvents } from './hooks/useNewsEvents';
 import { useFpsCounter } from './hooks/useFpsCounter';
@@ -434,6 +435,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   useQuickOrder(refs, tradeContract, timeframe, isOrderChart);
   useOrderLines(refs, tradeContract, isOrderChart);
   useOverlayLabels(refs, tradeContract, isOrderChart);
+  usePendingOrderLines(refs, tradeContract, isOrderChart);
   useConditionLines(refs, tradeContract, timeframe);
   usePriceLimitLines(refs, tradeContract, chartId, loading);
   useRiskGuardLine(refs, tradeContract, chartId);

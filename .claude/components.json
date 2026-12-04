@@ -879,6 +879,17 @@
       "notes": "Global max-loss safeguard: monitors ALL open positions across all instruments and accounts via quote ticks. Triggered set (accountId:contractId) prevents double-fire; added synchronously before await. Re-arms on closePosition failure. Chart line shows guard price for active account + chart contract. Guard price = averagePrice ∓ (maxLoss / size / tickValue * tickSize). Non-dismissible red toast on trigger."
     },
     {
+      "name": "PendingOrderState",
+      "keywords": ["pending order", "unconfirmed", "confirmation", "faded order line", "spinner", "slow broker", "order modification delay"],
+      "files": [
+        "frontend/src/services/pendingOrders.ts",
+        "frontend/src/components/chart/hooks/usePendingOrderLines.ts",
+        "frontend/src/components/chart/primitives/PriceLevelPrimitive.ts",
+        "frontend/src/services/orderService.ts"
+      ],
+      "notes": "orderService wraps place/modify/cancel/trail-toggle in trackPlacement/trackOrderChange. Lines lock at once and look pending after 300ms. Cancelled lines are removed only after confirmation. Docs: docs/shared/chart-trading/ → Unconfirmed Orders."
+    },
+    {
       "name": "QuickOrder",
       "keywords": ["quick order", "quick buy", "quick sell", "plus button", "size cell", "drag to order", "limit order", "canvas label", "crosshair order", "order primitive"],
       "files": [

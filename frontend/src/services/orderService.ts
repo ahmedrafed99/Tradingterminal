@@ -3,6 +3,7 @@ import { retryAsync } from '../utils/retry';
 import { OrderType, OrderSide, OrderStatus } from '../types/enums';
 import * as copyTracker from './copyTracker';
 import { metricCollector } from './monitor/metricCollector';
+import { trackOrderChange, trackPlacement } from './pendingOrders';
 
 export interface Order {
   id: string;
@@ -72,11 +73,11 @@ export const orderService = {
     const startTime = performance.now();
     let ok = true;
     try {
-      const result = await retryAsync(async () => {
+      const result = await trackPlacement(params, () => retryAsync(async () => {
         const res = await api.post<GatewayResponse & { orderId: number | string }>('/orders/place', params);
         assertSuccess(res.data);
         return { orderId: String(res.data.orderId) };
-      });
+      }));
       copyTracker.onPlaceOrder(params.accountId, params, result.orderId);
       return result;
     } catch (e) { ok = false; throw e; }
@@ -87,10 +88,10 @@ export const orderService = {
     const startTime = performance.now();
     let ok = true;
     try {
-      await retryAsync(async () => {
+      await trackOrderChange(orderId, () => retryAsync(async () => {
         const res = await api.post<GatewayResponse>('/orders/cancel', { accountId, orderId });
         assertSuccess(res.data);
-      });
+      }));
       copyTracker.onCancelOrder(accountId, orderId);
     } catch (e) { ok = false; throw e; }
     finally { metricCollector.onApiCall('POST', '/orders/cancel', performance.now() - startTime, ok); }
@@ -100,10 +101,10 @@ export const orderService = {
     const startTime = performance.now();
     let ok = true;
     try {
-      await retryAsync(async () => {
+      await trackOrderChange(params.orderId, () => retryAsync(async () => {
         const res = await api.patch<GatewayResponse>('/orders/modify', params);
         assertSuccess(res.data);
-      });
+      }));
       copyTracker.onModifyOrder(params.accountId, params.orderId, params);
     } catch (e) { ok = false; throw e; }
     finally { metricCollector.onApiCall('PATCH', '/orders/modify', performance.now() - startTime, ok); }
@@ -114,7 +115,8 @@ export const orderService = {
     let ok = true;
     try {
       // No retryAsync — place-first ordering means a timeout retry could land two new orders.
-      const res = await api.post<GatewayResponse & { orderId: number | string }>('/orders/trail-toggle', params);
+      const res = await trackOrderChange(params.orderId, () =>
+        api.post<GatewayResponse & { orderId: number | string }>('/orders/trail-toggle', params));
       assertSuccess(res.data);
       return { orderId: String(res.data.orderId) };
     } catch (e) { ok = false; throw e; }

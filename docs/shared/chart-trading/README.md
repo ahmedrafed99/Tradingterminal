@@ -29,6 +29,20 @@ All interactive trading features rendered directly on the chart canvas — order
 
 ---
 
+## Unconfirmed Orders (pending look)
+
+While a place, modify, cancel or trail toggle waits for the broker (every broker, every call site), the chart shows it:
+
+- Line, labels and price tag at half strength, line finely dashed, spinner in place of the ✕.
+- Appears only after 300 ms, so quick confirmations look unchanged.
+- Dragging and clicking that line are blocked from the start of the request (`not-allowed` cursor).
+- A new resting order gets a placeholder line until it shows up (dropped after 5 s at the latest).
+- A cancelled line stays until the broker confirms. A refused change snaps back and shows the error.
+
+`services/pendingOrders.ts` tracks requests (called by `orderService`); `hooks/usePendingOrderLines.ts` draws them via `PriceLevelPrimitive.setPending`.
+
+---
+
 ## Plus Button (Quick Limit Order)
 
 One-click limit order button attached to the left side of the crosshair price label on the right price scale.
@@ -53,6 +67,7 @@ One-click limit order button attached to the left side of the crosshair price la
                        [Sell Limit 1][+]|24,891.00|
 ```
 
+- **Click / drag**: the "Buy Limit" / "Sell Limit" text and the "+" both place the order on click, or move its price when dragged (then click either to confirm). The size cell only changes the size (− / +)
 - **"+" button**: 20x20px, SVG circled-plus icon (16px, `stroke: var(--color-text)`), initial `background: var(--color-border)`, `border-radius: 2px`. Height matches all price-scale axis labels (CrosshairLabelPrimitive, PriceLevelLine `_axisEl`) which are all 20px tall.
 - **"+" hover state**: `background: var(--color-text-dim)`, border radius changes to `0 2px 2px 0` (rounds only right side)
 - **Label text cell**: `background: #cac9cb`, `color: #000` (matches live order labels without a position)

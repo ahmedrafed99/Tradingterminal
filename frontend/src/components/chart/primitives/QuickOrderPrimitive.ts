@@ -554,10 +554,7 @@ export class QuickOrderPrimitive implements ISeriesPrimitive<Time> {
       return;
     }
 
-    // Label cell — no action on click
-    if (hit === 'label') return;
-
-    // Plus cell — start drag/click sequence
+    // Label and plus cells — start drag/click sequence
     this._chart?.applyOptions({ handleScroll: false, handleScale: false });
     if (this._cursorActive) updateCursor('grabbing');
     this._dragArmed = true;
