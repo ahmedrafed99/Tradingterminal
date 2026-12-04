@@ -15,7 +15,7 @@ import { QuickOrderPrimitive } from '../primitives/QuickOrderPrimitive';
 import type { ChartRefs } from './types';
 import { BUY_COLOR, SELL_COLOR, SELL_TEXT, BUY_TEXT } from './labelUtils';
 import { currencySymbol } from '../../../utils/money';
-import { amountProblem } from '../../../utils/amountSizing';
+import { AMOUNT_STEP, amountForSize, amountProblem, atLimitPrice, isAmountSized } from '../../../utils/amountSizing';
 
 export function useQuickOrder(
   refs: ChartRefs,
@@ -35,11 +35,6 @@ export function useQuickOrder(
     series.attachPrimitive(primitive);
     primitive.setChartElement(container);
 
-    // Set initial order size
-    const initSt = useStore.getState();
-    primitive.setSizing(sizingFor(contract));
-    primitive.setOrderSize(initSt.orderSize, getPresetMaxSize());
-
     let snappedPrice: number | null = null;
     let lastCrosshairTime: unknown = null;
     let lastValidTime: unknown = null;
@@ -57,6 +52,46 @@ export function useQuickOrder(
       return preset.config.takeProfits.reduce((sum, tp) => sum + tp.size, 0);
     }
 
+    /** The order as it would be placed at the hovered price. */
+    function quickState() {
+      const st = useStore.getState();
+      return snappedPrice == null ? st : atLimitPrice(st, snappedPrice);
+    }
+
+    /** The next amount or quantity one − / + click away, or null when out of range. */
+    function steppedSize(delta: 1 | -1): number | null {
+      const st = quickState();
+      const sizing = sizingFor(contract);
+      if (isAmountSized(st)) {
+        const amount = Number(((st.orderAmount ?? 0) + delta * AMOUNT_STEP).toFixed(2));
+        const smallest = amountForSize(st, sizing.min) ?? 0;
+        const largest = amountForSize(st, sizing.max) ?? Infinity;
+        return amount > 0 && (delta === 1 ? amount <= largest : amount >= smallest) ? amount : null;
+      }
+      const size = roundSize(st.orderSize + delta * sizing.step);
+      const max = getPresetMaxSize();
+      if (delta === -1 && size < sizing.min) return null;
+      if (delta === 1 && max != null && size > max) return null;
+      return size;
+    }
+
+    function refreshSizeCell() {
+      const st = useStore.getState();
+      primitive.setSizeCell({
+        text: isAmountSized(st)
+          ? `${currencySymbol()}${(st.orderAmount ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+          : String(st.orderSize),
+        canDecrease: steppedSize(-1) != null,
+        canIncrease: steppedSize(1) != null,
+      });
+    }
+
+    refreshSizeCell();
+    const unsubscribeSize = useStore.subscribe((st, prev) => {
+      if (st.orderSize !== prev.orderSize || st.orderAmount !== prev.orderAmount
+        || st.sizeUnit !== prev.sizeUnit || st.activePresetId !== prev.activePresetId) refreshSizeCell();
+    });
+
     function removePreviewLines() {
       hoverPreviewLines.forEach((l) => series!.detachPrimitive(l));
       hoverPreviewLines = [];
@@ -65,7 +100,7 @@ export function useQuickOrder(
     function createPreviewLines() {
       removePreviewLines();
       if (snappedPrice == null) return;
-      const st = useStore.getState();
+      const st = quickState();
       const activePreset = st.bracketPresets.find((p) => p.id === st.activePresetId);
       if (!activePreset) return;
       const bc = activePreset.config;
@@ -114,7 +149,7 @@ export function useQuickOrder(
 
     function updatePreviewPrices(ep: number) {
       if (hoverPreviewLines.length === 0) return;
-      const st = useStore.getState();
+      const st = quickState();
       const activePreset = st.bracketPresets.find((p) => p.id === st.activePresetId);
       const bc = activePreset?.config;
       const toPrice = (points: number) => pointsToPrice(points, contract!);
@@ -164,7 +199,7 @@ export function useQuickOrder(
         removePreviewLines();
         return;
       }
-      const st = useStore.getState();
+      const st = quickState();
       if (!st.activeAccountId) return;
       const sizeIssue = amountProblem(st);
       if (sizeIssue) {
@@ -249,18 +284,13 @@ export function useQuickOrder(
     };
 
     primitive.onSizeChange = (delta) => {
+      const next = steppedSize(delta);
+      if (next == null) return;
       const st = useStore.getState();
-      const sizing = sizingFor(contract);
-      const newSize = roundSize(st.orderSize + delta * sizing.step);
-      if (delta === -1 && newSize < sizing.min) return;
-      const max = getPresetMaxSize();
-      if (delta === 1 && max != null && newSize > max) return;
-      st.setOrderSize(newSize);
-      primitive.setOrderSize(newSize, max);
-      if (max != null) {
-        removePreviewLines();
-        createPreviewLines();
-      }
+      if (isAmountSized(st)) st.setOrderAmount(next);
+      else st.setOrderSize(next);
+      refreshSizeCell();
+      if (hoverPreviewLines.length > 0) createPreviewLines();
     };
 
     // ── crosshairMove ─────────────────────────────────────────────────────────
@@ -298,14 +328,14 @@ export function useQuickOrder(
       primitive.setCrosshair(snappedPrice, isBuy);
       if (primitive.isExpanded) {
         updatePreviewPrices(snappedPrice);
-        const st = useStore.getState();
-        primitive.setOrderSize(st.orderSize, getPresetMaxSize());
+        refreshSizeCell();
       }
     };
 
     chart.subscribeCrosshairMove(onMove);
 
     return () => {
+      unsubscribeSize();
       cleanupAwait();
       removePreviewLines();
       chart.unsubscribeCrosshairMove(onMove);

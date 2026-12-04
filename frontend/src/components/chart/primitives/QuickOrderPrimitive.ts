@@ -26,6 +26,13 @@ const ZONE_PAD = 4;
 const SIZE_ZONE_PAD = 1; // tight padding for the −/+ zones inside the size cell
 
 // ── Types ──────────────────────────────────────────────────────────────────────
+/** What the size cell shows and which of its − / + controls work. */
+export interface SizeCell {
+  text: string;
+  canDecrease: boolean;
+  canIncrease: boolean;
+}
+
 interface CellRect {
   key: string;
   x: number;
@@ -250,9 +257,7 @@ export class QuickOrderPrimitive implements ISeriesPrimitive<Time> {
   private _isBuy = true;
   private _expanded = false;
   private _locked = false;
-  private _orderSize = 1;
-  private _minSize = 1;
-  private _maxSize: number | null = null;
+  private _size: SizeCell = { text: '1', canDecrease: false, canIncrease: true };
 
   // Callbacks (wired by useQuickOrder)
   onDragEnd: ((price: number, didDrag: boolean) => void) | null = null;
@@ -294,13 +299,8 @@ export class QuickOrderPrimitive implements ISeriesPrimitive<Time> {
     this._requestUpdate?.();
   }
 
-  setSizing(sizing: { min: number }): void {
-    this._minSize = sizing.min;
-  }
-
-  setOrderSize(size: number, max: number | null): void {
-    this._orderSize = size;
-    this._maxSize = max;
+  setSizeCell(size: SizeCell): void {
+    this._size = size;
     this._requestUpdate?.();
   }
 
@@ -388,8 +388,6 @@ export class QuickOrderPrimitive implements ISeriesPrimitive<Time> {
     const defs = new Map<string, CellDef>();
     const sizeBg = this._isBuy ? BUY_COLOR : SELL_COLOR;
     const sizeHoverBg = this._isBuy ? BUY_HOVER : SELL_HOVER;
-    const minDisabled = this._orderSize <= this._minSize;
-    const plusDisabled = this._maxSize != null && this._orderSize >= this._maxSize;
 
     defs.set('label', {
       text: this._isBuy ? 'Buy Limit' : 'Sell Limit',
@@ -399,16 +397,16 @@ export class QuickOrderPrimitive implements ISeriesPrimitive<Time> {
     });
     const sizeTextColor = contrastText(sizeBg);
     defs.set('size', {
-      text: String(this._orderSize),
+      text: this._size.text,
       bg: sizeBg,
       color: sizeTextColor,
       hoverBg: sizeHoverBg,
       leftText: '−',
       leftColor: sizeTextColor,
-      leftClick: minDisabled ? undefined : () => { this.onSizeChange?.(-1); },
+      leftClick: this._size.canDecrease ? () => { this.onSizeChange?.(-1); } : undefined,
       rightText: '+',
       rightColor: sizeTextColor,
-      rightClick: plusDisabled ? undefined : () => { this.onSizeChange?.(1); },
+      rightClick: this._size.canIncrease ? () => { this.onSizeChange?.(1); } : undefined,
     });
     defs.set('plus', {
       text: '',

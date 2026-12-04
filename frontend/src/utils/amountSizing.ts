@@ -8,6 +8,9 @@ import { isDecimalSized, quantityName, roundSize, sizingFor } from './sizing';
  */
 export type SizeUnit = 'quantity' | 'currency';
 
+/** How much the + / − controls change an amount by. */
+export const AMOUNT_STEP = 10;
+
 interface SizeState {
   orderContract: Contract | null;
   orderType: 'market' | 'limit';
@@ -56,6 +59,12 @@ export function amountProblem(s: SizeState): string | null {
   if (size < min) return `Amount is below the smallest size (${min})`;
   if (size > max) return `Amount is above the largest size (${max})`;
   return null;
+}
+
+/** The state as a limit order at `price`, its size following the amount when sizing by money. */
+export function atLimitPrice<S extends SizeState>(state: S, price: number): S {
+  const patch: Partial<SizeState> = { orderType: 'limit', limitPrice: price };
+  return { ...state, ...withAmountSize<SizeState, Partial<SizeState>>(state, patch) };
 }
 
 /** The order size as the user is entering it, with its unit: "0.00034 BTC", "$18.41", or "2" contracts. */

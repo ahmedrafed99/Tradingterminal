@@ -2,14 +2,12 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
 import { SECTION_LABEL, optionState } from '../../constants/styles';
 import { quantityName, roundSize, sizingFor } from '../../utils/sizing';
-import { amountForSize, amountProblem, canSizeByAmount, isAmountSized, type SizeUnit } from '../../utils/amountSizing';
+import { AMOUNT_STEP, amountForSize, amountProblem, canSizeByAmount, isAmountSized, type SizeUnit } from '../../utils/amountSizing';
 import { quickSizesKey } from '../../utils/quickSizes';
 import { useCurrencyCode, useCurrencySymbol } from '../../utils/money';
 import { SpinnerInput } from '../SpinnerInput';
 import { Button } from '../shared/Button';
 import { QuickSizes } from './QuickSizes';
-
-const AMOUNT_STEP = 10;
 
 /**
  * Order size: whole contracts, or a decimal size (lots, coins) with the symbol's own minimum

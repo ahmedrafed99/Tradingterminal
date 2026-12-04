@@ -619,6 +619,8 @@ Hover-reveal `−` / `+` buttons on the **size cell** of order labels.
 
 The quick-order label's size cell shows `−` / `+` on hover to adjust `orderSize` in the store.
 
+The cell follows the order panel's size unit. Sized by money, it shows the amount (e.g. `$24.58`), `−` / `+` change it by `AMOUNT_STEP`, and the order's quantity is worked out at the hovered price (`atLimitPrice` in `utils/amountSizing.ts`).
+
 ```
 Normal:      [│ Buy Limit ][ 2 ][ + ]
 Size hover:  [│ Buy Limit ][ − 2 + ][ + ]
