@@ -20,7 +20,7 @@ export function createHyperliquidAdapter(): ExchangeAdapter {
   };
 
   const client = createClient(state);
-  const auth = createAuth(state);
+  const auth = createAuth(state, client);
 
   // Wrap disconnect to also clear the meta cache
   const baseDisconnect = auth.disconnect.bind(auth);
@@ -28,7 +28,7 @@ export function createHyperliquidAdapter(): ExchangeAdapter {
     ...auth,
     disconnect() {
       baseDisconnect();
-      clearMetaCache();
+      clearMetaCache(client);
     },
   };
 

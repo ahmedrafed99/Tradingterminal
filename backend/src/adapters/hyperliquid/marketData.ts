@@ -40,17 +40,19 @@ interface HlCandle {
 // ---------------------------------------------------------------------------
 // Interval mapping
 // ---------------------------------------------------------------------------
-// Supports both ProjectX numeric codes (1=Minute, 2=Hour, 3=Day, 4=Week)
-// and string names (Minute/Hour/Day/Week).
+// Supports the app's numeric unit codes (2=Minute, 3=Hour, 4=Day, 5=Week, 6=Month)
+// and string names. HL has no second candles.
 const UNIT_MAP: Record<string | number, string> = {
-  Minute: 'm', 1: 'm',
-  Hour: 'h',   2: 'h',
-  Day: 'd',    3: 'd',
-  Week: 'w',   4: 'w',
+  Minute: 'm', 2: 'm',
+  Hour: 'h',   3: 'h',
+  Day: 'd',    4: 'd',
+  Week: 'w',   5: 'w',
+  Month: 'M',  6: 'M',
 };
 
 function toHlInterval(unit: string | number, unitNumber: number): string {
-  const suffix = UNIT_MAP[unit] ?? 'm';
+  const suffix = UNIT_MAP[unit];
+  if (!suffix) throw new Error(`[HL] Unsupported bar unit: ${unit}`);
   return `${unitNumber}${suffix}`;
 }
 
@@ -58,25 +60,26 @@ function toHlInterval(unit: string | number, unitNumber: number): string {
 // Meta cache — invalidated on disconnect or after TTL (5 minutes)
 // ---------------------------------------------------------------------------
 const META_CACHE_TTL_MS = 5 * 60 * 1000;
-let metaCache: (HlMeta & { allMids: Record<string, string> }) | null = null;
-let metaCacheExpiresAt = 0;
+type MetaWithMids = HlMeta & { allMids: Record<string, string> };
+// Per connection: testnet and mainnet number their assets differently
+const metaCache = new WeakMap<HlClient, { meta: MetaWithMids; expiresAt: number }>();
 
-export function clearMetaCache(): void {
-  metaCache = null;
-  metaCacheExpiresAt = 0;
+export function clearMetaCache(client: HlClient): void {
+  metaCache.delete(client);
 }
 
-async function getMetaWithMids(client: HlClient): Promise<HlMeta & { allMids: Record<string, string> }> {
-  if (metaCache && Date.now() < metaCacheExpiresAt) return metaCache;
+async function getMetaWithMids(client: HlClient): Promise<MetaWithMids> {
+  const cached = metaCache.get(client);
+  if (cached && Date.now() < cached.expiresAt) return cached.meta;
 
   const [meta, allMids] = await Promise.all([
     client.info<HlMeta>({ type: 'meta' }),
     client.info<Record<string, string>>({ type: 'allMids' }),
   ]);
 
-  metaCache = { ...meta, allMids };
-  metaCacheExpiresAt = Date.now() + META_CACHE_TTL_MS;
-  return metaCache;
+  const result = { ...meta, allMids };
+  metaCache.set(client, { meta: result, expiresAt: Date.now() + META_CACHE_TTL_MS });
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -94,7 +97,7 @@ export async function getAssetSzDecimals(client: HlClient, coin: string): Promis
   const asset = universe.find((a) => a.name === coin);
   if (!asset) throw new Error(`[HL] Unknown perp asset: ${coin}`);
   const dec = asset.szDecimals;
-  if (!Number.isInteger(dec) || dec < 1 || dec > 18) {
+  if (!Number.isInteger(dec) || dec < 0 || dec > 18) {
     throw new Error(`[HL] Unexpected szDecimals for ${coin}: ${dec}`);
   }
   return dec;

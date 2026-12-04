@@ -5,7 +5,7 @@ A localhost web app for trading on a candlestick chart. Built on an adapter patt
 **Supported exchanges:**
 - [ProjectX (TopstepX)](https://gateway.docs.projectx.com/docs/intro) — CME futures
 - [cTrader Open API](https://help.ctrader.com/open-api/) — CFDs with any cTrader broker (see `docs/exchange-adapters/ctrader.md`)
-- Hyperliquid — Crypto perpetuals, spot, tradfi (backend complete; frontend integration pending — see `docs/exchange-adapters/hyperliquid.md`)
+- Hyperliquid — Crypto perpetuals, spot, tradfi (server adapter only; app integration pending — see `docs/exchange-adapters/hyperliquid.md`)
 
 ---
 

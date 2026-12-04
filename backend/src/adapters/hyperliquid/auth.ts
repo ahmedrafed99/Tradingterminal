@@ -1,11 +1,16 @@
 import { privateKeyToAccount } from 'viem/accounts';
 import type { ExchangeAuth, ConnectParams } from '../types';
-import type { HlState } from './client';
+import type { HlClient, HlState } from './client';
 
 const MAINNET_URL = 'https://api.hyperliquid.xyz';
 const TESTNET_URL = 'https://api.hyperliquid-testnet.xyz';
 
-export function createAuth(state: HlState): ExchangeAuth {
+interface HlUserRole {
+  role: 'user' | 'agent' | 'vault' | 'subAccount' | 'missing';
+  data?: { user?: `0x${string}` };
+}
+
+export function createAuth(state: HlState, client: HlClient): ExchangeAuth {
   return {
     async connect({ credentials }: ConnectParams) {
       const privateKey = credentials['privateKey'];
@@ -26,13 +31,21 @@ export function createAuth(state: HlState): ExchangeAuth {
       // Testnet if explicitly opted in via credential, otherwise mainnet
       const isTestnet = credentials['isTestnet'] === 'true';
 
-      state.privateKey = key;
-      state.walletAddress = account.address;
-      state.connected = true;
       state.isTestnet = isTestnet;
       state.apiUrl = isTestnet ? TESTNET_URL : MAINNET_URL;
 
-      console.log(`[HL auth] ✓ connected — wallet: ${account.address} (${isTestnet ? 'testnet' : 'mainnet'})`);
+      // An API ("agent") wallet signs for a main account; balances and orders live on the latter
+      const role = await client.info<HlUserRole>({ type: 'userRole', user: account.address });
+      if (role.role === 'missing') {
+        throw new Error(`Hyperliquid: this key has no account on ${isTestnet ? 'testnet' : 'mainnet'}`);
+      }
+      const owner = role.role === 'agent' ? role.data?.user : undefined;
+
+      state.privateKey = key;
+      state.walletAddress = owner ?? account.address;
+      state.connected = true;
+
+      console.log(`[HL auth] ✓ connected (${isTestnet ? 'testnet' : 'mainnet'}${owner ? ', API wallet' : ''})`);
     },
 
     disconnect() {

@@ -44,7 +44,7 @@ All adapter methods return `{ success: true, ... }` matching the `GatewayRespons
 | Market orders | Native market type | IOC limit at mid ± 5% slippage |
 | Brackets | Tick offsets relative to fill | Absolute prices, multi-TP supported |
 | Tick size | From exchange metadata | From `szDecimals` — NOT from `markPx` string format |
-| Price precision | Exchange-defined | Max 5 significant figures |
+| Price precision | Exchange-defined | Max 5 significant figures and `6 - szDecimals` decimals (integers always allowed) |
 | Open orders | Single endpoint | `frontendOpenOrders` (includes trigger orders) |
 
 ---
@@ -102,10 +102,13 @@ The `unit` field accepts either numeric codes (from route schema) or string name
 
 | Numeric | String | HL interval |
 |---------|--------|-------------|
-| `1` | `"Minute"` | `Nm` |
-| `2` | `"Hour"` | `Nh` |
-| `3` | `"Day"` | `Nd` |
-| `4` | `"Week"` | `Nw` |
+| `2` | `"Minute"` | `Nm` |
+| `3` | `"Hour"` | `Nh` |
+| `4` | `"Day"` | `Nd` |
+| `5` | `"Week"` | `Nw` |
+| `6` | `"Month"` | `NM` |
+
+Second candles (unit `1`) don't exist on Hyperliquid and are rejected.
 
 Route schema validates `unit` as `z.number().int().positive()`, so always send numeric codes.
 
@@ -114,14 +117,17 @@ Route schema validates `unit` as `z.number().int().positive()`, so always send n
 ## Auth Flow
 
 ```
-POST /auth/connect { exchange: 'hyperliquid', credentials: { privateKey: '0x...' } }
-  → createHyperliquidAdapter()
-  → adapter.auth.connect({ credentials: { privateKey } })
-      → privateKeyToAccount(privateKey)  ← viem, no network call
-      → state.walletAddress = account.address
-      → state.connected = true
-  → setAdapter('hyperliquid', adapter)
+POST /auth/connect { exchange: 'hyperliquid', credentials: { privateKey: '0x...', isTestnet?: 'true' } }
+  → adapter.auth.connect()
+      → privateKeyToAccount(privateKey)
+      → POST /info { type: 'userRole' }   // 'agent' → use the main account; 'missing' → error
 ```
+
+Use an **API (agent) wallet** key: it can trade but cannot withdraw. Queries (balance, orders,
+positions, fills) run against the main account it belongs to; signing uses the agent key.
+
+**Balance**: unified and portfolio-margin accounts (`userAbstraction`) keep USDC on the spot
+side (`spotClearinghouseState`); other modes use `clearinghouseState.marginSummary.accountValue`.
 
 No token refresh needed. Every exchange action is signed with a fresh nonce at call time.
 
@@ -136,7 +142,10 @@ Every write action (`POST /exchange`) is signed using EIP-712:
 3. Domain: `{ name: 'Exchange', version: '1', chainId: 1337, verifyingContract: 0x000...0 }`
 4. Split signature: `{ r, s, v }` from viem's 65-byte hex output
 
-Nonce = `Date.now()` — must be unique, within ±2 days of server time.
+Nonce = millisecond timestamp, strictly increasing — must be within (now − 2 days, now + 1 day).
+
+Prices and sizes must be sent without trailing zeros (`formatPrice` / `formatSize`). HL rebuilds the
+signed message from them, so `"0.00100"` fails as `User or API Wallet 0x… does not exist`.
 
 ---
 
@@ -230,7 +239,7 @@ automatically adjusts the effective SL size.
 
 Use the standard `modify` endpoint with the TP/SL's `orderId`. The adapter reads the
 existing order's `orderType` from `frontendOpenOrders` to determine whether it is a TP or SL,
-then performs cancel-and-replace preserving the correct `tpsl` flag.
+then modifies it in place (`batchModify`), keeping its `tpsl` and reduce-only flags. The order gets a new ID.
 
 ```typescript
 await adapter.orders.modify({
@@ -253,13 +262,13 @@ await adapter.orders.cancel({ accountId: '', orderId: 'BTC:51234567' });
 
 ## Verification
 
-Run the integration test against testnet:
+Run the integration test against testnet (places real testnet orders; the key's account needs funds):
 
 ```bash
-HL_PRIVATE_KEY=0xYOUR_KEY npx tsx backend/test-hl.ts
+HL_PRIVATE_KEY=0xYOUR_API_WALLET_KEY npx tsx backend/test-hl.ts
 ```
 
-88 assertions across 20 sections:
+During heavy testnet congestion the exchange rejects cancels and non post-only orders — retry later.
 
 | Section | Coverage |
 |---------|----------|

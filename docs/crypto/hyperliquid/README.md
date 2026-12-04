@@ -1,6 +1,6 @@
 # Hyperliquid Integration
 
-> **Status: Integration planned, not yet implemented.** See [`docs/exchange-adapters/hyperliquid.md`](../../exchange-adapters/hyperliquid.md) for the re-implementation guide and known issues from the previous attempt.
+> **Status: server adapter exists, app integration pending.** See [`docs/exchange-adapters/hyperliquid.md`](../../exchange-adapters/hyperliquid.md).
 
 ## Overview
 

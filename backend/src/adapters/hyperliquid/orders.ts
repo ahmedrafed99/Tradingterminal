@@ -1,7 +1,7 @@
 import type { ExchangeOrders, PlaceOrderParams } from '../types';
 import { OrderType, OrderSide } from '../../types/enums';
 import type { HlClient, HlState } from './client';
-import { floatToWire, roundToSigFigs } from './client';
+import { formatPrice, formatSize } from './client';
 import { getAssetIndex, getAssetSzDecimals } from './marketData';
 
 // ---------------------------------------------------------------------------
@@ -17,6 +17,7 @@ interface HlOpenOrder {
   orderType: string;  // e.g. "Limit", "Stop Market", "Take Profit Market"
   triggerPx?: string;
   isTrigger?: boolean;
+  reduceOnly?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -131,7 +132,7 @@ async function buildOrderWire(
   ]);
 
   const isBuy = sideToHl(params.side);
-  const sz = params.size.toFixed(szDecimals);
+  const sz = formatSize(params.size, szDecimals);
 
   let orderType: Record<string, unknown>;
   let px: string;
@@ -142,18 +143,18 @@ async function buildOrderWire(
     const mid = parseFloat(allMids[coin] ?? '0');
     if (mid === 0) throw new Error(`[HL] No mid price available for ${coin}`);
     const slippagePrice = isBuy ? mid * 1.05 : mid * 0.95;
-    px = floatToWire(roundToSigFigs(slippagePrice, 5));
+    px = formatPrice(slippagePrice, szDecimals);
     orderType = { limit: { tif: 'Ioc' } };
   } else if (params.type === OrderType.Stop) {
     if (params.stopPrice == null) throw new Error('[HL] Stop orders require a stopPrice');
-    const triggerPx = floatToWire(roundToSigFigs(params.stopPrice, 5));
+    const triggerPx = formatPrice(params.stopPrice, szDecimals);
     const isMarket = params.limitPrice == null;
     // For trigger-market orders, p = triggerPx. Only limit-trigger uses a separate limitPrice.
-    px = isMarket ? triggerPx : floatToWire(roundToSigFigs(params.limitPrice!, 5));
+    px = isMarket ? triggerPx : formatPrice(params.limitPrice!, szDecimals);
     orderType = { trigger: { isMarket, triggerPx, tpsl: 'sl' } };
   } else if (params.type === OrderType.Limit) {
     if (params.limitPrice == null) throw new Error('[HL] Limit orders require a limitPrice');
-    px = floatToWire(roundToSigFigs(params.limitPrice, 5));
+    px = formatPrice(params.limitPrice, szDecimals);
     orderType = { limit: { tif: 'Gtc' } };
   } else {
     throw new Error(`[HL] Unsupported order type: ${params.type}`);
@@ -181,6 +182,16 @@ function markAsTp(wire: Record<string, unknown>): void {
 // ---------------------------------------------------------------------------
 // Adapter implementation
 // ---------------------------------------------------------------------------
+/** Market order that can only shrink a position — never opens or flips one. */
+export async function placeReduceOnlyMarket(
+  client: HlClient,
+  params: { contractId: string; side: OrderSide; size: number },
+): Promise<void> {
+  const { wire } = await buildOrderWire(client, { ...params, type: OrderType.Market, reduceOnly: true });
+  const result = await client.exchange({ type: 'order', orders: [wire], grouping: 'na' });
+  assertOrderStatuses(result, 'close position');
+}
+
 export function createOrders(client: HlClient, _state: HlState): ExchangeOrders {
   return {
     async place(params: PlaceOrderParams) {
@@ -329,60 +340,30 @@ export function createOrders(client: HlClient, _state: HlState): ExchangeOrders 
       const isBuy = existing.side === 'B';
 
       // Resolve final values
-      const finalSize = size != null ? size.toFixed(szDecimals) : existing.sz;
-      const finalPx = limitPrice != null
-        ? roundToSigFigs(limitPrice, 5)
-        : parseFloat(existing.limitPx);
+      const finalSize = formatSize(size ?? parseFloat(existing.sz), szDecimals);
+      const price = (next: number | undefined, current: string) =>
+        formatPrice(next ?? parseFloat(current), szDecimals);
 
+      let t: Record<string, unknown>;
+      let px: string;
       if (existing.isTrigger) {
-        // Trigger orders: cancel-and-replace (batchModify doesn't support them)
-        const triggerPx = stopPrice != null
-          ? roundToSigFigs(stopPrice, 5)
-          : (existing.triggerPx != null ? parseFloat(existing.triggerPx) : finalPx);
-
+        const triggerPx = price(stopPrice, existing.triggerPx ?? existing.limitPx);
         const isMarket = existing.orderType?.includes('Market') ?? true;
-        // Derive tpsl from the orderType string returned by HL:
-        //   "Take Profit Market" / "Take Profit Limit" → tp
-        //   "Stop Market" / "Stop Limit" / anything else → sl
-        const orderTypeLower = existing.orderType?.toLowerCase() ?? '';
-        const tpsl: 'tp' | 'sl' = orderTypeLower.startsWith('take profit') ? 'tp' : 'sl';
-
-        // Cancel existing
-        await client.exchange({
-          type: 'cancel',
-          cancels: [{ a: assetIndex, o: oid }],
-        });
-
-        // Re-place with updated values
-        const replaceResult = await client.exchange({
-          type: 'order',
-          orders: [{
-            a: assetIndex,
-            b: isBuy,
-            p: floatToWire(triggerPx),
-            s: finalSize,
-            r: true, // bracket triggers are always reduce-only
-            t: { trigger: { isMarket, triggerPx: floatToWire(triggerPx), tpsl } },
-          }],
-          grouping: 'na',
-        });
-        assertOrderStatuses(replaceResult, 'modify (trigger replace)');
-        return { success: true };
+        // "Take Profit Market" / "Take Profit Limit" → tp, anything else → sl
+        const tpsl = existing.orderType?.toLowerCase().startsWith('take profit') ? 'tp' : 'sl';
+        px = isMarket ? triggerPx : price(limitPrice, existing.limitPx);
+        t = { trigger: { isMarket, triggerPx, tpsl } };
+      } else {
+        px = price(limitPrice, existing.limitPx);
+        t = { limit: { tif: 'Gtc' } };
       }
 
-      // Limit order — use batchModify
+      // Modified in place, so a stop loss is never missing between a cancel and a re-place
       const modifyResult = await client.exchange({
         type: 'batchModify',
         modifies: [{
           oid,
-          order: {
-            a: assetIndex,
-            b: isBuy,
-            p: floatToWire(finalPx),
-            s: finalSize,
-            r: false,
-            t: { limit: { tif: 'Gtc' } },
-          },
+          order: { a: assetIndex, b: isBuy, p: px, s: finalSize, r: existing.reduceOnly ?? false, t },
         }],
       });
       assertOrderStatuses(modifyResult, 'modify');

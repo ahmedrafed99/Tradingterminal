@@ -6,20 +6,12 @@ import { encode } from '@msgpack/msgpack';
 // ---------------------------------------------------------------------------
 // Shared state — passed in from createHyperliquidAdapter(), lives in closure
 // ---------------------------------------------------------------------------
-// Monotonic nonce — millisecond timestamp + per-ms counter to prevent collisions
-// when two orders are placed within the same millisecond.
-let _lastNonceMs = 0;
-let _nonceSuffix = 0;
+// Monotonic nonce. HL only accepts a millisecond timestamp, so two writes in the same
+// millisecond take consecutive values.
+let _lastNonce = 0;
 function nextNonce(): number {
-  const now = Date.now();
-  if (now === _lastNonceMs) {
-    _nonceSuffix += 1;
-  } else {
-    _lastNonceMs = now;
-    _nonceSuffix = 0;
-  }
-  // Encode as ms * 1000 + suffix (stays within safe integer range for decades)
-  return now * 1000 + _nonceSuffix;
+  _lastNonce = Math.max(Date.now(), _lastNonce + 1);
+  return _lastNonce;
 }
 
 export interface HlState {
@@ -56,7 +48,21 @@ export function roundToSigFigs(n: number, sigFigs: number): number {
 }
 
 // ---------------------------------------------------------------------------
-// hashAction — keccak256 of msgpack(action) + nonce (8-byte BE) + 0x00
+// formatSize / formatPrice — HL rebuilds the signed message from these strings,
+// so they must be canonical (no trailing zeros) or the signature doesn't match
+// ---------------------------------------------------------------------------
+export function formatSize(size: number, szDecimals: number): string {
+  return floatToWire(Number(size.toFixed(szDecimals)));
+}
+
+/** Perp prices: max 5 significant figures and (6 - szDecimals) decimals; integers always pass. */
+export function formatPrice(price: number, szDecimals: number): string {
+  const rounded = Math.abs(price) >= 100_000 ? Math.round(price) : roundToSigFigs(price, 5);
+  return floatToWire(Number(rounded.toFixed(Math.max(0, 6 - szDecimals))));
+}
+
+// ---------------------------------------------------------------------------
+// hashAction— keccak256 of msgpack(action) + nonce (8-byte BE) + 0x00
 // ---------------------------------------------------------------------------
 function hashAction(
   action: Record<string, unknown>,
