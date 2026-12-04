@@ -6,6 +6,7 @@ import { SECTION_LABEL, optionState } from '../../constants/styles';
 import type { ConditionAction, TakeProfitLevel } from '../../types/bracket';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { TrashIcon } from '../icons/TrashIcon';
+import { isDecimalSized } from '../../utils/sizing';
 
 function formatAction(action: ConditionAction, _tps: TakeProfitLevel[]): string {
   switch (action.kind) {
@@ -20,7 +21,7 @@ function formatAction(action: ConditionAction, _tps: TakeProfitLevel[]): string 
 export function BracketSummary() {
   const {
     bracketPresets, activePresetId, suspendedPresetId, setActivePresetId, setEditingPresetId,
-    deletePreset, draftSlPoints, draftTpPoints,
+    deletePreset, draftSlPoints, draftTpPoints, orderContract,
   } = useStore(useShallow((s) => ({
     bracketPresets: s.bracketPresets,
     activePresetId: s.activePresetId,
@@ -30,6 +31,7 @@ export function BracketSummary() {
     deletePreset: s.deletePreset,
     draftSlPoints: s.draftSlPoints,
     draftTpPoints: s.draftTpPoints,
+    orderContract: s.orderContract,
   })));
 
   const activePreset = bracketPresets.find((p) => p.id === activePresetId) ?? null;
@@ -175,7 +177,7 @@ export function BracketSummary() {
                 <div key={tp.id} className="flex justify-between">
                   <span className="text-(--color-text-muted)">TP{i + 1}</span>
                   <span className={isDraft ? 'text-(--color-buy)' : 'text-(--color-btn-buy-hover)'}>
-                    {tpPts}pt / {tp.size}ct{isDraft ? ' *' : ''}
+                    {tpPts}pt{isDecimalSized(orderContract) ? '' : ` / ${tp.size}ct`}{isDraft ? ' *' : ''}
                   </span>
                 </div>
               );

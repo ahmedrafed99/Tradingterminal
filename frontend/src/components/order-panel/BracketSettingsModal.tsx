@@ -5,7 +5,9 @@ import { Modal } from '../shared/Modal';
 import { Button } from '../shared/Button';
 import { CustomSelect } from '../shared/CustomSelect';
 import { SpinnerInput } from '../SpinnerInput';
-import { getTicksPerPoint } from '../../utils/instrument';
+import { getTicksPerPoint, minPoints } from '../../utils/instrument';
+import { isDecimalSized, quantityName, roundSize } from '../../utils/sizing';
+import { useCurrencySymbol } from '../../utils/money';
 import type {
   BracketConfig,
   StopLossConfig,
@@ -23,28 +25,36 @@ import { AddRowButton } from '../shared/AddRowButton';
 // Unit mode
 // ---------------------------------------------------------------------------
 
-type UnitMode = 'pts' | 'ticks' | 'pct';
+type UnitMode = 'money' | 'pts' | 'ticks' | 'pct';
 
-function toDisplay(points: number, mode: UnitMode, tpp: number, ref: number): number {
+/** `perPoint` is what one point is worth in money for the size the distance applies to. */
+function toDisplay(points: number, mode: UnitMode, tpp: number, ref: number, perPoint: number): number {
+  if (mode === 'money') return +(points * perPoint).toFixed(2);
   if (mode === 'ticks') return Math.round(points * tpp);
   if (mode === 'pct') return ref > 0 ? +((points / ref) * 100).toFixed(3) : 0;
   return points;
 }
 
-function fromDisplay(val: number, mode: UnitMode, tpp: number, ref: number): number {
+function fromDisplay(val: number, mode: UnitMode, tpp: number, ref: number, perPoint: number): number {
+  if (mode === 'money') {
+    if (val <= 0 || perPoint <= 0) return 0;
+    // A distance is a whole number of ticks, at least one
+    return Math.max(1, Math.round((val / perPoint) * tpp)) / tpp;
+  }
   if (mode === 'ticks') return val / tpp;
   if (mode === 'pct') return (val / 100) * ref;
   return val;
 }
 
-function unitLabel(mode: UnitMode): string {
+/** Unit written after the value; money has its sign in front instead. */
+function unitLabel(mode: UnitMode): string | undefined {
+  if (mode === 'money') return undefined;
   if (mode === 'ticks') return 'ticks';
   if (mode === 'pct') return '%';
   return 'pts';
 }
 
 function unitStep(mode: UnitMode): number {
-  if (mode === 'ticks') return 1;
   if (mode === 'pct') return 0.001;
   return 1;
 }
@@ -53,15 +63,18 @@ function unitStep(mode: UnitMode): number {
 // Unit toggle component
 // ---------------------------------------------------------------------------
 
-function UnitToggle({ value, onChange, canUsePct }: {
+function UnitToggle({ value, onChange, canUseMoney, canUsePct }: {
   value: UnitMode;
   onChange: (m: UnitMode) => void;
+  canUseMoney: boolean;
   canUsePct: boolean;
 }) {
-  const tabs: { id: UnitMode; label: string }[] = [
+  const sign = useCurrencySymbol();
+  const tabs: { id: UnitMode; label: string; unavailable?: string }[] = [
+    { id: 'money', label: sign, unavailable: canUseMoney ? undefined : 'Pick a symbol first' },
     { id: 'pts', label: 'pts' },
     { id: 'ticks', label: 'ticks' },
-    { id: 'pct', label: '%' },
+    { id: 'pct', label: '%', unavailable: canUsePct ? undefined : 'No price data available' },
   ];
 
   return (
@@ -69,14 +82,14 @@ function UnitToggle({ value, onChange, canUsePct }: {
       className="flex items-center border border-(--color-border) rounded-lg"
       style={{ background: 'var(--color-input)', padding: '3px', gap: '2px' }}
     >
-      {tabs.map(({ id, label }) => {
+      {tabs.map(({ id, label, unavailable }) => {
         const isActive = value === id;
-        const isDisabled = id === 'pct' && !canUsePct;
+        const isDisabled = unavailable !== undefined;
         return (
           <button
             key={id}
             onClick={() => !isDisabled && onChange(id)}
-            title={isDisabled ? 'No price data available' : undefined}
+            title={unavailable}
             className={[
               'text-[11px] rounded-md transition-all',
               isDisabled
@@ -106,23 +119,23 @@ const INPUT_CLS = 'w-full bg-(--color-input) border border-(--color-border) roun
 // Validation
 // ---------------------------------------------------------------------------
 
-function getErrors(name: string, c: BracketConfig, triedSave: boolean): string[] {
+function getErrors(name: string, c: BracketConfig, triedSave: boolean, minPts: number, decimal: boolean): string[] {
   if (!triedSave) return [];
   const errs: string[] = [];
   if (name.trim().length === 0) errs.push('Preset name is required');
-  if (c.takeProfits.length > 0 && c.stopLoss.points < 1) {
-    errs.push('Stop loss must be at least 1 point when take profits are set');
+  if (c.takeProfits.length > 0 && c.stopLoss.points < minPts) {
+    errs.push('A stop loss is required when take profits are set');
   }
   for (let i = 0; i < c.takeProfits.length; i++) {
-    if (c.takeProfits[i].points < 1) errs.push(`TP ${i + 1}: points must be at least 1`);
-    if (c.takeProfits[i].size < 1) errs.push(`TP ${i + 1}: size must be at least 1 contract`);
+    if (c.takeProfits[i].points < minPts) errs.push(`TP ${i + 1}: distance is too small`);
+    if (!decimal && c.takeProfits[i].size < 1) errs.push(`TP ${i + 1}: size must be at least 1 contract`);
   }
   for (const cond of c.conditions) {
     if (cond.trigger.kind === 'tpFilled' && cond.trigger.tpIndex >= c.takeProfits.length) {
       errs.push(`Condition references TP ${cond.trigger.tpIndex + 1} which does not exist`);
     }
-    if (cond.trigger.kind === 'profitReached' && cond.trigger.points < 1) {
-      errs.push('Profit threshold must be at least 1 point');
+    if (cond.trigger.kind === 'profitReached' && cond.trigger.points < minPts) {
+      errs.push('Profit threshold is too small');
     }
   }
   return errs;
@@ -133,7 +146,7 @@ function getErrors(name: string, c: BracketConfig, triedSave: boolean): string[]
 // ---------------------------------------------------------------------------
 
 export function BracketSettingsModal() {
-  const { editingPresetId, setEditingPresetId, bracketPresets, savePreset, deletePreset, setActivePresetId, orderContract, lastPrice } =
+  const { editingPresetId, setEditingPresetId, bracketPresets, savePreset, deletePreset, setActivePresetId, orderContract, orderSize, lastPrice } =
     useStore(useShallow((s) => ({
       editingPresetId: s.editingPresetId,
       setEditingPresetId: s.setEditingPresetId,
@@ -142,12 +155,19 @@ export function BracketSettingsModal() {
       deletePreset: s.deletePreset,
       setActivePresetId: s.setActivePresetId,
       orderContract: s.orderContract,
+      orderSize: s.orderSize,
       lastPrice: s.lastPrice,
     })));
 
   const tpp = orderContract ? getTicksPerPoint(orderContract) : 4;
   const refPrice = lastPrice ?? 0;
   const canUsePct = refPrice > 0;
+  const sign = useCurrencySymbol();
+  // Non-futures (lots, coins) have no contract quantities: every distance applies to the order size
+  const decimal = isDecimalSized(orderContract);
+  const minPts = minPoints(orderContract);
+  const valuePerPoint = orderContract ? orderContract.tickValue * tpp : 0;
+  const canUseMoney = valuePerPoint > 0;
 
   const isOpen = editingPresetId !== null;
   const isCreate = editingPresetId === 'new';
@@ -158,12 +178,12 @@ export function BracketSettingsModal() {
   const [name, setName] = useState('');
   const [draft, setDraft] = useState<BracketConfig>(structuredClone(DEFAULT_BRACKET_CONFIG));
   const [triedSave, setTriedSave] = useState(false);
-  const [unitMode, setUnitMode] = useState<UnitMode>('pts');
+  const [unitMode, setUnitMode] = useState<UnitMode>('money');
 
   useEffect(() => {
     if (!isOpen) return;
     setTriedSave(false);
-    setUnitMode('pts');
+    setUnitMode(canUseMoney ? 'money' : 'pts');
     if (isCreate) {
       setName('');
       setDraft(structuredClone(DEFAULT_BRACKET_CONFIG));
@@ -175,11 +195,15 @@ export function BracketSettingsModal() {
 
   if (!isOpen) return null;
 
-  const errors = getErrors(name, draft, triedSave);
+  const errors = getErrors(name, draft, triedSave, minPts, decimal);
+  const targetsSize = draft.takeProfits.reduce((sum, tp) => sum + tp.size, 0);
+  const positionSize = decimal || targetsSize === 0 ? orderSize : targetsSize;
+  const positionPerPoint = valuePerPoint * positionSize;
+  const sizeText = `${roundSize(positionSize)} ${quantityName(orderContract) ?? (positionSize === 1 ? 'contract' : 'contracts')}`;
 
   function handleSave() {
     setTriedSave(true);
-    const finalErrors = getErrors(name, draft, true);
+    const finalErrors = getErrors(name, draft, true, minPts, decimal);
     if (finalErrors.length > 0) return;
     const id = existingPreset?.id ?? crypto.randomUUID();
     savePreset({ id, name: name.trim(), config: draft });
@@ -198,7 +222,7 @@ export function BracketSettingsModal() {
       onClose={() => setEditingPresetId(null)}
       className="w-[480px] max-h-[85vh] flex flex-col rounded-2xl bg-(--color-surface) border border-(--color-border) shadow-2xl overflow-hidden"
       title={isCreate ? 'New Bracket Preset' : 'Edit Bracket Preset'}
-      headerActions={<UnitToggle value={unitMode} onChange={setUnitMode} canUsePct={canUsePct} />}
+      headerActions={<UnitToggle value={unitMode} onChange={setUnitMode} canUseMoney={canUseMoney} canUsePct={canUsePct} />}
       headerStyle={{ padding: '12px 20px' }}
     >
 
@@ -219,6 +243,12 @@ export function BracketSettingsModal() {
               />
             </div>
 
+            {unitMode === 'money' && (
+              <div className="text-xs text-(--color-text-medium)" style={{ marginBottom: '-12px' }}>
+                {sign} amounts are what you lose or make on {decimal ? `your order size (${sizeText})` : `each quantity (stop: ${sizeText})`}.
+              </div>
+            )}
+
             {/* Stop Loss */}
             <section>
               <div className="text-[11px] text-(--color-text-muted) uppercase tracking-wider" style={{ marginBottom: '12px' }}>Stop Loss</div>
@@ -228,6 +258,7 @@ export function BracketSettingsModal() {
                 unitMode={unitMode}
                 tpp={tpp}
                 refPrice={refPrice}
+                perPoint={positionPerPoint}
               />
             </section>
 
@@ -240,6 +271,9 @@ export function BracketSettingsModal() {
                 unitMode={unitMode}
                 tpp={tpp}
                 refPrice={refPrice}
+                valuePerPoint={valuePerPoint}
+                wholeSize={decimal ? orderSize : null}
+                minPts={minPts}
               />
               {draft.takeProfits.length < MAX_TP_LEVELS && (
                 <AddRowButton
@@ -262,6 +296,8 @@ export function BracketSettingsModal() {
                 unitMode={unitMode}
                 tpp={tpp}
                 refPrice={refPrice}
+                perPoint={positionPerPoint}
+                minPts={minPts}
               />
               <AddRowButton
                 label="Add rule"
@@ -336,14 +372,18 @@ function StopLossSection({
   unitMode,
   tpp,
   refPrice,
+  perPoint,
 }: {
   sl: StopLossConfig;
   onChange: (sl: StopLossConfig) => void;
   unitMode: UnitMode;
   tpp: number;
   refPrice: number;
+  perPoint: number;
 }) {
-  const displayVal = toDisplay(sl.points, unitMode, tpp, refPrice);
+  const sign = useCurrencySymbol();
+  const money = unitMode === 'money';
+  const displayVal = toDisplay(sl.points, unitMode, tpp, refPrice, perPoint);
   const step = unitStep(unitMode);
   const unit = unitLabel(unitMode);
 
@@ -354,7 +394,7 @@ function StopLossSection({
         <SpinnerInput
           value={displayVal}
           onChange={(val) => {
-            const pts = fromDisplay(val, unitMode, tpp, refPrice);
+            const pts = fromDisplay(val, unitMode, tpp, refPrice, perPoint);
             onChange({ ...sl, points: pts });
           }}
           min={0}
@@ -362,7 +402,9 @@ function StopLossSection({
           fullWidth
           height={34}
           textAlign="left"
+          prefix={money ? sign : undefined}
           suffix={unit}
+          commitOnBlur={money}
         />
       </label>
       <label>
@@ -391,12 +433,19 @@ function TakeProfitList({
   unitMode,
   tpp,
   refPrice,
+  valuePerPoint,
+  wholeSize,
+  minPts,
 }: {
   tps: TakeProfitLevel[];
   onChange: (tps: TakeProfitLevel[]) => void;
   unitMode: UnitMode;
   tpp: number;
   refPrice: number;
+  valuePerPoint: number;
+  /** Set when targets have no quantity of their own (non-futures): the size they apply to. */
+  wholeSize: number | null;
+  minPts: number;
 }) {
   function updateTP(index: number, updated: TakeProfitLevel) {
     const next = [...tps];
@@ -428,6 +477,9 @@ function TakeProfitList({
           unitMode={unitMode}
           tpp={tpp}
           refPrice={refPrice}
+          perPoint={valuePerPoint * (wholeSize ?? tp.size)}
+          hasQuantity={wholeSize === null}
+          minPts={minPts}
         />
       ))}
     </div>
@@ -442,6 +494,9 @@ function TakeProfitRow({
   unitMode,
   tpp,
   refPrice,
+  perPoint,
+  hasQuantity,
+  minPts,
 }: {
   tp: TakeProfitLevel;
   index: number;
@@ -450,56 +505,77 @@ function TakeProfitRow({
   unitMode: UnitMode;
   tpp: number;
   refPrice: number;
+  perPoint: number;
+  hasQuantity: boolean;
+  minPts: number;
 }) {
-  const displayVal = toDisplay(tp.points, unitMode, tpp, refPrice);
+  const sign = useCurrencySymbol();
+  const money = unitMode === 'money';
+  const displayVal = toDisplay(tp.points, unitMode, tpp, refPrice, perPoint);
   const step = unitStep(unitMode);
   const unit = unitLabel(unitMode);
+
+  const removeButton = (
+    <button
+      onClick={onRemove}
+      className="text-(--color-text) hover:text-(--color-error) transition-colors cursor-pointer"
+      title="Delete"
+    >
+      <TrashIcon size={15} />
+    </button>
+  );
 
   return (
     <div className="grid grid-cols-2" style={{ gap: '12px' }}>
       {/* Distance field */}
-      <label>
-        <span className="block text-xs text-(--color-text)" style={{ marginBottom: '6px' }}>
-          Target {index + 1}
-        </span>
+      <div>
+        <div className="flex items-center justify-between" style={{ marginBottom: '6px' }}>
+          <span className="text-xs text-(--color-text)">Target {index + 1}</span>
+          {!hasQuantity && removeButton}
+        </div>
         <SpinnerInput
           value={displayVal}
           onChange={(val) => {
-            const minPts = unitMode === 'ticks' ? 1 / tpp : unitMode === 'pct' ? 0 : 1;
-            const pts = fromDisplay(val, unitMode, tpp, refPrice);
-            onChange({ ...tp, points: Math.max(minPts, pts) });
+            const floor = unitMode === 'ticks' ? 1 / tpp : unitMode === 'pct' ? 0 : minPts;
+            const pts = fromDisplay(val, unitMode, tpp, refPrice, perPoint);
+            onChange({ ...tp, points: Math.max(floor, pts) });
           }}
           min={unitMode === 'ticks' ? 1 : 0.001}
           step={step}
           fullWidth
           height={34}
           textAlign="left"
+          prefix={money ? sign : undefined}
           suffix={unit}
+          commitOnBlur={money}
         />
-      </label>
+      </div>
 
-      {/* Quantity field */}
-      <label>
-        <div className="flex items-center justify-between" style={{ marginBottom: '6px' }}>
-          <span className="text-xs text-(--color-text)">Quantity</span>
-          <button
-            onClick={onRemove}
-            className="text-(--color-text) hover:text-(--color-error) transition-colors cursor-pointer"
-            title="Delete"
-          >
-            <TrashIcon size={15} />
-          </button>
+      {/* Quantity field — contracts only */}
+      {hasQuantity && (
+        <div>
+          <div className="flex items-center justify-between" style={{ marginBottom: '6px' }}>
+            <span className="text-xs text-(--color-text)">Quantity</span>
+            {removeButton}
+          </div>
+          <SpinnerInput
+            value={tp.size}
+            onChange={(val) => {
+              const size = Math.max(1, val);
+              // In money the amount stays and the distance follows the new quantity
+              const points = money
+                ? fromDisplay(displayVal, unitMode, tpp, refPrice, (perPoint / tp.size) * size)
+                : tp.points;
+              onChange({ ...tp, size, points });
+            }}
+            min={1}
+            step={1}
+            fullWidth
+            height={34}
+            textAlign="left"
+          />
         </div>
-        <SpinnerInput
-          value={tp.size}
-          onChange={(val) => onChange({ ...tp, size: Math.max(1, val) })}
-          min={1}
-          step={1}
-          fullWidth
-          height={34}
-          textAlign="left"
-        />
-      </label>
+      )}
     </div>
   );
 }
@@ -515,6 +591,8 @@ function ConditionList({
   unitMode,
   tpp,
   refPrice,
+  perPoint,
+  minPts,
 }: {
   conditions: BracketCondition[];
   tpCount: number;
@@ -522,6 +600,8 @@ function ConditionList({
   unitMode: UnitMode;
   tpp: number;
   refPrice: number;
+  perPoint: number;
+  minPts: number;
 }) {
   function updateCondition(index: number, updated: BracketCondition) {
     const next = [...conditions];
@@ -553,6 +633,8 @@ function ConditionList({
           unitMode={unitMode}
           tpp={tpp}
           refPrice={refPrice}
+          perPoint={perPoint}
+          minPts={minPts}
         />
       ))}
     </div>
@@ -567,6 +649,8 @@ function ConditionRow({
   unitMode,
   tpp,
   refPrice,
+  perPoint,
+  minPts,
 }: {
   condition: BracketCondition;
   tpCount: number;
@@ -575,7 +659,11 @@ function ConditionRow({
   unitMode: UnitMode;
   tpp: number;
   refPrice: number;
+  perPoint: number;
+  minPts: number;
 }) {
+  const sign = useCurrencySymbol();
+  const money = unitMode === 'money';
   const triggerKind = condition.trigger.kind;
   const actionKind = condition.action.kind;
   const unit = unitLabel(unitMode);
@@ -610,12 +698,12 @@ function ConditionRow({
 
   // Profit reached trigger display value
   const profitDisplayVal = triggerKind === 'profitReached'
-    ? toDisplay((condition.trigger as { kind: 'profitReached'; points: number }).points, unitMode, tpp, refPrice)
+    ? toDisplay((condition.trigger as { kind: 'profitReached'; points: number }).points, unitMode, tpp, refPrice, perPoint)
     : 0;
 
   // Custom offset action display value
   const offsetDisplayVal = actionKind === 'customOffset'
-    ? toDisplay((condition.action as { kind: 'customOffset'; points: number }).points, unitMode, tpp, refPrice)
+    ? toDisplay((condition.action as { kind: 'customOffset'; points: number }).points, unitMode, tpp, refPrice, perPoint)
     : 0;
 
   return (
@@ -656,15 +744,17 @@ function ConditionRow({
               <SpinnerInput
                 value={profitDisplayVal}
                 onChange={(val) => {
-                  const pts = fromDisplay(val, unitMode, tpp, refPrice);
-                  onChange({ ...condition, trigger: { kind: 'profitReached', points: Math.max(1, pts) } });
+                  const pts = fromDisplay(val, unitMode, tpp, refPrice, perPoint);
+                  onChange({ ...condition, trigger: { kind: 'profitReached', points: Math.max(minPts, pts) } });
                 }}
-                min={step}
+                min={money ? 0.01 : step}
                 step={step}
                 inputWidth={52}
                 height={30}
                 textAlign="left"
+                prefix={money ? sign : undefined}
                 suffix={unit}
+                commitOnBlur={money}
               />
               <span className="text-xs text-(--color-text) shrink-0">profit</span>
             </div>
@@ -698,15 +788,17 @@ function ConditionRow({
           <SpinnerInput
             value={offsetDisplayVal}
             onChange={(val) => {
-              const pts = fromDisplay(val, unitMode, tpp, refPrice);
-              onChange({ ...condition, action: { kind: 'customOffset', points: Math.max(1, pts) } });
+              const pts = fromDisplay(val, unitMode, tpp, refPrice, perPoint);
+              onChange({ ...condition, action: { kind: 'customOffset', points: Math.max(minPts, pts) } });
             }}
-            min={step}
+            min={money ? 0.01 : step}
             step={step}
             inputWidth={64}
             height={30}
             textAlign="left"
+            prefix={money ? sign : undefined}
             suffix={unit}
+            commitOnBlur={money}
           />
           <span className="text-xs text-(--color-text)">past entry</span>
         </div>

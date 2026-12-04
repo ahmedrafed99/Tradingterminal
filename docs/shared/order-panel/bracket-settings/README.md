@@ -44,6 +44,19 @@ Modal dialog for configuring bracket presets — stop loss, multiple take-profit
 
 ---
 
+## Display Units
+
+The header toggle switches how distances are shown: account currency (default), pts, ticks, %.
+Presets always store points; the unit only changes what is shown and typed.
+
+- Currency = money lost or made at that distance. Futures: each target uses its own quantity; the
+  stop and automation rules use the total of the targets (the order size without targets). Typed
+  amounts are rounded to whole ticks.
+- Non-futures (lots, coins): everything uses the current order size, and targets show no quantity.
+- Without a symbol (or when its currency can't be converted) the modal opens in pts.
+
+---
+
 ## Files Modified
 
 | File | Changes |
