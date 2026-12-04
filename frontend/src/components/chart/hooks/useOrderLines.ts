@@ -18,6 +18,8 @@ import { usePositionDrag } from './usePositionDrag';
 import type { ChartRefs, OrderLineEntry, OrderLineMeta } from './types';
 import { currencySymbol } from '../../../utils/money';
 import { formatDistance } from '../../../utils/pips';
+import { brokerOfContract } from '../../../constants/brokers';
+import { trackOrderChange } from '../../../services/pendingOrders';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -304,7 +306,11 @@ function buildDragCallbacks(
     const wasHideEntry = isCurrentBracketEntry && useStore.getState().previewHideEntry;
     // prevBi only applies to the CURRENT bracket's entry — never touch pendingBracketInfo
     // when dragging an older bracket's entry.
-    const prevBi = isCurrentBracketEntry && !wasHideEntry ? useStore.getState().pendingBracketInfo : null;
+    const brokerPrices = !!brokerOfContract(contract.id)?.reportsLegPrices;
+    const prevBi = isCurrentBracketEntry && (!wasHideEntry || brokerPrices) ? useStore.getState().pendingBracketInfo : null;
+    const legsBefore = isEntry
+      ? useStore.getState().openOrders.filter((o) => o.status === OrderStatus.Suspended && String(o.contractId) === String(contract.id))
+      : [];
 
     // Optimistically update current bracket info and shift its Suspended legs
     if (prevBi) {
@@ -410,9 +416,18 @@ function buildDragCallbacks(
     };
     movePrice(snapped);
 
-    orderService.modifyOrder(params).catch((err) => {
+    // The stop and targets that moved with an entry are pending until the entry's move is confirmed
+    const movedLegs = legsBefore.filter((leg) => {
+      const now = useStore.getState().openOrders.find((o) => o.id === leg.id);
+      return !!now && (now.stopPrice !== leg.stopPrice || now.limitPrice !== leg.limitPrice);
+    });
+    const request = orderService.modifyOrder(params);
+    for (const leg of movedLegs) trackOrderChange(leg.id, () => request).catch(() => {});
+
+    request.catch((err) => {
       showToast('error', 'Order modification failed', errorMessage(err));
       movePrice(originalPrice);
+      for (const leg of movedLegs) useStore.getState().upsertOrder(leg);
       const revertEntry = refs.orderEntries.current.find((e) => e.key === key);
       if (revertEntry) {
         const st = useStore.getState();

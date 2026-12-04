@@ -17,7 +17,9 @@ router.get('/active/:accountId', withConnection(async (req, res) => {
   // Route via accountId so multi-account works correctly
   req.body = { ...(req.body ?? {}), accountId };
   const auth = resolveAdapter(req).auth;
-  const token = auth.getRealtimeCredentials?.()?.token;
+  // Personal lockouts are a ProjectX feature: other brokers simply have none
+  if (!auth.getRealtimeCredentials) { res.json({ success: true, expiryMs: null }); return; }
+  const token = auth.getRealtimeCredentials()?.token;
   if (!token) { res.status(401).json({ success: false, errorMessage: 'Not connected' }); return; }
 
   const userApiBase = auth.getUserApiBaseUrl?.();

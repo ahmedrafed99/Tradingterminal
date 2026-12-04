@@ -221,6 +221,11 @@ its targets.
 Sending standalone targets while the entry rests is not an option: they stay behind if the entry
 is cancelled. And a `normalTpsl` target for part of the size cancels the stop when it fills.
 
+### Moving an entry
+
+Hyperliquid moves only the entry. The server then moves its waiting stop and targets (held ones
+included) by the same amount, so they keep their distance.
+
 ### Modifying a TP or SL
 
 Use the standard `modify` endpoint with the TP/SL's `orderId`. The adapter reads the

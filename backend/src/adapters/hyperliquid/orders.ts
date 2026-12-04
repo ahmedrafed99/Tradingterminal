@@ -373,41 +373,62 @@ export function createOrders(client: HlClient, ids: HlIds, held: DeferredTargets
         if (!existing) throw new Error(`[HL] Order not found: ${orderId}`);
 
         const [assetIndex, szDecimals] = await Promise.all([getAssetIndex(client, coin), getAssetSzDecimals(client, coin)]);
-        const finalSize = formatSize(size ?? parseFloat(existing.sz), szDecimals);
         const price = (next: number | undefined, current: string) => formatPrice(next ?? parseFloat(current), szDecimals);
 
-        let t: Record<string, unknown>;
-        let px: string;
-        if (existing.isTrigger) {
-          const takeProfit = isTakeProfit(existing.orderType);
-          // The app moves a target by its limit price and a stop by its stop price
-          const triggerPx = price(takeProfit ? limitPrice ?? stopPrice : stopPrice, existing.triggerPx ?? existing.limitPx);
-          const isMarket = existing.orderType.includes('Market');
-          px = isMarket ? triggerPx : price(takeProfit ? undefined : limitPrice, existing.limitPx);
-          t = { trigger: { isMarket, triggerPx, tpsl: takeProfit ? 'tp' : 'sl' } };
-        } else {
-          px = price(limitPrice, existing.limitPx);
-          t = { limit: { tif: 'Gtc' } };
-        }
+        /** Modifies one order in place, so a stop loss is never missing between a cancel and a re-place. */
+        const change = async (target: HlOpenOrder, next: { size?: number; limitPrice?: number; stopPrice?: number }) => {
+          let t: Record<string, unknown>;
+          let px: string;
+          if (target.isTrigger) {
+            const takeProfit = isTakeProfit(target.orderType);
+            // The app moves a target by its limit price and a stop by its stop price
+            const triggerPx = price(takeProfit ? next.limitPrice ?? next.stopPrice : next.stopPrice, target.triggerPx ?? target.limitPx);
+            const isMarket = target.orderType.includes('Market');
+            px = isMarket ? triggerPx : price(takeProfit ? undefined : next.limitPrice, target.limitPx);
+            t = { trigger: { isMarket, triggerPx, tpsl: takeProfit ? 'tp' : 'sl' } };
+          } else {
+            px = price(next.limitPrice, target.limitPx);
+            t = { limit: { tif: 'Gtc' } };
+          }
+          const sz = formatSize(next.size ?? parseFloat(target.sz), szDecimals);
+          const known = new Set((await list()).flatMap((o) => [o, ...(o.children ?? [])]).map((o) => o.oid));
+          const result = await client.exchange({
+            type: 'batchModify',
+            modifies: [{
+              oid: target.oid,
+              order: { a: assetIndex, b: target.side === 'B', p: px, s: sz, r: target.reduceOnly ?? false, t },
+            }],
+          });
+          assertOrderStatuses(result, 'modify');
 
-        // Modified in place, so a stop loss is never missing between a cancel and a re-place
-        const result = await client.exchange({
-          type: 'batchModify',
-          modifies: [{
-            oid,
-            order: { a: assetIndex, b: existing.side === 'B', p: px, s: finalSize, r: existing.reduceOnly ?? false, t },
-          }],
-        });
-        assertOrderStatuses(result, 'modify');
+          let newOid = extractFirstOid(result);
+          if (newOid == null) {
+            newOid = (await list()).flatMap((o) => [o, ...(o.children ?? [])])
+              .find((o) => o.coin === coin && o.side === target.side && !known.has(o.oid))?.oid ?? null;
+          }
+          if (newOid != null && newOid !== target.oid) {
+            ids.replaced(target.oid, newOid);
+            held.entryMoved(target.oid, newOid);
+          }
+          return parseFloat(target.isTrigger ? price(next.stopPrice ?? next.limitPrice, target.triggerPx ?? target.limitPx) : px);
+        };
 
-        let newOid = extractFirstOid(result);
-        if (newOid == null) {
-          const known = new Set(before.map((o) => o.oid));
-          newOid = (await list()).find((o) => o.coin === coin && o.side === existing.side && !known.has(o.oid))?.oid ?? null;
-        }
-        if (newOid != null && newOid !== oid) {
-          ids.replaced(oid, newOid);
-          held.entryMoved(oid, newOid);
+        const priceBefore = parseFloat(existing.isTrigger ? existing.triggerPx ?? existing.limitPx : existing.limitPx);
+        const priceAfter = await change(existing, { size, limitPrice, stopPrice });
+
+        // Hyperliquid leaves a waiting stop / target where it was: they keep their distance to the entry
+        const shift = priceAfter - priceBefore;
+        if (!existing.reduceOnly && shift) {
+          held.shift(ids.resolve(orderId).oid, (p) => parseFloat(formatPrice(p + shift, szDecimals)));
+          for (const leg of existing.children ?? []) {
+            const to = parseFloat(leg.triggerPx ?? leg.limitPx) + shift;
+            try {
+              await change(leg, { stopPrice: to, limitPrice: isTakeProfit(leg.orderType) ? to : undefined });
+            } catch (err) {
+              const what = isTakeProfit(leg.orderType) ? 'take profit' : 'stop loss';
+              throw new Error(`The order moved, but its ${what} did not: ${err instanceof Error ? err.message : err}`);
+            }
+          }
         }
         return { success: true };
       }));

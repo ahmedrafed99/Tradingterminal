@@ -18,6 +18,8 @@ export interface BrokerInfo {
   trailingStops?: boolean;
   /** Decimal-sized orders can carry several take profits (otherwise one, for the whole size). */
   multipleTargets?: boolean;
+  /** Waiting stops / targets come with their real prices; the app never fills in or corrects them. */
+  reportsLegPrices?: boolean;
   /** Start of this broker's contract ids. The default broker (ProjectX) has none. */
   contractPrefix?: string;
 }
@@ -57,6 +59,7 @@ export const BROKERS: BrokerInfo[] = [
     contractPrefix: 'HL.',
     trailingStops: false,
     multipleTargets: true,
+    reportsLegPrices: true,
   },
 ];
 

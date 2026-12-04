@@ -1,4 +1,5 @@
 import { isDecimalSized } from '../../utils/sizing';
+import { brokerOfContract } from '../../constants/brokers';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
@@ -349,7 +350,8 @@ export function OrderPanel() {
       // modifyOrder calls we made while it was Suspended. Correct the price now by
       // modifying the Working order to the user's desired price from pendingBracketInfo.
       // Note: gateway may strip customTag on Working events — effectiveCustomTag covers that.
-      if (order.status === OrderStatus.Working && effectiveCustomTag) {
+      const brokerPrices = !!brokerOfContract(order.contractId)?.reportsLegPrices;
+      if (order.status === OrderStatus.Working && effectiveCustomTag && !brokerPrices) {
         const st = useStore.getState();
         const bi = st.pendingBracketInfo;
         const acctId = st.activeAccountId;
@@ -637,7 +639,8 @@ export function OrderPanel() {
         const bi = useStore.getState().pendingBracketInfo;
         let effectiveLimitPrice = order.limitPrice;
         let effectiveStopPrice = order.stopPrice;
-        if (order.status === OrderStatus.Suspended && effectiveCustomTag) {
+        if (order.status === OrderStatus.Suspended && effectiveCustomTag
+            && !brokerOfContract(order.contractId)?.reportsLegPrices) {
           const existing = useStore.getState().openOrders.find((o) => o.id === order.id);
           if (effectiveCustomTag.endsWith('-TP')) {
             const existingPrice = existing?.limitPrice;

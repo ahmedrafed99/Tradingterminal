@@ -219,6 +219,13 @@ export function createDeferredTargets(client: HlClient, state: HlState, ids: HlI
       });
     },
 
+    /** Moves the targets still waiting for an entry along with it. Call inside `exclusive`. */
+    shift(entryOid: number, moved: (price: number) => number): void {
+      const bracket = mine().find((b) => b.oid === entryOid || b.firstOid === entryOid);
+      if (!bracket) return;
+      save(bracket.firstOid, { ...bracket, targets: bracket.targets.map((t) => ({ ...t, price: moved(t.price) })) });
+    },
+
     /** Call inside `exclusive`, together with the modification that renamed the entry. */
     entryMoved(oldOid: number, newOid: number): void {
       const bracket = mine().find((b) => b.oid === oldOid);
