@@ -5,6 +5,7 @@ import { selectActiveContract } from '../../store/chartSelectors';
 import { OrderType, OrderSide } from '../../types/enums';
 import { showToast } from '../../utils/toast';
 import { formatDistance } from '../../utils/pips';
+import { amountProblem } from '../../utils/amountSizing';
 import { detectHedge } from '../../utils/hedgeDetection';
 import type { BracketConfig } from '../../types/bracket';
 import { placeOrderWithBrackets } from '../../services/placeOrderWithBrackets';
@@ -76,7 +77,9 @@ export function BuySellButtons() {
     : null;
 
   const { open: marketOpen } = useMarketStatus(marketType);
+  const sizeBlocked = useStore(amountProblem) != null;
   const baseCanPlace =
+    !sizeBlocked &&
     activeAccountId != null &&
     orderContract != null &&
     marketOpen &&

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { authService } from '../services/authService';
 import { accountService } from '../services/accountService';
-import { realtimeService } from '../services/realtimeService';
+import { realtimeService, releaseBrokerFeed, resumeBrokerFeed } from '../services/realtimeService';
 import { credentialService } from '../services/credentialService';
 import { useStore } from '../store/useStore';
 import type { ConnectionProfile } from '../store/slices/connectionSlice';
@@ -61,6 +61,12 @@ export function SettingsModal() {
     setConditionServerUrl: s.setConditionServerUrl,
   })));
 
+  // Wallet-key brokers have a live and a test network: say which one is connected
+  const walletNetwork = useStore((s) => {
+    const account = s.accounts.find((a) => getBroker(a.exchange)?.login === 'wallet-key');
+    return account && (account.simulated ? 'Testnet' : 'Live');
+  });
+
   const [tab, setTab] = useState<SettingsTab>('datafeed');
   const [condUrl, setCondUrl] = useState(conditionServerUrl);
   const [addOpen, setAddOpen] = useState(false);
@@ -82,6 +88,7 @@ export function SettingsModal() {
   async function handleDisconnect(conn: ConnectionProfile) {
     setActionLoading((p) => ({ ...p, [conn.id]: true }));
     try {
+      releaseBrokerFeed(brokerIdOf(conn));
       await authService.disconnect(conn.id);
       // Only close the browser WS if no other connections remain
       const remaining = connections.filter((c) => c.id !== conn.id && c.status === 'connected');
@@ -104,6 +111,7 @@ export function SettingsModal() {
       const saved = profiles.find((p) => p.id === conn.id);
       if (!saved) throw new Error('No saved credentials for this connection');
       await connectSavedProfile(saved);
+      resumeBrokerFeed(brokerIdOf(conn));
       updateConnection(conn.id, { status: 'connected', errorMessage: undefined });
       const accounts = await accountService.searchAccounts();
       setAccounts(accounts);
@@ -118,6 +126,7 @@ export function SettingsModal() {
     setActionLoading((p) => ({ ...p, [conn.id]: true }));
     try {
       if (conn.status === 'connected') {
+        releaseBrokerFeed(brokerIdOf(conn));
         await authService.disconnect(conn.id).catch(() => {});
       }
       await credentialService.remove(conn.id).catch(() => {});
@@ -201,6 +210,9 @@ export function SettingsModal() {
                                 </span>
                                 {usesApiKey && (
                                   <span className="text-xs text-(--color-text-dim) ml-3">{conn.baseUrl.replace('https://', '')}</span>
+                                )}
+                                {broker.login === 'wallet-key' && conn.status === 'connected' && walletNetwork && (
+                                  <span className="text-xs text-(--color-text-dim) ml-3">{walletNetwork}</span>
                                 )}
                                 {conn.errorMessage && (
                                   <span className="text-xs text-(--color-error) ml-3">{conn.errorMessage}</span>

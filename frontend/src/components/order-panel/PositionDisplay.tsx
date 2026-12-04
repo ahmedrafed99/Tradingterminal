@@ -9,7 +9,7 @@ import { OrderType, OrderSide, PositionType } from '../../types/enums';
 import { markAsManualClose } from '../../services/manualCloseTracker';
 import { showToast, errorMessage } from '../../utils/toast';
 import { calcPnl, roundToTick } from '../../utils/instrument';
-import { formatPrice } from '../../utils/formatters';
+import { formatPrice, priceDigits } from '../../utils/formatters';
 import { useCurrencySymbol } from '../../utils/money';
 
 export function PositionDisplay() {
@@ -87,7 +87,7 @@ export function PositionDisplay() {
                 {isLong ? 'Long' : 'Short'}
               </span>
               <span className="text-xs text-(--color-text)">
-                {sign}{pos.size} @ {formatPrice(pos.averagePrice)}
+                {sign}{pos.size} @ {formatPrice(pos.averagePrice, priceDigits(orderContract))}
               </span>
             </div>
           </div>

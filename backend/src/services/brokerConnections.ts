@@ -53,8 +53,8 @@ export async function connectBroker(
       console.warn('[broker] account registration failed (non-fatal):', err instanceof Error ? err.message : err);
     }
   }
-  if (exchange === 'ctrader') {
-    // Route each cTrader account (live and demo) to this connection
+  if (exchange !== 'projectx') {
+    // Route each of the broker's accounts to this connection
     const accountsData = await adapter.accounts.list() as { accounts?: { id: number | string }[] };
     for (const a of accountsData.accounts ?? []) registerAccountConnection(userId, String(a.id), connectionId);
   }

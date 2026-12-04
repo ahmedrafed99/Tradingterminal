@@ -14,6 +14,8 @@ interface SpinnerInputProps {
   suffix?: string;
   /** Report typed values only on blur / Enter, for values that mustn't change mid-typing. */
   commitOnBlur?: boolean;
+  /** No border of its own: for use inside a field that draws one. */
+  bare?: boolean;
 }
 
 const PX_PER_STEP = 2;
@@ -37,6 +39,7 @@ export function SpinnerInput({
   textAlign = 'center',
   suffix,
   commitOnBlur = false,
+  bare = false,
 }: SpinnerInputProps) {
   const fmt = (v: number) => decimals !== undefined ? v.toFixed(decimals) : String(v);
 
@@ -101,7 +104,7 @@ export function SpinnerInput({
       style={{
         display: 'flex',
         alignItems: 'stretch',
-        border: '1px solid var(--color-border)',
+        border: bare ? 'none' : '1px solid var(--color-border)',
         borderRadius: 6,
         overflow: 'hidden',
         background: 'transparent',

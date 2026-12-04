@@ -1,12 +1,14 @@
 import type { Contract } from '../../services/marketDataService';
-import { isLotSized, sizingFor, snapSize } from '../../utils/sizing';
+import { isDecimalSized, sizingFor, snapSize } from '../../utils/sizing';
+import { minPoints } from '../../utils/instrument';
+import { amountForSize, isAmountSized, withAmountSize, type SizeUnit } from '../../utils/amountSizing';
 import type { Order } from '../../services/orderService';
 import type { RealtimePosition } from '../../services/realtimeService';
 import type { BracketPreset } from '../../types/bracket';
 import { OrderSide, OrderStatus, OrderType } from '../../types/enums';
-/** Order size a bracket preset asks for. Preset sizes count contracts, so they never set a lot size. */
+/** Order size a bracket preset asks for. Preset sizes count contracts, so they never set a decimal size. */
 function presetSize(preset: BracketPreset | null | undefined, contract: Contract | null): { orderSize?: number } {
-  if (!preset || isLotSized(contract)) return {};
+  if (!preset || isDecimalSized(contract)) return {};
   const total = preset.config.takeProfits.reduce((sum, tp) => sum + tp.size, 0);
   return total > 0 ? { orderSize: total } : {};
 }
@@ -46,6 +48,14 @@ export interface OrderPanelState {
   orderType: 'market' | 'limit';
   limitPrice: number | null;
   orderSize: number;
+  /** Decimal-sized instruments can be sized by quantity or by the money to put in (utils/amountSizing). */
+  sizeUnit: SizeUnit;
+  orderAmount: number | null;
+  setSizeUnit: (unit: SizeUnit) => void;
+  setOrderAmount: (amount: number) => void;
+  /** The user's own quick-size buttons, by list (utils/quickSizes); a missing list uses the defaults. */
+  quickSizes: Record<string, number[]>;
+  setQuickSizes: (key: string, sizes: number[] | null) => void;
   previewEnabled: boolean;
   previewSide: OrderSide;
   previewHideEntry: boolean;
@@ -189,22 +199,44 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
   setOrderContract: (orderContract) =>
     set((s) => {
       const was = s.orderContract;
-      const lots = isLotSized(orderContract);
-      // A size never carries over between contracts and lots, or from one lot symbol to another:
-      // the same number can mean a very different amount of money.
-      const reset = lots !== isLotSized(was) || (lots && was?.id !== orderContract.id);
+      const decimal = isDecimalSized(orderContract);
+      // A size never carries over between contracts and decimal sizes, or from one such symbol to
+      // another: the same number can mean a very different amount of money.
+      const reset = decimal !== isDecimalSized(was) || (decimal && was?.id !== orderContract.id);
       if (!reset) return { orderContract };
-      return {
+      // Sized by money, the size comes from the price: the previous symbol's prices must not be used
+      const stalePrices = s.sizeUnit === 'currency' && was != null
+        ? { lastPrice: null, limitPrice: null, bestBid: null, bestAsk: null }
+        : {};
+      return withAmountSize(s, {
+        ...stalePrices,
         orderContract,
-        orderSize: sizingFor(orderContract).min,
+        orderSize: sizingFor(orderContract).initial,
         ...presetSize(s.bracketPresets.find((p) => p.id === s.activePresetId), orderContract),
-      };
+      });
     }),
   orderLinkedToChart: null as number | null,
   setOrderLinkedToChart: (orderLinkedToChart) => set({ orderLinkedToChart }),
   orderType: 'market',
   limitPrice: null,
   orderSize: 1,
+  sizeUnit: 'quantity' as SizeUnit,
+  orderAmount: null,
+  setSizeUnit: (sizeUnit) =>
+    set((s) => withAmountSize(s, {
+      sizeUnit,
+      // Start from what the current size is worth, so switching changes nothing
+      ...(sizeUnit === 'currency' ? { orderAmount: amountForSize(s, s.orderSize) ?? s.orderAmount } : {}),
+    })),
+  setOrderAmount: (orderAmount) => set((s) => withAmountSize(s, { orderAmount })),
+  quickSizes: {},
+  setQuickSizes: (key, sizes) =>
+    set((s) => {
+      const quickSizes = { ...s.quickSizes };
+      if (sizes) quickSizes[key] = sizes;
+      else delete quickSizes[key];
+      return { quickSizes };
+    }),
   previewEnabled: false,
   previewSide: OrderSide.Buy,
   previewHideEntry: false,
@@ -214,9 +246,14 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
   lastPrice: null,
   bestBid: null,
   bestAsk: null,
-  setOrderType: (orderType) => set({ orderType }),
-  setLimitPrice: (limitPrice) => set({ limitPrice }),
-  setOrderSize: (size) => set((s) => ({ orderSize: snapSize(size, sizingFor(s.orderContract)) })),
+  setOrderType: (orderType) => set((s) => withAmountSize(s, { orderType })),
+  setLimitPrice: (limitPrice) => set((s) => withAmountSize(s, { limitPrice })),
+  setOrderSize: (size) => set((s) => {
+    const orderSize = snapSize(size, sizingFor(s.orderContract));
+    // A size picked directly (chart + / −) becomes the new amount
+    const orderAmount = isAmountSized(s) ? amountForSize(s, orderSize) : null;
+    return orderAmount != null ? { orderSize, orderAmount } : { orderSize };
+  }),
   togglePreview: () =>
     set((s) => ({
       previewEnabled: !s.previewEnabled,
@@ -273,7 +310,7 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
       bracketPresets: s.bracketPresets.filter((p) => p.id !== id),
       activePresetId: s.activePresetId === id ? null : s.activePresetId,
     })),
-  setLastPrice: (lastPrice) => set({ lastPrice }),
+  setLastPrice: (lastPrice) => set((s) => withAmountSize(s, { lastPrice })),
   setBestBidAsk: (bestBid, bestAsk) => set({ bestBid, bestAsk }),
   draftSlPoints: null,
   draftTpPoints: [],
@@ -298,7 +335,7 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
   updateAdHocTpPoints: (index, points) =>
     set((s) => ({
       adHocTpLevels: s.adHocTpLevels.map((tp, i) =>
-        i === index ? { ...tp, points: Math.max(1, points) } : tp,
+        i === index ? { ...tp, points: Math.max(minPoints(s.orderContract), points) } : tp,
       ),
     })),
   clearAdHocBrackets: () => set({ adHocSlPoints: null, adHocTpLevels: [] }),

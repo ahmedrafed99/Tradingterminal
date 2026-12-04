@@ -56,7 +56,7 @@ import { useRiskGuardLine } from './hooks/useRiskGuardLine';
 import { MarketStatusBadge } from './MarketStatusBadge';
 import { isViewOnlyContract } from '../../utils/viewOnly';
 import { exchangeLogoUrl } from '../../constants/viewOnly';
-import { isCTraderId } from '../../utils/ctrader';
+import { brokerOfContract } from '../../constants/brokers';
 import { InstrumentLogo } from '../shared/InstrumentLogo';
 import { getBroker } from '../../constants/brokers';
 import { instrumentLabel } from '../../analyses/analysisScope';
@@ -534,7 +534,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
             className="text-(--color-text) text-xs font-medium leading-tight whitespace-nowrap shrink-0 inline-flex items-center gap-1"
             style={{ background: '#00000080', borderRadius: RADIUS.SM, padding: '1px 3px', display: showSymbol || showTimeframe ? undefined : 'none' }}
           >
-            {showSymbol && (viewOnly || isCTraderId(contract.id)) && <InstrumentLogo contract={contract} size={CHART_LOGO_SIZE} />}
+            {showSymbol && (viewOnly || brokerOfContract(contract.id)) && <InstrumentLogo contract={contract} size={CHART_LOGO_SIZE} />}
             {showSymbol && <span>{instrumentLabel(contract)}</span>}
             {showSymbol && showTimeframe && <span>·</span>}
             {showTimeframe && <span>{timeframe.label}</span>}

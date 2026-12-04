@@ -71,8 +71,10 @@ type Row = Record<string, unknown>;
 async function rows(call: Promise<unknown>, key: string): Promise<Row[]> {
   return ((await call) as Record<string, Row[]>)[key];
 }
-function openOrders(adapter: ReturnType<typeof createHyperliquidAdapter>): Promise<Row[]> {
-  return rows(adapter.orders.searchOpen(''), 'orders');
+/** Targets arrive as limit orders; here every leg is also given its price as `stopPrice` to compare by. */
+async function openOrders(adapter: ReturnType<typeof createHyperliquidAdapter>): Promise<Row[]> {
+  const list = await rows(adapter.orders.searchOpen(''), 'orders');
+  return list.map((o) => ({ ...o, isTrigger: true, stopPrice: o['stopPrice'] ?? o['limitPrice'] }));
 }
 
 // ---------------------------------------------------------------------------
@@ -115,7 +117,7 @@ async function main() {
   assert(!badAdapter.auth.isConnected(), 'isConnected() false after failed connect');
 
   await assertThrows(
-    () => badAdapter.orders.place({ contractId: 'BTC', type: 2, side: 0, size: 0.001 }),
+    () => badAdapter.orders.place({ contractId: 'HL.TEST.BTC', type: 2, side: 0, size: 0.001 }),
     'order without connect throws',
     'Not connected',
   );
@@ -153,45 +155,44 @@ async function main() {
   console.log('\n=== 5. MARKET DATA ===');
 
   // searchContracts
-  const btcResults = await adapter.marketData.searchContracts('BTC', true) as Record<string, unknown>[];
-  const btc = btcResults.find((c) => c['id'] === 'BTC');
+  const btcResults = (await adapter.marketData.searchContracts('BTC', true) as { contracts: Record<string, unknown>[] }).contracts;
+  const btc = btcResults.find((c) => c['id'] === 'HL.TEST.BTC');
   assert(btc != null,                         'searchContracts finds BTC');
   assert(typeof btc!['midPrice'] === 'number' && (btc!['midPrice'] as number) > 0, 'BTC midPrice > 0');
   assert(typeof btc!['quantityPrecision'] === 'number', 'BTC has quantityPrecision');
   assert(btc!['exchange'] === 'hyperliquid',  'exchange field set');
 
   // searchContracts — no results
-  const nope = await adapter.marketData.searchContracts('ZZZNOBODY', true) as unknown[];
+  const nope = (await adapter.marketData.searchContracts('ZZZNOBODY', true) as { contracts: unknown[] }).contracts;
   assert(nope.length === 0, 'searchContracts returns [] for unknown symbol');
 
   // searchContractById
-  const btcById = await adapter.marketData.searchContractById('BTC', true) as Record<string, unknown> | null;
+  const btcById = (await adapter.marketData.searchContractById('HL.TEST.BTC', true) as { contract: Record<string, unknown> }).contract;
   assert(btcById != null,           'searchContractById finds BTC');
-  assert(btcById!['id'] === 'BTC',  'searchContractById id matches');
+  assert(btcById!['id'] === 'HL.TEST.BTC',  'searchContractById id matches');
 
-  const missing = await adapter.marketData.searchContractById('ZZZNOBODY', true);
-  assert(missing === null, 'searchContractById returns null for unknown');
+  await assertThrows(() => adapter.marketData.searchContractById('HL.TEST.ZZZNOBODY', true), 'searchContractById throws for unknown');
 
   // availableContracts
-  const all = await adapter.marketData.availableContracts(true) as unknown[];
+  const all = (await adapter.marketData.availableContracts(true) as { contracts: unknown[] }).contracts;
   assert(all.length > 100, `availableContracts returns many (${all.length})`);
 
   // retrieveBars — Minute
   const bars1m = await rows(adapter.marketData.retrieveBars({
-    contractId: 'BTC', unit: 2, unitNumber: 1,
-    startTimestamp: new Date(now - 30 * 60_000).toISOString(),
+    contractId: 'HL.TEST.BTC', unit: 2, unitNumber: 1,
+    startTime: new Date(now - 30 * 60_000).toISOString(), includePartialBar: true,
   }), 'bars');
   assert(bars1m.length > 0, `1m bars returned (${bars1m.length})`);
   const b = bars1m[0];
-  assert(typeof b['open'] === 'number' && (b['open'] as number) > 0, 'bar open > 0');
-  assert(typeof b['timestamp'] === 'string', 'bar has ISO timestamp');
+  assert(typeof b['o'] === 'number' && (b['o'] as number) > 0, 'bar open > 0');
+  assert(typeof b['t'] === 'string', 'bar has ISO timestamp');
 
   // retrieveBars — Hourly
   const bars1h = await rows(adapter.marketData.retrieveBars({
-    contractId: 'ETH', unit: 3, unitNumber: 1,
-    startTimestamp: new Date(now - 24 * 3600_000).toISOString(),
+    contractId: 'HL.TEST.ETH', unit: 3, unitNumber: 1,
+    startTime: new Date(now - 24 * 3600_000).toISOString(),
   }), 'bars');
-  const gap = Date.parse(bars1m[1]['timestamp'] as string) - Date.parse(bars1m[0]['timestamp'] as string);
+  const gap = Date.parse(bars1m[0]['t'] as string) - Date.parse(bars1m[1]['t'] as string);
   assert(gap === 60_000, `1m bars are one minute apart (${gap} ms)`);
   assert(bars1h.length > 0, `ETH 1h bars returned (${bars1h.length})`);
 
@@ -201,7 +202,7 @@ async function main() {
   console.log('\n=== 6. LIMIT ORDER ===');
   const limitPrice = Math.round(mid * 0.90); // 10% below mid — won't fill
   const limitResult = await adapter.orders.place({
-    contractId: 'BTC', type: 1, side: 0, size: 0.001, limitPrice,
+    contractId: 'HL.TEST.BTC', type: 1, side: 0, size: 0.001, limitPrice,
   });
   const limitOid = Number((limitResult as { orderId: string }).orderId.split(':')[1]) || undefined;
   assert(limitOid != null, `limit order placed, oid: ${limitOid}`);
@@ -224,7 +225,7 @@ async function main() {
   const openAfterModify = await openOrders(adapter);
   // Search by new price, not old OID (batchModify changes OID)
   const modified = openAfterModify.find(
-    (o) => o['contractId'] === 'BTC' && o['limitPrice'] === newPrice,
+    (o) => o['contractId'] === 'HL.TEST.BTC' && o['limitPrice'] === newPrice,
   );
   assert(modified != null, `modified order found at new price ${newPrice}`);
   // Update limitOid for cancel step
@@ -250,7 +251,7 @@ async function main() {
   console.log('\n=== 9. BELOW MINIMUM ($10) ===');
   // $10 min — 0.00001 BTC at ~$67k = ~$0.67, well below minimum
   await assertThrows(
-    () => adapter.orders.place({ contractId: 'BTC', type: 1, side: 0, size: 0.00001, limitPrice: mid * 0.9 }),
+    () => adapter.orders.place({ contractId: 'HL.TEST.BTC', type: 1, side: 0, size: 0.00001, limitPrice: mid * 0.9 }),
     'order below $10 minimum throws',
   );
 
@@ -264,31 +265,31 @@ async function main() {
 
   // ── 11. ORDERS: MARKET ORDER ──────────────────────────────────────────
   console.log('\n=== 11. MARKET ORDER (ETH, small size) ===');
-  const ethResults = await adapter.marketData.searchContracts('ETH', true) as Record<string, unknown>[];
-  const eth = ethResults.find((c) => c['id'] === 'ETH')!;
+  const ethResults = (await adapter.marketData.searchContracts('ETH', true) as { contracts: Record<string, unknown>[] }).contracts;
+  const eth = ethResults.find((c) => c['id'] === 'HL.TEST.ETH')!;
   const ethMid = eth['midPrice'] as number;
   console.log(`  ETH mid: $${ethMid}, szDecimals: ${eth['quantityPrecision']}`);
 
   // Buy a small ETH market order, check the position, then close it
   const balanceBefore = (await rows(adapter.accounts.list(), 'accounts'))[0]['balance'] as number;
-  await adapter.orders.place({ accountId: '', contractId: 'ETH', type: 2, side: 0, size: 0.01 });
+  await adapter.orders.place({ accountId: '', contractId: 'HL.TEST.ETH', type: 2, side: 0, size: 0.01 });
 
   // ── 12. POSITIONS ─────────────────────────────────────────────────────
   console.log('\n=== 12. POSITIONS ===');
   const positions = await rows(adapter.positions.searchOpen(''), 'positions');
-  const ethPos = positions.find((p) => p['contractId'] === 'ETH');
+  const ethPos = positions.find((p) => p['contractId'] === 'HL.TEST.ETH');
   assert(ethPos != null && ethPos['type'] === 1, 'ETH long position open');
   assert(ethPos?.['size'] === 0.01, `position size 0.01 (got ${ethPos?.['size']})`);
   const balanceOpen = (await rows(adapter.accounts.list(), 'accounts'))[0]['balance'] as number;
   console.log(`  balance before ${balanceBefore}, with position ${balanceOpen}, unrealized ${ethPos?.['unrealizedPnl']}`);
-  await adapter.positions.closeContract!({ accountId: '', contractId: 'ETH' });
+  await adapter.positions.closeContract!({ accountId: '', contractId: 'HL.TEST.ETH' });
   const afterClose = await rows(adapter.positions.searchOpen(''), 'positions');
-  assert(!afterClose.some((p) => p['contractId'] === 'ETH'), 'ETH position closed');
+  assert(!afterClose.some((p) => p['contractId'] === 'HL.TEST.ETH'), 'ETH position closed');
 
   // Standalone stop order, moved in place
-  await adapter.orders.place({ accountId: '', contractId: 'BTC', type: 4, side: 0, size: 0.001, stopPrice: Math.round(mid * 1.2) });
+  await adapter.orders.place({ accountId: '', contractId: 'HL.TEST.BTC', type: 4, side: 0, size: 0.001, stopPrice: Math.round(mid * 1.2) });
   const stop = (await openOrders(adapter))[0];
-  assert(stop?.['isTrigger'] === true, 'stop order resting');
+  assert(stop?.['type'] === 4, 'stop order resting');
   await adapter.orders.modify({ orderId: stop['id'], stopPrice: Math.round(mid * 1.25) });
   const moved = await openOrders(adapter);
   assert(moved.length === 1 && moved[0]['stopPrice'] === Math.round(mid * 1.25), 'stop order moved');
@@ -305,7 +306,7 @@ async function main() {
   // ── 13. BRACKET: 1 TP + 1 SL (atomic normalTpsl) ─────────────────────
   console.log('\n=== 13. BRACKET: 1 TP + 1 SL (normalTpsl) ===');
   const bracket1Result = await adapter.orders.place({
-    contractId: 'BTC', type: 1, side: 0, size: 0.001,
+    contractId: 'HL.TEST.BTC', type: 1, side: 0, size: 0.001,
     limitPrice: bracketEntryPrice,
     stopLossBracket: { price: slPrice },
     takeProfitBrackets: [{ price: tpPrice }],
@@ -319,7 +320,7 @@ async function main() {
   // ── 14. BRACKET: 2 TPs equal split + 1 SL ────────────────────────────
   console.log('\n=== 14. BRACKET: 2 TPs + 1 SL ===');
   await adapter.orders.place({
-    contractId: 'BTC', type: 1, side: 0, size: 0.001,
+    contractId: 'HL.TEST.BTC', type: 1, side: 0, size: 0.001,
     limitPrice: bracketEntryPrice,
     stopLossBracket: { price: slPrice },
     takeProfitBrackets: [{ price: tp1Price }, { price: tp2Price }],
@@ -338,7 +339,7 @@ async function main() {
   // ── 15. BRACKET: 2 TPs explicit sizes ────────────────────────────────
   console.log('\n=== 15. BRACKET: 2 TPs explicit sizes ===');
   await adapter.orders.place({
-    contractId: 'BTC', type: 1, side: 0, size: 0.002,
+    contractId: 'HL.TEST.BTC', type: 1, side: 0, size: 0.002,
     limitPrice: bracketEntryPrice,
     takeProfitBrackets: [{ price: tp1Price, size: 0.001 }, { price: tp2Price, size: 0.001 }],
   });
@@ -352,7 +353,7 @@ async function main() {
   // ── 16. MODIFY TP TRIGGER PRICE ───────────────────────────────────────
   console.log('\n=== 16. MODIFY TP ===');
   await adapter.orders.place({
-    contractId: 'BTC', type: 1, side: 0, size: 0.001,
+    contractId: 'HL.TEST.BTC', type: 1, side: 0, size: 0.001,
     limitPrice: bracketEntryPrice,
     takeProfitBrackets: [{ price: tp1Price }],
   });
@@ -372,7 +373,7 @@ async function main() {
   // ── 17. CANCEL INDIVIDUAL TP — other orders survive ───────────────────
   console.log('\n=== 17. CANCEL INDIVIDUAL TP ===');
   await adapter.orders.place({
-    contractId: 'BTC', type: 1, side: 0, size: 0.001,
+    contractId: 'HL.TEST.BTC', type: 1, side: 0, size: 0.001,
     limitPrice: bracketEntryPrice,
     stopLossBracket: { price: slPrice },
     takeProfitBrackets: [{ price: tp1Price }, { price: tp2Price }],
@@ -398,7 +399,7 @@ async function main() {
   // ── 18. CANCEL SL — TPs survive ───────────────────────────────────────
   console.log('\n=== 18. CANCEL SL ===');
   await adapter.orders.place({
-    contractId: 'BTC', type: 1, side: 0, size: 0.001,
+    contractId: 'HL.TEST.BTC', type: 1, side: 0, size: 0.001,
     limitPrice: bracketEntryPrice,
     stopLossBracket: { price: slPrice },
     takeProfitBrackets: [{ price: tpPrice }],

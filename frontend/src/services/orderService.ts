@@ -19,6 +19,8 @@ export interface Order {
 export interface OrderBracket {
   ticks: number;
   type: number;
+  /** Coins only: the tick size `ticks` counts. */
+  tickSize?: number;
 }
 
 export interface PlaceOrderParams {

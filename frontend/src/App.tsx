@@ -7,6 +7,7 @@ const ConditionModal = lazy(() => import('./components/bottom-panel/ConditionMod
 import { ChartArea, ChartToolbar } from './components/chart';
 import { BottomPanel } from './components/bottom-panel/BottomPanel';
 import { OrderPanel } from './components/order-panel';
+import { useTradingAvailable } from './hooks/useTradingAvailable';
 import { authService } from './services/authService';
 import { accountService } from './services/accountService';
 import { credentialService, type CredentialProfile } from './services/credentialService';
@@ -15,7 +16,7 @@ import { BROKERS, brokerIdOf, getBroker } from './constants/brokers';
 import { marketDataService } from './services/marketDataService';
 import { realtimeService } from './services/realtimeService';
 import { useStore } from './store/useStore';
-import { selectActiveContract, selectPane } from './store/chartSelectors';
+import { selectPane } from './store/chartSelectors';
 import type { Contract } from './services/marketDataService';
 import { useSettingsSync } from './hooks/useSettingsSync';
 import { useLayoutTemplatesSync } from './hooks/useLayoutTemplatesSync';
@@ -27,8 +28,6 @@ import { getCmeSessionStart, getDateRange } from './utils/cmeSession';
 import { allTradesCache } from './components/bottom-panel/TradesTab';
 import { tradeService } from './services/tradeService';
 import { VerticalSeparator } from './components/shared/VerticalSeparator';
-import { ChevronLeft } from './components/icons/ChevronLeft';
-import { ChevronRight } from './components/icons/ChevronRight';
 import { IS_DEMO } from './adapters/demo/index';
 import { isViewOnlyContract } from './utils/viewOnly';
 import { AuthModal } from './components/auth/AuthModal';
@@ -63,9 +62,6 @@ export default function App() {
   const bottomPanelRatio = useStore((s) => s.bottomPanelRatio);
   const setBottomPanelRatio = useStore((s) => s.setBottomPanelRatio);
   const toggleBottomPanel = useStore((s) => s.toggleBottomPanel);
-  const orderPanelSide = useStore((s) => s.orderPanelSide);
-  const orderPanelOpen = useStore((s) => s.orderPanelOpen);
-  const toggleOrderPanel = useStore((s) => s.toggleOrderPanel);
   const splitContainerRef = useRef<HTMLDivElement>(null);
   // True while the chart is only the guest placeholder (not something the user chose).
   const autoDefaultContractRef = useRef(false);
@@ -224,10 +220,8 @@ export default function App() {
     });
   }, [connected, connecting, settingsHydrated, startupDone]);
 
-  // Trading UI (order panel, orders/positions/trades) only exists for a connected broker
-  // AND a tradable instrument. View-only charts get the full width.
-  const activeChartContract = useStore(selectActiveContract);
-  const tradingVisible = connected && !isViewOnlyContract(activeChartContract);
+  // Without trading (guest, or a view-only chart) the chart gets the full width.
+  const tradingVisible = useTradingAvailable();
 
   // Derive session trades from allTradesCache (populated by TradesTab)
   const activeAccountId = useStore((s) => s.activeAccountId);
@@ -284,28 +278,6 @@ export default function App() {
 
       {/* Main content area */}
       <main className="flex-1 flex flex-row min-h-0">
-        {/* Trading panels stay mounted while hidden: they own broker streams and the risk guard,
-            which must keep running if the user glances at a view-only chart mid-position. */}
-        {orderPanelSide === 'left' && (
-          <div className={tradingVisible ? 'contents' : 'hidden'}>
-            <OrderPanel side="left" collapsed={!orderPanelOpen} />
-            <div className="group relative w-1 flex-shrink-0 bg-(--color-panel) transition-colors">
-              <div className="absolute right-0 top-0 bottom-0 w-px bg-(--color-border) group-hover:bg-(--color-text-dim) transition-colors pointer-events-none" />
-              <button
-                className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10
-                  flex items-center justify-center rounded-sm
-                  bg-(--color-surface) text-(--color-text) border border-(--color-border)
-                  hover:bg-(--color-hover-toolbar) hover:text-(--color-text)
-                  transition-all cursor-pointer
-                  ${!orderPanelOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
-                style={{ width: 16, height: 24 }}
-                onClick={toggleOrderPanel}
-              >
-                {orderPanelOpen ? <ChevronLeft /> : <ChevronRight />}
-              </button>
-            </div>
-          </div>
-        )}
         <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
           <div ref={splitContainerRef} className="flex-1 flex flex-col min-h-0">
             <div
@@ -346,26 +318,11 @@ export default function App() {
             </div>
           </div>
         </div>
-        {orderPanelSide === 'right' && (
-          <div className={tradingVisible ? 'contents' : 'hidden'}>
-            <div className="group relative w-1 flex-shrink-0 bg-(--color-panel) transition-colors">
-              <div className="absolute left-0 top-0 bottom-0 w-px bg-(--color-border) group-hover:bg-(--color-text-dim) transition-colors pointer-events-none" />
-              <button
-                className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10
-                  flex items-center justify-center rounded-sm
-                  bg-(--color-surface) text-(--color-text) border border-(--color-border)
-                  hover:bg-(--color-hover-toolbar) hover:text-(--color-text)
-                  transition-all cursor-pointer
-                  ${!orderPanelOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
-                style={{ width: 16, height: 24 }}
-                onClick={toggleOrderPanel}
-              >
-                {orderPanelOpen ? <ChevronRight /> : <ChevronLeft />}
-              </button>
-            </div>
-            <OrderPanel side="right" collapsed={!orderPanelOpen} />
-          </div>
-        )}
+        {/* Trading panels stay mounted while hidden: they own broker streams and the risk guard,
+            which must keep running while the panel is closed or a view-only chart is selected. */}
+        <div className={tradingVisible ? 'contents' : 'hidden'}>
+          <OrderPanel />
+        </div>
         <WatchlistPanel />
         <AlertsPanel />
         <AnalysesPanel />

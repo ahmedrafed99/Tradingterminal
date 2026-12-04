@@ -3,36 +3,42 @@ import type {
   AccountHandler, TradeHandler, MarketTickHandler, HubStateHandler,
 } from './types';
 import { isViewOnlyId } from '../utils/viewOnly';
-import { isCTraderId } from '../utils/ctrader';
+import { brokerOfContract } from '../constants/brokers';
+
+export interface CompositeParts {
+  /** The default broker: owns every instrument nobody else claims. */
+  broker: RealtimeAdapter;
+  viewOnly: RealtimeAdapter;
+  /** Brokers with their own contract ids, by broker id (constants/brokers). */
+  own: Record<string, RealtimeAdapter>;
+  /** Broker id an account belongs to. */
+  brokerOfAccount: (accountId: string) => string | undefined;
+}
 
 /**
- * Routes per-instrument calls to the right gateway and fans event handlers out
- * to all of them: the Topstep adapter owns futures, the cTrader adapter owns CFDs
- * on any cTrader broker, the view-only adapter owns public-exchange prices.
- * Consumers keep talking to one `realtimeService` and never need to know which is which.
+ * Routes per-instrument and per-account calls to the right gateway and fans event handlers
+ * out to all of them. Consumers keep talking to one `realtimeService` and never need to
+ * know which is which.
  */
-export function createCompositeAdapter(
-  broker: RealtimeAdapter,
-  viewOnly: RealtimeAdapter,
-  ctrader: RealtimeAdapter,
-): RealtimeAdapter {
-  const pick = (contractId: string) =>
-    isViewOnlyId(contractId) ? viewOnly : isCTraderId(contractId) ? ctrader : broker;
-  const all = <T>(fn: (a: RealtimeAdapter) => T): void => { fn(broker); fn(viewOnly); fn(ctrader); };
+export function createCompositeAdapter({ broker, viewOnly, own, brokerOfAccount }: CompositeParts): RealtimeAdapter {
   /** Adapters that have accounts (everything except view-only). */
-  const accounts = <T>(fn: (a: RealtimeAdapter) => T): void => { fn(broker); fn(ctrader); };
+  const trading = [broker, ...Object.values(own)];
+  const pick = (contractId: string) =>
+    isViewOnlyId(contractId) ? viewOnly : own[brokerOfContract(contractId)?.id ?? ''] ?? broker;
+  const all = <T>(fn: (a: RealtimeAdapter) => T): void => { [...trading, viewOnly].forEach(fn); };
+  const accounts = <T>(fn: (a: RealtimeAdapter) => T): void => { trading.forEach(fn); };
 
   return {
-    // Connection state is the broker's: view-only and cTrader sockets open on first use.
+    // Connection state is the default broker's: the other sockets open on first use.
     connect: () => broker.connect(),
-    disconnect: async () => { await Promise.all([broker.disconnect(), ctrader.disconnect()]); },
+    disconnect: async () => { await Promise.all(trading.map((a) => a.disconnect())); },
     isConnected: () => broker.isConnected(),
 
     subscribeQuotes: (id) => pick(id).subscribeQuotes(id),
     unsubscribeQuotes: (id) => pick(id).unsubscribeQuotes(id),
     subscribeDepth: (id) => pick(id).subscribeDepth(id),
     unsubscribeDepth: (id) => pick(id).unsubscribeDepth(id),
-    subscribeUserEvents: (id) => accounts((a) => a.subscribeUserEvents(id)),
+    subscribeUserEvents: (id) => (own[brokerOfAccount(id) ?? ''] ?? broker).subscribeUserEvents(id),
 
     onQuote: (h: QuoteHandler) => all((a) => a.onQuote(h)),
     offQuote: (h: QuoteHandler) => all((a) => a.offQuote(h)),

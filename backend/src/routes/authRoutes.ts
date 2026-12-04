@@ -6,6 +6,7 @@ import { listExchanges } from '../adapters/factory';
 import { buildAuthorizeUrl } from '../adapters/ctrader';
 import { connectBroker, disconnectBroker } from '../services/brokerConnections';
 import { userIdOf } from '../identity/session';
+import { LoginError } from '../adapters/types';
 
 /**
  * Broker connections for the signed-in user (mounted behind requireUser).
@@ -41,7 +42,7 @@ router.post('/connect', validateBody(ConnectSchema), async (req, res) => {
     res.json({ success: true, exchange, connectionId });
   } catch (err: unknown) {
     console.error('[auth/connect]', err instanceof Error ? err.message : 'Unknown error');
-    res.status(401).json({ success: false, errorMessage: 'Authentication failed' });
+    res.status(401).json({ success: false, errorMessage: err instanceof LoginError ? err.message : 'Authentication failed' });
   }
 });
 

@@ -8,7 +8,9 @@ import { createOrders } from './orders';
 import { createPositions } from './positions';
 import { createTrades } from './trades';
 import { createRealtime } from './realtime';
+import { HlIds, isHlContractId } from './ids';
 
+/** Hyperliquid perpetuals, live or testnet, signed with an API wallet key. */
 export function createHyperliquidAdapter(): ExchangeAdapter {
   // All mutable state lives here — isolated to this adapter instance
   const state: HlState = {
@@ -21,25 +23,25 @@ export function createHyperliquidAdapter(): ExchangeAdapter {
 
   const client = createClient(state);
   const auth = createAuth(state, client);
+  const ids = new HlIds(state);
+  const realtime = createRealtime(client, state, ids);
 
-  // Wrap disconnect to also clear the meta cache
   const baseDisconnect = auth.disconnect.bind(auth);
-  const wrappedAuth = {
-    ...auth,
-    disconnect() {
-      baseDisconnect();
-      clearMetaCache(client);
-    },
+  auth.disconnect = () => {
+    realtime.dispose();
+    baseDisconnect();
+    clearMetaCache(client);
   };
 
   return {
     name: 'hyperliquid',
-    auth: wrappedAuth,
+    auth,
     accounts: createAccounts(client, state),
-    marketData: createMarketData(client),
-    orders: createOrders(client, state),
-    positions: createPositions(client),
-    trades: createTrades(client),
-    realtime: createRealtime(state),
+    marketData: createMarketData(client, state, ids),
+    orders: createOrders(client, ids),
+    positions: createPositions(client, ids),
+    trades: createTrades(client, ids),
+    realtime,
+    ownsContract: isHlContractId,
   };
 }

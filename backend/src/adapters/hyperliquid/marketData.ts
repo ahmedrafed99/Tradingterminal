@@ -1,5 +1,6 @@
 import type { ExchangeMarketData } from '../types';
-import type { HlClient } from './client';
+import type { HlClient, HlState } from './client';
+import type { HlIds } from './ids';
 
 // ---------------------------------------------------------------------------
 // HL API types
@@ -8,22 +9,13 @@ interface HlAsset {
   name: string;
   szDecimals: number;
   maxLeverage: number;
-  onlyIsolated?: boolean;
+  isDelisted?: boolean;
 }
 
-interface HlMeta {
-  universe: HlAsset[];
-}
-
-interface HlSpotAsset {
-  name: string;
-  szDecimals: number;
-  tokens: number[];
-}
-
-interface HlSpotMeta {
-  universe: HlSpotAsset[];
-  tokens: { name: string; szDecimals: number }[];
+interface HlAssetCtx {
+  markPx: string;
+  midPx: string | null;
+  dayNtlVlm: string;
 }
 
 interface HlCandle {
@@ -34,69 +26,56 @@ interface HlCandle {
   l: string;
   c: string;
   v: string;
-  n: number;  // trade count
 }
 
 // ---------------------------------------------------------------------------
-// Interval mapping
+// Bar intervals: the app's unit codes (2=Minute 3=Hour 4=Day 5=Week 6=Month)
 // ---------------------------------------------------------------------------
-// Supports the app's numeric unit codes (2=Minute, 3=Hour, 4=Day, 5=Week, 6=Month)
-// and string names. HL has no second candles.
-const UNIT_MAP: Record<string | number, string> = {
-  Minute: 'm', 2: 'm',
-  Hour: 'h',   3: 'h',
-  Day: 'd',    4: 'd',
-  Week: 'w',   5: 'w',
-  Month: 'M',  6: 'M',
-};
+const UNIT_SUFFIX: Record<number, string> = { 2: 'm', 3: 'h', 4: 'd', 5: 'w', 6: 'M' };
+const INTERVALS = new Set(['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '8h', '12h', '1d', '3d', '1w', '1M']);
 
-function toHlInterval(unit: string | number, unitNumber: number): string {
-  const suffix = UNIT_MAP[unit];
-  if (!suffix) throw new Error(`[HL] Unsupported bar unit: ${unit}`);
-  return `${unitNumber}${suffix}`;
+function toHlInterval(unit: number, unitNumber: number): string {
+  const interval = `${unitNumber}${UNIT_SUFFIX[unit] ?? '?'}`;
+  if (!INTERVALS.has(interval)) throw new Error('Hyperliquid does not provide this timeframe');
+  return interval;
 }
 
 // ---------------------------------------------------------------------------
-// Meta cache — invalidated on disconnect or after TTL (5 minutes)
+// Asset cache — per connection: testnet and mainnet number their assets differently
 // ---------------------------------------------------------------------------
 const META_CACHE_TTL_MS = 5 * 60 * 1000;
-type MetaWithMids = HlMeta & { allMids: Record<string, string> };
-// Per connection: testnet and mainnet number their assets differently
-const metaCache = new WeakMap<HlClient, { meta: MetaWithMids; expiresAt: number }>();
+type Assets = { universe: HlAsset[]; ctxs: HlAssetCtx[] };
+const metaCache = new WeakMap<HlClient, { assets: Promise<Assets>; expiresAt: number }>();
 
 export function clearMetaCache(client: HlClient): void {
   metaCache.delete(client);
 }
 
-async function getMetaWithMids(client: HlClient): Promise<MetaWithMids> {
+function getAssets(client: HlClient): Promise<Assets> {
   const cached = metaCache.get(client);
-  if (cached && Date.now() < cached.expiresAt) return cached.meta;
-
-  const [meta, allMids] = await Promise.all([
-    client.info<HlMeta>({ type: 'meta' }),
-    client.info<Record<string, string>>({ type: 'allMids' }),
-  ]);
-
-  const result = { ...meta, allMids };
-  metaCache.set(client, { meta: result, expiresAt: Date.now() + META_CACHE_TTL_MS });
-  return result;
+  if (cached && Date.now() < cached.expiresAt) return cached.assets;
+  const assets = client
+    .info<[{ universe: HlAsset[] }, HlAssetCtx[]]>({ type: 'metaAndAssetCtxs' })
+    .then(([meta, ctxs]) => ({ universe: meta.universe, ctxs }));
+  assets.catch(() => metaCache.delete(client));
+  metaCache.set(client, { assets, expiresAt: Date.now() + META_CACHE_TTL_MS });
+  return assets;
 }
 
-// ---------------------------------------------------------------------------
-// Asset index lookup (needed for order placement — exported for orders.ts)
-// ---------------------------------------------------------------------------
+async function findAsset(client: HlClient, coin: string): Promise<{ asset: HlAsset; index: number; ctx: HlAssetCtx }> {
+  const { universe, ctxs } = await getAssets(client);
+  const index = universe.findIndex((a) => a.name === coin);
+  if (index < 0) throw new Error(`[HL] Unknown perp asset: ${coin}`);
+  return { asset: universe[index], index, ctx: ctxs[index] };
+}
+
+// Needed for order placement
 export async function getAssetIndex(client: HlClient, coin: string): Promise<number> {
-  const { universe } = await getMetaWithMids(client);
-  const idx = universe.findIndex((a) => a.name === coin);
-  if (idx < 0) throw new Error(`[HL] Unknown perp asset: ${coin}`);
-  return idx;
+  return (await findAsset(client, coin)).index;
 }
 
 export async function getAssetSzDecimals(client: HlClient, coin: string): Promise<number> {
-  const { universe } = await getMetaWithMids(client);
-  const asset = universe.find((a) => a.name === coin);
-  if (!asset) throw new Error(`[HL] Unknown perp asset: ${coin}`);
-  const dec = asset.szDecimals;
+  const dec = (await findAsset(client, coin)).asset.szDecimals;
   if (!Number.isInteger(dec) || dec < 0 || dec > 18) {
     throw new Error(`[HL] Unexpected szDecimals for ${coin}: ${dec}`);
   }
@@ -104,132 +83,132 @@ export async function getAssetSzDecimals(client: HlClient, coin: string): Promis
 }
 
 // ---------------------------------------------------------------------------
-// Normalize a perp asset into a contract object
+// Price and size steps
 // ---------------------------------------------------------------------------
-function normalizePerp(
-  asset: HlAsset,
-  index: number,
-  allMids: Record<string, string>,
-) {
-  const mid = parseFloat(allMids[asset.name] ?? '0');
+const MAX_PRICE_DECIMALS = 6;
+const PRICE_SIG_FIGS = 5;
+/** Smallest order value Hyperliquid accepts, with a little room for price movement. */
+const MIN_NOTIONAL_USD = 10.5;
+
+/** Perp prices allow 5 significant figures and (6 - szDecimals) decimals; integers always pass. */
+function priceDecimals(price: number, szDecimals: number): number {
+  const bySigFigs = price > 0 ? PRICE_SIG_FIGS - 1 - Math.floor(Math.log10(price)) : MAX_PRICE_DECIMALS;
+  return Math.max(0, Math.min(MAX_PRICE_DECIMALS - szDecimals, bySigFigs));
+}
+
+const tickOf = (decimals: number) => Number((10 ** -decimals).toFixed(decimals));
+
+export async function getTickSize(client: HlClient, coin: string): Promise<number> {
+  const { asset, ctx } = await findAsset(client, coin);
+  return tickOf(priceDecimals(parseFloat(ctx.markPx), asset.szDecimals));
+}
+
+/** A round starting size worth at least the exchange's minimum (e.g. 0.001 BTC). */
+function defaultQuantity(price: number, szDecimals: number): number {
+  const step = tickOf(szDecimals);
+  if (!(price > 0)) return step;
+  const rounded = 10 ** Math.ceil(Math.log10(MIN_NOTIONAL_USD / price));
+  return Number(Math.max(step, rounded).toFixed(szDecimals));
+}
+
+/** `kPEPE` is a thousand PEPE; the logo is PEPE's. */
+const baseOf = (coin: string) => (/^k[A-Z]/.test(coin) ? coin.slice(1) : coin);
+
+/** Contract shape the frontend already understands (same as the other brokers). */
+function toContract(asset: HlAsset, ctx: HlAssetCtx, isTestnet: boolean, ids: HlIds) {
+  const price = parseFloat(ctx.midPx ?? ctx.markPx);
+  const decimals = priceDecimals(price, asset.szDecimals);
+  const tickSize = tickOf(decimals);
+  const step = tickOf(asset.szDecimals);
   return {
-    id: asset.name,
+    id: ids.contract(asset.name),
     name: asset.name,
-    description: asset.name,
-    contractId: asset.name,
-    assetIndex: index,
-    maxLeverage: asset.maxLeverage,
+    description: `${asset.name} perpetual`,
+    tickSize,
+    tickValue: tickSize,                 // one coin: P&L = price difference × size
+    ticksPerPoint: Math.round(1 / tickSize), // a "point" is one dollar of price
+    activeContract: true,
+    marketType: 'crypto' as const,
+    pricePrecision: decimals,
     quantityPrecision: asset.szDecimals,
-    midPrice: mid,
+    quantityUnit: 'units' as const,
+    quantityStep: step,
+    minQuantity: step,
+    defaultQuantity: defaultQuantity(price, asset.szDecimals),
+    unitName: asset.name,
+    base: baseOf(asset.name),
+    midPrice: price,
+    maxLeverage: asset.maxLeverage,
     exchange: 'hyperliquid',
-    category: 'perp',
+    exchangeLabel: isTestnet ? 'Hyperliquid testnet' : 'Hyperliquid',
   };
 }
 
 // ---------------------------------------------------------------------------
 // Adapter implementation
 // ---------------------------------------------------------------------------
-export function createMarketData(client: HlClient): ExchangeMarketData {
+export function createMarketData(client: HlClient, state: HlState, ids: HlIds): ExchangeMarketData {
+  async function listContracts(query = '') {
+    const q = query.trim().toUpperCase();
+    const { universe, ctxs } = await getAssets(client);
+    return universe
+      .map((asset, i) => ({ asset, ctx: ctxs[i] }))
+      .filter(({ asset }) => !asset.isDelisted && asset.name.toUpperCase().includes(q))
+      // Names starting with what was typed come first, then the most traded
+      .sort((a, b) =>
+        Number(!a.asset.name.toUpperCase().startsWith(q)) - Number(!b.asset.name.toUpperCase().startsWith(q))
+        || parseFloat(b.ctx.dayNtlVlm) - parseFloat(a.ctx.dayNtlVlm))
+      .map(({ asset, ctx }) => toContract(asset, ctx, state.isTestnet, ids));
+  }
+
   return {
-    async searchContracts(searchText, _live) {
-      const { universe, allMids } = await getMetaWithMids(client);
-      const query = searchText.toUpperCase();
-      const results = universe
-        .map((a, i) => normalizePerp(a, i, allMids))
-        .filter((c) => c.name.includes(query) || c.description.includes(query));
-      return results;
+    async searchContracts(searchText) {
+      return { success: true, contracts: await listContracts(searchText) };
     },
 
-    async availableContracts(_live) {
-      const [{ universe, allMids }, spotMeta] = await Promise.all([
-        getMetaWithMids(client),
-        client.info<HlSpotMeta>({ type: 'spotMeta' }),
-      ]);
-
-      const perps = universe.map((a, i) => normalizePerp(a, i, allMids));
-
-      // Spot indices start at SPOT_INDEX_OFFSET to avoid colliding with perp indices.
-      // Guard: if the perp universe ever reaches this offset, throw rather than silently collide.
-      const SPOT_INDEX_OFFSET = 10000;
-      if (universe.length >= SPOT_INDEX_OFFSET) {
-        throw new Error(`[HL] Perp universe size (${universe.length}) reached spot index offset (${SPOT_INDEX_OFFSET})`);
-      }
-
-      const spots = spotMeta.universe.map((a, i) => {
-        const mid = parseFloat(allMids[a.name] ?? '0');
-        return {
-          id: a.name,
-          name: a.name,
-          description: a.name,
-          contractId: a.name,
-          assetIndex: SPOT_INDEX_OFFSET + i,
-          maxLeverage: 1,
-          quantityPrecision: a.szDecimals,
-          midPrice: mid,
-          exchange: 'hyperliquid',
-          category: 'spot',
-        };
-      });
-
-      return [...perps, ...spots];
+    async availableContracts() {
+      return { success: true, contracts: await listContracts() };
     },
 
-    async searchContractById(contractId, _live) {
-      const { universe, allMids } = await getMetaWithMids(client);
-      const idx = universe.findIndex((a) => a.name === contractId);
-      if (idx >= 0) {
-        return normalizePerp(universe[idx], idx, allMids);
-      }
-      // Not found
-      return null;
+    async searchContractById(contractId) {
+      const { asset, ctx } = await findAsset(client, ids.coin(contractId));
+      return { success: true, contract: toContract(asset, ctx, state.isTestnet, ids) };
     },
 
     async retrieveBars(params) {
-      const {
-        contractId,
-        unit,
-        unitNumber,
-        startTime: startTimeField,
-        endTime: endTimeField,
-        startTimestamp,
-        endTimestamp,
-      } = params as {
+      const { contractId, unit, unitNumber, startTime, endTime, limit, includePartialBar } = params as {
         contractId: string;
-        unit: string | number;
+        unit: number;
         unitNumber: number;
-        startTime?: string;
+        startTime: string;
         endTime?: string;
-        startTimestamp?: string;
-        endTimestamp?: string;
+        limit?: number;
+        includePartialBar?: boolean;
       };
-
-      const startStr = startTimeField ?? startTimestamp ?? '';
-      const endStr = endTimeField ?? endTimestamp;
-
-      const interval = toHlInterval(unit, unitNumber);
-      const startTime = new Date(startStr).getTime();
-      const req: Record<string, unknown> = {
-        coin: contractId,
-        interval,
-        startTime,
-      };
-      if (endStr) req['endTime'] = new Date(endStr).getTime();
 
       const candles = await client.info<HlCandle[]>({
         type: 'candleSnapshot',
-        req,
+        req: {
+          coin: ids.coin(contractId),
+          interval: toHlInterval(unit, unitNumber),
+          startTime: new Date(startTime).getTime(),
+          ...(endTime ? { endTime: new Date(endTime).getTime() } : {}),
+        },
       });
 
-      const bars = candles.map((c) => ({
-        timestamp: new Date(c.t).toISOString(),
-        open: parseFloat(c.o),
-        high: parseFloat(c.h),
-        low: parseFloat(c.l),
-        close: parseFloat(c.c),
-        volume: parseFloat(c.v),
-        trades: c.n,
-      }));
-      return { success: true, bars };
+      const now = Date.now();
+      const bars = candles
+        .filter((c) => includePartialBar || c.T < now)
+        .map((c) => ({
+          t: new Date(c.t).toISOString(),
+          o: parseFloat(c.o),
+          h: parseFloat(c.h),
+          l: parseFloat(c.l),
+          c: parseFloat(c.c),
+          v: parseFloat(c.v),
+        }))
+        .reverse(); // newest first, like the other brokers
+      return { success: true, bars: limit ? bars.slice(0, limit) : bars };
     },
   };
 }

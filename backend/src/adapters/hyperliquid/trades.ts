@@ -1,52 +1,55 @@
 import type { ExchangeTrades } from '../types';
 import { OrderSide } from '../../types/enums';
 import type { HlClient } from './client';
+import { isPerpCoin, type HlIds } from './ids';
 
-interface HlFill {
+export interface HlFill {
   coin: string;
   px: string;
   sz: string;
   side: 'B' | 'A';
   time: number;
+  dir: string;        // e.g. "Open Long", "Close Short", "Long > Short"
   closedPnl: string;
-  hash: string;
   oid: number;
-  crossed: boolean;
   fee: string;
-  feeToken: string;
   tid: number;
 }
 
-export function createTrades(client: HlClient): ExchangeTrades {
+export function mapFill(f: HlFill, accountId: string, ids: HlIds) {
+  const closedPnl = parseFloat(f.closedPnl);
+  const opening = f.dir?.startsWith('Open') && !closedPnl;
+  return {
+    id: String(f.tid),
+    accountId,
+    contractId: ids.contract(f.coin),
+    price: parseFloat(f.px),
+    size: parseFloat(f.sz),
+    side: f.side === 'B' ? OrderSide.Buy : OrderSide.Sell,
+    fees: parseFloat(f.fee),
+    commissions: 0,
+    voided: false,
+    orderId: ids.appId(f.coin, f.oid),
+    creationTimestamp: new Date(f.time).toISOString(),
+    // The app tells entries from exits by this being empty
+    profitAndLoss: opening ? null : closedPnl,
+  };
+}
+
+export function createTrades(client: HlClient, ids: HlIds): ExchangeTrades {
   return {
     async search({ startTimestamp, endTimestamp }) {
       const wallet = client.getWalletAddress();
-
-      const startTime = new Date(startTimestamp).getTime();
-      const payload: Record<string, unknown> = {
-        type: 'userFills',
+      const fills = await client.info<HlFill[]>({
+        type: 'userFillsByTime',
         user: wallet,
-      };
-
-      const fills = await client.info<HlFill[]>(payload);
-
-      // Filter by time range client-side (HL doesn't support startTime on userFills)
-      const endTime = endTimestamp ? new Date(endTimestamp).getTime() : Infinity;
-      const filtered = fills.filter((f) => f.time >= startTime && f.time <= endTime);
-
-      const trades = filtered.map((f) => ({
-        id: String(f.tid),
-        accountId: wallet,
-        contractId: f.coin,
-        price: parseFloat(f.px),
-        size: parseFloat(f.sz),
-        side: f.side === 'B' ? OrderSide.Buy : OrderSide.Sell,
-        fees: parseFloat(f.fee),
-        voided: false,
-        orderId: `${f.coin}:${f.oid}`,
-        timestamp: new Date(f.time).toISOString(),
-        closedPnl: parseFloat(f.closedPnl),
-      }));
+        startTime: Math.max(0, new Date(startTimestamp).getTime() || 0),
+        ...(endTimestamp ? { endTime: new Date(endTimestamp).getTime() } : {}),
+      });
+      const trades = fills
+        .filter((f) => isPerpCoin(f.coin))
+        .sort((a, b) => a.time - b.time)
+        .map((f) => mapFill(f, wallet, ids));
       return { success: true, trades };
     },
   };

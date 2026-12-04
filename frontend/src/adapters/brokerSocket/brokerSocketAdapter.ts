@@ -1,18 +1,25 @@
 import type {
-  RealtimeAdapter, Quote, RealtimeOrder, RealtimePosition, QuoteHandler, DepthHandler, OrderHandler,
-  PositionHandler, AccountHandler, TradeHandler, MarketTickHandler, HubStateHandler,
+  RealtimeAdapter, Quote, RealtimeOrder, RealtimePosition, RealtimeAccount, RealtimeTrade, MarketTick,
+  QuoteHandler, DepthHandler, OrderHandler, PositionHandler, AccountHandler, TradeHandler,
+  MarketTickHandler, HubStateHandler,
 } from '../types';
 
 type HubState = 'connected' | 'reconnecting' | 'disconnected';
 const BACKOFF_START_MS = 1_000;
 const BACKOFF_MAX_MS = 15_000;
 
+export interface BrokerSocketOptions {
+  /** Server path of this broker's socket, e.g. /ws/ct. */
+  path: string;
+  /** For brokers with no trade feed: every quote also counts as one tick. */
+  ticksFromQuotes?: boolean;
+}
+
 /**
- * Live prices and account events for cTrader accounts (any broker, live or demo),
- * through the backend's /ws/ct socket. Subscriptions are ref-counted and re-sent
- * after a reconnect.
+ * Live prices and account events for a broker served through its own backend socket.
+ * The socket opens on first use. Subscriptions are ref-counted and re-sent after a reconnect.
  */
-export class CTraderRealtimeAdapter implements RealtimeAdapter {
+export class BrokerSocketAdapter implements RealtimeAdapter {
   private ws: WebSocket | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private backoff = BACKOFF_START_MS;
@@ -25,26 +32,40 @@ export class CTraderRealtimeAdapter implements RealtimeAdapter {
   private tickH = new Set<MarketTickHandler>();
   private orderH = new Set<OrderHandler>();
   private positionH = new Set<PositionHandler>();
+  private accountH = new Set<AccountHandler>();
+  private tradeH = new Set<TradeHandler>();
   private marketReconH = new Set<() => void>();
+  private userReconH = new Set<() => void>();
   private marketHubH = new Set<HubStateHandler>();
   private userHubH = new Set<HubStateHandler>();
+
+  private options: BrokerSocketOptions;
+
+  constructor(options: BrokerSocketOptions) {
+    this.options = options;
+  }
 
   async connect(): Promise<void> {
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
     this.closedByUs = false;
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${protocol}//${location.host}/ws/ct`);
+    const ws = new WebSocket(`${protocol}//${location.host}${this.options.path}`);
     this.ws = ws;
     ws.onopen = () => {
       this.backoff = BACKOFF_START_MS;
       for (const id of this.subCounts.keys()) this.send({ action: 'subscribeQuotes', contractId: id });
       for (const id of this.userAccounts) this.send({ action: 'subscribeUser', accountId: id });
-      if (this.wasReconnecting) { this.wasReconnecting = false; this.marketReconH.forEach((h) => h()); }
+      if (this.wasReconnecting) {
+        this.wasReconnecting = false;
+        this.marketReconH.forEach((h) => h());
+        this.userReconH.forEach((h) => h());
+      }
     };
     ws.onmessage = (e) => { try { this.dispatch(JSON.parse(e.data as string)); } catch { /* ignore malformed */ } };
     ws.onclose = () => {
+      if (this.ws !== ws) return; // already replaced or closed by us
       this.ws = null;
-      if (this.closedByUs) { this.emitState('disconnected'); return; }
+      if (this.closedByUs) return;
       this.wasReconnecting = true;
       this.emitState('reconnecting');
       this.reconnectTimer = setTimeout(() => { this.connect().catch(() => {}); }, this.backoff);
@@ -56,8 +77,15 @@ export class CTraderRealtimeAdapter implements RealtimeAdapter {
   async disconnect(): Promise<void> {
     this.closedByUs = true;
     if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
-    this.ws?.close();
+    const open = this.ws;
     this.ws = null;
+    open?.close();
+    if (open) this.emitState('disconnected');
+  }
+
+  /** Reopens the socket if anything is still waiting on it (the broker was connected again). */
+  resume(): void {
+    if (this.subCounts.size > 0 || this.userAccounts.size > 0) this.connect().catch(() => {});
   }
 
   isConnected(): boolean { return this.ws?.readyState === WebSocket.OPEN; }
@@ -72,18 +100,30 @@ export class CTraderRealtimeAdapter implements RealtimeAdapter {
   }
 
   private dispatch(msg: { event: string; contractId?: string; data?: unknown; action?: number; state?: HubState; hub?: string }): void {
+    const action = msg.action ?? 0;
     switch (msg.event) {
       case 'GatewayQuote': {
         const q = msg.data as Quote;
         this.quoteH.forEach((h) => h(msg.contractId!, q));
-        this.tickH.forEach((h) => h(msg.contractId!, [{ price: q.lastPrice, size: 1, timestampMs: Date.now() }]));
+        if (this.options.ticksFromQuotes) {
+          this.tickH.forEach((h) => h(msg.contractId!, [{ price: q.lastPrice, size: 1, timestampMs: Date.now() }]));
+        }
         break;
       }
+      case 'GatewayTrade':
+        this.tickH.forEach((h) => h(msg.contractId!, msg.data as MarketTick[]));
+        break;
       case 'GatewayUserOrder':
-        this.orderH.forEach((h) => h(msg.data as RealtimeOrder, msg.action ?? 0));
+        this.orderH.forEach((h) => h(msg.data as RealtimeOrder, action));
         break;
       case 'GatewayUserPosition':
-        this.positionH.forEach((h) => h(msg.data as RealtimePosition, msg.action ?? 0));
+        this.positionH.forEach((h) => h(msg.data as RealtimePosition, action));
+        break;
+      case 'GatewayUserAccount':
+        this.accountH.forEach((h) => h(msg.data as RealtimeAccount, action));
+        break;
+      case 'GatewayUserTrade':
+        this.tradeH.forEach((h) => h(msg.data as RealtimeTrade, action));
         break;
       case 'hubState':
         if (msg.state) (msg.hub === 'user' ? this.userHubH : this.marketHubH).forEach((h) => h(msg.state!));
@@ -113,6 +153,8 @@ export class CTraderRealtimeAdapter implements RealtimeAdapter {
     this.connect().catch(() => {});
     this.send({ action: 'subscribeUser', accountId });
   }
+  /** Forgets the accounts being followed (the broker was disconnected). */
+  clearUserEvents(): void { this.userAccounts.clear(); }
 
   // ── Handlers ──
   onQuote(h: QuoteHandler): void { this.quoteH.add(h); }
@@ -123,22 +165,22 @@ export class CTraderRealtimeAdapter implements RealtimeAdapter {
   offOrder(h: OrderHandler): void { this.orderH.delete(h); }
   onPosition(h: PositionHandler): void { this.positionH.add(h); }
   offPosition(h: PositionHandler): void { this.positionH.delete(h); }
+  onAccount(h: AccountHandler): void { this.accountH.add(h); }
+  offAccount(h: AccountHandler): void { this.accountH.delete(h); }
+  onTrade(h: TradeHandler): void { this.tradeH.add(h); }
+  offTrade(h: TradeHandler): void { this.tradeH.delete(h); }
   onMarketReconnect(h: () => void): void { this.marketReconH.add(h); }
   offMarketReconnect(h: () => void): void { this.marketReconH.delete(h); }
+  onUserReconnect(h: () => void): void { this.userReconH.add(h); }
+  offUserReconnect(h: () => void): void { this.userReconH.delete(h); }
   onMarketHubState(h: HubStateHandler): void { this.marketHubH.add(h); }
   offMarketHubState(h: HubStateHandler): void { this.marketHubH.delete(h); }
   onUserHubState(h: HubStateHandler): void { this.userHubH.add(h); }
   offUserHubState(h: HubStateHandler): void { this.userHubH.delete(h); }
-  onUserReconnect(h: () => void): void { this.marketReconH.add(h); }
-  offUserReconnect(h: () => void): void { this.marketReconH.delete(h); }
 
-  // No depth, account-balance or trade streams from cTrader yet.
+  // No depth feed.
   onDepth(_h: DepthHandler): void {}
   offDepth(_h: DepthHandler): void {}
-  onAccount(_h: AccountHandler): void {}
-  offAccount(_h: AccountHandler): void {}
-  onTrade(_h: TradeHandler): void {}
-  offTrade(_h: TradeHandler): void {}
 
   async ping(): Promise<number> { return -1; }
   async pingUserHub(): Promise<number> { return -1; }

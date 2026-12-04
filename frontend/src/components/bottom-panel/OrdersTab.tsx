@@ -7,6 +7,7 @@ import { useStore } from '../../store/useStore';
 import { OrderType, OrderSide } from '../../types/enums';
 import { useContracts } from '../../hooks/useContracts';
 import { ContractSymbol } from '../shared/ContractSymbol';
+import { priceDigits } from '../../utils/formatters';
 
 const TYPE_LABELS: Record<number, string> = {
   [OrderType.Limit]: 'Limit',
@@ -48,7 +49,7 @@ const OrderRow = memo(function OrderRow({ order, contract, index, cancelling, on
         </div>
         <div className="px-3 text-center text-(--color-text)">{order.size}</div>
         <div className="px-3 text-center text-(--color-text) whitespace-nowrap">
-          {price != null ? price.toFixed(2) : '\u2014'}
+          {price != null ? price.toFixed(priceDigits(contract)) : '\u2014'}
         </div>
         <div className="px-3 flex items-center justify-center">
           <button

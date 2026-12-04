@@ -14,8 +14,8 @@ import type { PlaceOrderParams } from './orderService';
 import type { BracketConfig } from '../types/bracket';
 import type { Contract } from './marketDataService';
 import { buildNativeBracketParams, buildNativeSLOnly } from '../types/bracket';
-import { pointsToPrice } from '../utils/instrument';
-import { isLotSized } from '../utils/sizing';
+import { pointsToPrice, minPoints } from '../utils/instrument';
+import { isDecimalSized } from '../utils/sizing';
 import { fitTpsToOrderSize } from '../components/chart/hooks/resolvePreviewConfig';
 
 export interface PlaceWithBracketsRequest {
@@ -39,9 +39,9 @@ export async function placeOrderWithBrackets(
   req: PlaceWithBracketsRequest,
 ): Promise<PlaceWithBracketsResult> {
   const { accountId, contractId, contract, side, size, orderType, limitPrice, stopPrice } = req;
-  // CFD brokers attach one stop and one target to the position itself. The client-side
-  // bracket engine (extra targets, move-stop rules) would open new positions there.
-  const bracketConfig = req.bracketConfig && isLotSized(contract)
+  // Decimal-sized brokers (CFD, crypto) get one stop and one target, for the whole size, sent
+  // with the order. The client-side bracket engine (extra targets, move-stop rules) is futures only.
+  const bracketConfig = req.bracketConfig && isDecimalSized(contract)
     ? { ...req.bracketConfig, takeProfits: req.bracketConfig.takeProfits.slice(0, 1).map((tp) => ({ ...tp, size })), conditions: [] }
     : req.bracketConfig;
 
@@ -72,7 +72,7 @@ export async function placeOrderWithBrackets(
 
   // Bracket handling
   const bracketsActive = bracketConfig != null
-    && (bracketConfig.stopLoss.points >= 1 || bracketConfig.takeProfits.length >= 1);
+    && (bracketConfig.stopLoss.points >= minPoints(contract) || bracketConfig.takeProfits.length >= 1);
   const hasPriceTriggers = bracketConfig?.conditions.some((c) => c.trigger.kind === 'profitReached') ?? false;
 
   const nativeBrackets = bracketsActive && bracketConfig && !hasPriceTriggers

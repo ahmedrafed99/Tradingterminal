@@ -12,20 +12,26 @@ import { InstrumentLogo } from './shared/InstrumentLogo';
 import { RADIUS, SHADOW, Z } from '../constants/layout';
 import { SearchIcon } from './icons/SearchIcon';
 import { optionState, OPTION_SELECTED_BG, OPTION_HOVER } from '../constants/styles';
-import { PROJECTX_ID, CTRADER_ID, getBroker } from '../constants/brokers';
-import { isCTraderId } from '../utils/ctrader';
+import { PROJECTX_ID, CTRADER_ID, BROKERS, getBroker, brokerOfContract } from '../constants/brokers';
 
 const WATCHLIST = 'watchlist';
 
 /** `market` set = view-only instruments from public exchange data; `broker` set = that broker's symbols. */
-const CATEGORIES = [
+interface Category {
+  id: string;
+  label: string;
+  market: 'perpetual' | 'spot' | null;
+  broker: string | null;
+  disabled: boolean;
+}
+
+const CATEGORIES: Category[] = [
   { id: WATCHLIST,    label: 'Watchlist',  market: null,        broker: null,        disabled: false },
-  { id: 'futures',    label: 'Futures',    market: null,        broker: PROJECTX_ID, disabled: false },
-  { id: 'cfd',        label: 'CFD',        market: null,        broker: CTRADER_ID,  disabled: false },
+  ...BROKERS.map((b) => ({ ...b.category, market: null, broker: b.id, disabled: false })),
   { id: 'perpetuals', label: 'Perpetuals', market: 'perpetual', broker: null,        disabled: false },
   { id: 'spot',       label: 'Spot',       market: 'spot',      broker: null,        disabled: false },
   { id: 'stocks',     label: 'Stocks',     market: null,        broker: null,        disabled: true },
-] as const;
+];
 
 const ALL_EXCHANGES = '';
 
@@ -62,7 +68,7 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
   // Open on the category of the instrument currently on the chart.
   const [activeCategory, setActiveCategory] = useState<string>(() => {
     if (isViewOnlyContract(contract)) return contract?.market === 'spot' ? 'spot' : 'perpetuals';
-    return isCTraderId(contract?.id) ? 'cfd' : 'futures';
+    return (brokerOfContract(contract?.id) ?? getBroker(PROJECTX_ID)!).category.id;
   });
   const [activeExchange, setActiveExchange] = useState<string>(ALL_EXCHANGES);
   const [viewOnlyExchanges, setViewOnlyExchanges] = useState<ViewOnlyExchange[]>(
@@ -258,7 +264,7 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
               onClick={() => onSelect(c)}
             >
               {/* Pins are futures symbols — other instruments show a logo instead */}
-              {isViewOnlyContract(c) || isCTraderId(c.id) ? (
+              {isViewOnlyContract(c) || brokerOfContract(c.id) ? (
                 <span style={{ marginRight: 12 }}>
                   <InstrumentLogo contract={c} size={28} />
                 </span>
@@ -293,9 +299,9 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
                   </>
                 ) : (
                   <>
-                    <span>{isCTraderId(c.id) ? c.exchangeLabel : `Futures · ${getBroker(PROJECTX_ID)!.label}`}</span>
+                    <span>{brokerOfContract(c.id) ? c.exchangeLabel : `Futures · ${getBroker(PROJECTX_ID)!.label}`}</span>
                     <SymbolLogo
-                      src={getBroker(isCTraderId(c.id) ? CTRADER_ID : PROJECTX_ID)!.logo}
+                      src={(brokerOfContract(c.id) ?? getBroker(PROJECTX_ID)!).logo}
                       label={c.exchangeLabel ?? getBroker(PROJECTX_ID)!.label}
                       size={16}
                       round={false}

@@ -11,6 +11,7 @@ import type { ChartRefs } from './types';
 import { BUY_COLOR, SELL_COLOR, SELL_TEXT, LABEL_TEXT, CLOSE_BG } from './labelUtils';
 import { CROSSHAIR_CURSOR } from './drawingInteraction';
 import { currencySymbol } from '../../../utils/money';
+import { isDecimalSized, roundSize } from '../../../utils/sizing';
 
 /**
  * Handle position drag-to-create SL/TP.
@@ -101,7 +102,7 @@ export function usePositionDrag(
       const diff = drag.isLong
         ? (direction === 'tp' ? snapped - drag.avgPrice : drag.avgPrice - snapped)
         : (direction === 'tp' ? drag.avgPrice - snapped : snapped - drag.avgPrice);
-      const orderSz = direction === 'sl' ? drag.posSize : 1;
+      const orderSz = direction === 'sl' || isDecimalSized(contract) ? drag.posSize : 1;
       const pnl = calcPnl(diff, contract!, orderSz);
       const pnlText = direction === 'sl'
         ? (pnlMode === 'points' ? `-${roundToTick(diff, tickSize).toFixed(2)} pts` : `-${currencySymbol()}${Math.abs(pnl).toFixed(2)}`)
@@ -222,7 +223,7 @@ export function usePositionDrag(
               && o.side === oppositeSide,
           )
           .reduce((sum, o) => sum + o.size, 0);
-        const remaining = drag.posSize - existingTpSize;
+        const remaining = roundSize(drag.posSize - existingTpSize);
         if (remaining <= 0) {
           showToast('warning', 'No remaining contracts for TP');
           return;
@@ -232,7 +233,7 @@ export function usePositionDrag(
           contractId: contract!.id,
           type: OrderType.Limit,
           side: oppositeSide,
-          size: Math.min(1, remaining),
+          size: isDecimalSized(contract) ? remaining : Math.min(1, remaining),
           limitPrice: drag.snappedPrice,
         }).catch((err) => {
           showToast('error', 'Take Profit placement failed', errorMessage(err));

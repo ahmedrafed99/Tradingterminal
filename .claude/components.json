@@ -1,6 +1,53 @@
 {
   "components": [
     {
+      "name": "Hyperliquid",
+      "keywords": [
+        "hyperliquid",
+        "perpetuals",
+        "api wallet",
+        "private key",
+        "testnet",
+        "coin size",
+        "decimal size",
+        "broker connection",
+        "stop loss",
+        "take profit"
+      ],
+      "files": [
+        "backend/src/adapters/hyperliquid/",
+        "backend/src/services/brokerConnections.ts",
+        "frontend/src/constants/brokers.ts",
+        "frontend/src/utils/hyperliquid.ts",
+        "frontend/src/utils/sizing.ts",
+        "frontend/src/utils/instrument.ts",
+        "frontend/src/adapters/brokerSocket/brokerSocketAdapter.ts",
+        "frontend/src/adapters/compositeAdapter.ts",
+        "frontend/src/services/realtimeService.ts",
+        "frontend/src/components/settings/AddConnectionPanel.tsx",
+        "frontend/src/components/InstrumentSearchModal.tsx",
+        "frontend/src/components/order-panel/OrderSizeInput.tsx", "frontend/src/components/order-panel/QuickSizes.tsx", "frontend/src/utils/quickSizes.ts", "frontend/src/utils/amountSizing.ts", "frontend/src/__tests__/amountSizing.test.ts"
+      ],
+      "dependencies": [
+        "BrokerInfo (constants/brokers) drives settings, symbol search tab, id routing, trailing-stop support"
+      ],
+      "notes": "Contract ids HL.<coin> / HL.TEST.<coin>. Contract.quantityUnit 'units' = coin sizing; isDecimalSized covers lots and coins (one SL + one TP sent with the order). cTrader and Hyperliquid share BrokerSocketAdapter. Size switch quantity/currency inside the size box (store sizeUnit + orderAmount, utils/amountSizing) for decimal-sized instruments; orderSize stays the quantity. Quick-size buttons are user-editable (QuickSizes, utils/quickSizes, store quickSizes). See docs/exchange-adapters/hyperliquid.md and docs/shared/order-panel/."
+    },
+    {
+      "name": "OrderPanelTab",
+      "keywords": ["order panel", "order tab", "right side bar", "collapse order panel", "buy sell panel", "right rail"],
+      "files": [
+        "frontend/src/components/order-panel/OrderPanel.tsx",
+        "frontend/src/components/side-panel/RightRail.tsx",
+        "frontend/src/components/side-panel/SidePanelShell.tsx",
+        "frontend/src/components/icons/OrderIcon.tsx",
+        "frontend/src/hooks/useTradingAvailable.ts",
+        "frontend/src/store/slices/layoutSlice.ts"
+      ],
+      "dependencies": ["SidePanelShell (shared width, hidden keeps content mounted)", "shared/Button, icons/ChevronRight"],
+      "notes": "Order panel is a right side bar tab; one right panel open at a time (orderPanelOpen etc.). Stays mounted while closed (broker streams, risk guard). Buy/Sell are sticky at the bottom. See docs/shared/order-panel/."
+    },
+    {
       "name": "ToolbarClock",
       "keywords": ["clock", "time", "timezone", "time zone", "utc", "gmt", "offset", "new york time", "toolbar clock", "screenshot time banner"],
       "files": [
@@ -952,20 +999,20 @@
         "frontend/src/components/CTraderCallback.tsx",
         "frontend/src/services/savedLogin.ts",
         "frontend/src/components/InstrumentSearchModal.tsx",
-        "frontend/src/adapters/ctrader/realtimeAdapter.ts",
+        "frontend/src/adapters/brokerSocket/brokerSocketAdapter.ts",
         "backend/src/services/brokerConnections.ts",
         "backend/src/services/credentialStore.ts",
         "backend/src/adapters/ctrader/",
         "frontend/src/utils/sizing.ts",
         "frontend/src/utils/money.ts",
         "frontend/src/utils/pips.ts",
-        "frontend/src/components/order-panel/ContractsSpinner.tsx"
+        "frontend/src/components/order-panel/OrderSizeInput.tsx"
       ],
       "dependencies": [
         "shared/Button, Checkbox, SymbolLogo",
         "authService, credentialService"
       ],
-      "notes": "constants/brokers.ts is the list of connectable brokers. OAuth logins are saved server-side only (credential `secrets`). See docs/exchange-adapters/ctrader.md. CFD contracts are sized in lots (utils/sizing.ts): ContractsSpinner becomes \"Lots\", one stop and one target, size resets to the minimum when switching symbols. A position's stop/target are presented as orders (adapters/ctrader/protection.ts). Spread and trail offset show in pips (utils/pips.ts, contract.pipSize). Guests see a Sign in button in Add Connection."
+      "notes": "constants/brokers.ts is the list of connectable brokers. OAuth logins are saved server-side only (credential `secrets`). See docs/exchange-adapters/ctrader.md. CFD contracts are sized in lots (utils/sizing.ts): OrderSizeInput is labelled in lots, one stop and one target, size resets to the minimum when switching symbols. A position's stop/target are presented as orders (adapters/ctrader/protection.ts). Spread and trail offset show in pips (utils/pips.ts, contract.pipSize). Guests see a Sign in button in Add Connection."
     }
   ]
 }

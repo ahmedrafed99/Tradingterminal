@@ -15,6 +15,7 @@ import { QuickOrderPrimitive } from '../primitives/QuickOrderPrimitive';
 import type { ChartRefs } from './types';
 import { BUY_COLOR, SELL_COLOR, SELL_TEXT, BUY_TEXT } from './labelUtils';
 import { currencySymbol } from '../../../utils/money';
+import { amountProblem } from '../../../utils/amountSizing';
 
 export function useQuickOrder(
   refs: ChartRefs,
@@ -49,7 +50,7 @@ export function useQuickOrder(
 
     function getPresetMaxSize(): number | null {
       const sizing = sizingFor(contract);
-      if (sizing.lots) return Number.isFinite(sizing.max) ? sizing.max : null;
+      if (sizing.decimal) return Number.isFinite(sizing.max) ? sizing.max : null;
       const st = useStore.getState();
       const preset = st.bracketPresets.find((p) => p.id === st.activePresetId);
       if (!preset) return null;
@@ -165,6 +166,12 @@ export function useQuickOrder(
       }
       const st = useStore.getState();
       if (!st.activeAccountId) return;
+      const sizeIssue = amountProblem(st);
+      if (sizeIssue) {
+        showToast('warning', 'Check the order size', sizeIssue);
+        removePreviewLines();
+        return;
+      }
 
       const side = isBuy ? OrderSide.Buy : OrderSide.Sell;
       const activePreset = st.bracketPresets.find((p) => p.id === st.activePresetId);

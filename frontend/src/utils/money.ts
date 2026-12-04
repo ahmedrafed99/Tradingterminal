@@ -29,6 +29,12 @@ type AccountsState = Pick<ReturnType<typeof useStore.getState>, 'accounts' | 'ac
 const selectSymbol = (s: AccountsState) =>
   symbolForCurrency(s.accounts?.find((a) => a.id === s.activeAccountId)?.currency || DEFAULT_CURRENCY);
 
+const selectCode = (s: AccountsState) =>
+  s.accounts?.find((a) => a.id === s.activeAccountId)?.currency || DEFAULT_CURRENCY;
+
+/** ISO code of the active account's money, e.g. USD. */
+export const useCurrencyCode = () => useStore(selectCode);
+
 /** For components: re-renders when the active account changes. */
 export const useCurrencySymbol = () => useStore(selectSymbol);
 

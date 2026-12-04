@@ -32,6 +32,26 @@ export function pointsToTicks(points: number, contract: Contract): number {
 }
 
 /**
+ * Smallest stop / target distance in points. Whole contracts keep a one-point floor;
+ * coins can sit well under a dollar, so their floor is one tick.
+ */
+export function minPoints(contract: Contract | null | undefined): number {
+  return contract?.quantityUnit === 'units' ? 1 / getTicksPerPoint(contract) : 1;
+}
+
+/** Share of the price a coin's first +SL / +TP starts away from the entry. */
+const COIN_BRACKET_SHARE = 0.005;
+const FUTURES_BRACKET_POINTS = { sl: 10, tp: 20 };
+
+/** Starting distance, in points, of a stop or target added from the chart. */
+export function defaultBracketPoints(contract: Contract | null | undefined, kind: 'sl' | 'tp', price: number | null): number {
+  if (contract?.quantityUnit !== 'units' || !price) return FUTURES_BRACKET_POINTS[kind];
+  const share = COIN_BRACKET_SHARE * (kind === 'tp' ? 2 : 1);
+  const ticks = Math.max(1, Math.round((price * share) / contract.tickSize));
+  return ticks / getTicksPerPoint(contract);
+}
+
+/**
  * Round a price to the nearest valid tick.
  * Handles floating-point drift (e.g. 21150.250000000003 → 21150.25)
  * and genuinely misaligned prices (e.g. average price 21150.375 → 21150.50 or 21150.25).

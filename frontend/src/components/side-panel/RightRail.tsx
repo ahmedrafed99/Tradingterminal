@@ -3,6 +3,8 @@ import { Button } from '../shared/Button';
 import { WatchlistIcon } from '../icons/WatchlistIcon';
 import { AlarmClockIcon } from '../icons/AlarmClockIcon';
 import { AnalysesIcon } from '../icons/AnalysesIcon';
+import { OrderIcon } from '../icons/OrderIcon';
+import { useTradingAvailable } from '../../hooks/useTradingAvailable';
 import { useAlertsAvailable } from '../../hooks/useAlertsAvailable';
 import { SELECTED_COLOR } from '../../constants/styles';
 
@@ -10,6 +12,9 @@ export const RAIL_WIDTH = 44;
 
 /** Static rail on the far right — always visible; its buttons toggle the side panels to its left. */
 export function RightRail() {
+  const orderOpen = useStore((s) => s.orderPanelOpen);
+  const setOrderOpen = useStore((s) => s.setOrderPanelOpen);
+  const tradingAvailable = useTradingAvailable();
   const watchlistOpen = useStore((s) => s.watchlistOpen);
   const setWatchlistOpen = useStore((s) => s.setWatchlistOpen);
   const alertsOpen = useStore((s) => s.alertsPanelOpen);
@@ -19,6 +24,9 @@ export function RightRail() {
   const setAnalysesOpen = useStore((s) => s.setAnalysesPanelOpen);
 
   const items = [
+    ...(tradingAvailable
+      ? [{ id: 'order', title: 'Order panel', open: orderOpen, toggle: () => setOrderOpen(!orderOpen), icon: <OrderIcon /> }]
+      : []),
     { id: 'watchlist', title: 'Watchlist', open: watchlistOpen, toggle: () => setWatchlistOpen(!watchlistOpen), icon: <WatchlistIcon /> },
     ...(alertsAvailable
       ? [{ id: 'alerts', title: 'Alerts', open: alertsOpen, toggle: () => setAlertsOpen(!alertsOpen), icon: <AlarmClockIcon size={19} /> }]

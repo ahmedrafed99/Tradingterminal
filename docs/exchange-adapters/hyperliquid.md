@@ -2,8 +2,9 @@
 
 ## Overview
 
-Hyperliquid is a high-performance L1 DEX for perpetual futures, spot, and real-world asset trading.
-The adapter integrates via direct REST + WebSocket — no SignalR, no third-party SDK.
+Hyperliquid is a high-performance L1 DEX. The app trades its **perpetuals** (no spot or
+builder-deployed markets yet). The adapter integrates via direct REST + WebSocket — no SignalR,
+no third-party SDK.
 
 - **Testnet REST/WS**: `https://api.hyperliquid-testnet.xyz`
 - **Mainnet REST/WS**: `https://api.hyperliquid.xyz`
@@ -12,22 +13,39 @@ The adapter integrates via direct REST + WebSocket — no SignalR, no third-part
 
 ---
 
+## In the app
+
+| Part | How it works |
+|---|---|
+| Connect | Settings → Add Connection → Hyperliquid: network (Test / Live) + API wallet private key. With "Remember key" the server keeps it encrypted; it is never sent back to the browser. |
+| Symbols | Symbol search → Hyperliquid tab, sorted by 24h volume. Charts use the connected network's data. |
+| Order size | In coins or in money (see below). The box starts at a round size worth at least $10.50 (e.g. 0.001 BTC); smallest step = `szDecimals`. |
+| SL / TP | From the panel, bracket presets and the chart. Distances are in dollars of price. One stop and one target per order, for the whole size; extra targets, preset sizes and move-stop rules are ignored. |
+| Live updates | Orders, positions, fills, balance and quotes over `/ws/hl`. |
+
+Not supported: trailing stops (the chart's Trail button is hidden), changing leverage or margin mode
+(the account's current setting applies), resizing a take profit with the chart's − / + buttons,
+depth of market, spot.
+
+---
+
+## Ids
+
+| What | Format |
+|---|---|
+| Contract (live) | `HL.<coin>` |
+| Contract (testnet) | `HL.TEST.<coin>` — separate so the two price histories never share a cache. A chart saved on the other network asks you to pick the symbol again. |
+| Order | `<coin>:<oid>`. Hyperliquid gives a modified order a new oid; the connection maps it back so the app's id stays the same. |
+| Account | the main wallet address |
+
+---
+
 ## Response Shapes
 
-All adapter methods return `{ success: true, ... }` matching the `GatewayResponse` contract expected by frontend services.
-
-| Method | Return shape |
-|--------|-------------|
-| `accounts.list()` | `{ success: true, accounts: Account[] }` |
-| `positions.searchOpen()` | `{ success: true, positions: Position[] }` |
-| `trades.search()` | `{ success: true, trades: Trade[] }` |
-| `orders.searchOpen()` | `{ success: true, orders: Order[] }` |
-| `orders.place()` | `{ success: true, orderId: 'COIN:OID' }` |
-| `orders.cancel()` | `{ success: true }` |
-| `orders.modify()` | `{ success: true }` |
-| `marketData.retrieveBars()` | `{ success: true, bars: Bar[] }` |
-
-> **Why this matters**: `assertSuccess()` in `orderService.ts` throws if `success !== true`. Without these wrappers, all mutations silently fail on the frontend.
+Every method returns `{ success: true, ... }` with the same shapes as the other brokers (the
+frontend services expect them): bars are `{ t, o, h, l, c, v }` newest first, contract search returns
+`{ contracts }`, and trades carry `profitAndLoss` (`null` for an opening fill), `fees` and
+`creationTimestamp`.
 
 ---
 
@@ -41,7 +59,7 @@ All adapter methods return `{ success: true, ... }` matching the `GatewayRespons
 | Instrument IDs | `CON.F.US.ENQ.H26` | `BTC`, `ETH`, `NVDA` |
 | Market hours | CME schedule | 24/7 |
 | Quantities | Integer contracts | Decimal (szDecimals from meta) |
-| Market orders | Native market type | IOC limit at mid ± 5% slippage |
+| Market orders | Native market type | IOC limit at mid ± 5%, tightened (2%, 0.5%, 0.1%) while the exchange says the price is too far from its oracle |
 | Brackets | Tick offsets relative to fill | Absolute prices, multi-TP supported |
 | Tick size | From exchange metadata | From `szDecimals` — NOT from `markPx` string format |
 | Price precision | Exchange-defined | Max 5 significant figures and `6 - szDecimals` decimals (integers always allowed) |
@@ -57,14 +75,8 @@ Every sub-module is a **factory function** — all mutable state lives in a clos
 ```
 createHyperliquidAdapter()
   └── state = { privateKey, walletAddress, connected, isTestnet, apiUrl }
-        ├── createClient(state)       ← HTTP + signing
-        ├── createAuth(state)
-        ├── createAccounts(client)
-        ├── createMarketData(client)
-        ├── createOrders(client, state)
-        ├── createPositions(client, state)
-        ├── createTrades(client, state)
-        └── createRealtime(state)
+        ├── client (HTTP + signing), ids (contract / order ids)
+        └── auth, accounts, marketData, orders, positions, trades, realtime
 ```
 
 Two calls to `createHyperliquidAdapter()` produce two fully isolated adapters that cannot
@@ -78,39 +90,22 @@ share or pollute each other.
 backend/src/adapters/hyperliquid/
 ├── index.ts        createHyperliquidAdapter() — the only public export
 ├── client.ts       HTTP client (info + exchange), EIP-712 signing, floatToWire
-├── auth.ts         Private key → viem account derivation
-├── accounts.ts     clearinghouseState → normalized account list
-├── marketData.ts   meta/candleSnapshot → Contract, Bar
-├── orders.ts       place/cancel/modify/searchOpen with full normalization
-├── positions.ts    clearinghouseState → normalized positions
-├── trades.ts       userFills → normalized trades
-└── realtime.ts     Native WebSocket multiplexer at /ws/hl
+├── auth.ts         Private key → viem account; keeps the saved login
+├── ids.ts          Contract / order id formats
+├── accounts.ts     balance → account list
+├── marketData.ts   metaAndAssetCtxs / candleSnapshot → Contract, Bar
+├── orders.ts       place / cancel / modify / searchOpen
+├── positions.ts    clearinghouseState → positions, close position
+├── trades.ts       userFillsByTime → trades
+└── realtime.ts     Browser socket at /ws/hl
 ```
 
 ---
 
 ## Bar Intervals
 
-`retrieveBars` accepts both naming conventions for time range params:
-
-| Field | Accepted aliases |
-|-------|-----------------|
-| start | `startTime` (route convention) or `startTimestamp` (legacy) |
-| end   | `endTime` (route convention) or `endTimestamp` (legacy) |
-
-The `unit` field accepts either numeric codes (from route schema) or string names:
-
-| Numeric | String | HL interval |
-|---------|--------|-------------|
-| `2` | `"Minute"` | `Nm` |
-| `3` | `"Hour"` | `Nh` |
-| `4` | `"Day"` | `Nd` |
-| `5` | `"Week"` | `Nw` |
-| `6` | `"Month"` | `NM` |
-
-Second candles (unit `1`) don't exist on Hyperliquid and are rejected.
-
-Route schema validates `unit` as `z.number().int().positive()`, so always send numeric codes.
+1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 8h, 12h, 1d, 3d, 1w, 1M. Other timeframes (and seconds) are
+refused. Hyperliquid only serves the most recent 5,000 candles of each.
 
 ---
 
@@ -149,30 +144,21 @@ signed message from them, so `"0.00100"` fails as `User or API Wallet 0x… does
 
 ---
 
-## Realtime: WebSocket Multiplexer
+## Realtime: `/ws/hl`
 
-The backend runs a single upstream WebSocket to `wss://api.hyperliquid[-testnet].xyz/ws` and
-multiplexes it to all connected browser clients at `/ws/hl`.
+One upstream socket per connected user (`hyperliquid/realtime.ts`); the browser side is the shared
+`adapters/brokerSocket/brokerSocketAdapter.ts`.
 
-```
-Browser A ─┐
-Browser B ─┼──► /ws/hl ──► HL upstream WS ──► forward to all browsers
-Browser C ─┘               (stays alive across page refreshes)
-```
+| Upstream feed | Sent to the app as |
+|---|---|
+| `bbo`, `activeAssetCtx` | `GatewayQuote` |
+| `trades` | `GatewayTrade` |
+| `userFills` | `GatewayUserTrade` |
+| `orderUpdates` | triggers an account refresh |
 
-**Key behaviors**:
-- Upstream is opened on first browser connect; stays alive across page refreshes
-- Upstream is only closed when the last browser disconnects
-- On re-subscribe (new client or reconnect), all stored subscriptions are re-sent
-- Subscription dedup uses canonical JSON (sorted keys) as map key
-
----
-
-## Order IDs
-
-HL uses numeric order IDs (`oid`) per coin. The adapter normalizes these to `COIN:OID` strings
-(e.g., `BTC:12345`) for consistency with the rest of the system. The cancel/modify endpoints
-parse this back to `{ coin, oid }` internally.
+An account refresh reads open orders, positions and balance and sends only what changed
+(`GatewayUserOrder` / `GatewayUserPosition` / `GatewayUserAccount`). It also runs every 10 seconds
+in case an event is missed. The upstream socket is pinged every 30 seconds and reconnects with backoff.
 
 ---
 
@@ -190,10 +176,16 @@ The normalized order shape includes `isTrigger: boolean` and `orderType: string`
 
 ## Bracket Orders
 
-### Single TP + SL — atomic
+The app sends bracket legs as tick offsets from the entry (with the `tickSize` they were measured in);
+the adapter turns them into prices from the limit price, or the current mid for a market order.
+Absolute prices are accepted too.
 
-When exactly one TP and one SL are specified, the adapter sends all three orders in a single
-atomic `POST /exchange` using `grouping: "normalTpsl"`:
+An order that can only shrink an open position (opposite side, not larger) is sent reduce-only, so a
+stop or target dragged from the chart can never flip the position.
+
+### Up to one TP and one SL — atomic
+
+Sent with the entry in a single `POST /exchange` using `grouping: "normalTpsl"`:
 
 ```
 entry order   → [0]
@@ -201,11 +193,10 @@ TP trigger    → [1]  tpsl: "tp", isMarket: true, reduceOnly: true
 SL trigger    → [2]  tpsl: "sl", isMarket: true, reduceOnly: true
 ```
 
-All three orders are created or none are. HL returns `waitingForFill` for the TP/SL
-while the entry order is resting.
+All are created or none are. While the entry rests, the legs are listed as suspended orders
+(from the entry's `children`).
 
-> **Note**: the grouping string is `"normalTpsl"` (lowercase s) — not `"normalTpSl"`.
-> The Rust serde deserializer is case-sensitive; the wrong case causes HTTP 422.
+> **Note**: the grouping string is `"normalTpsl"` (lowercase s). The wrong case causes HTTP 422.
 
 ### Multiple TPs
 

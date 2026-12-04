@@ -1,5 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
 import { selectActiveContract, selectVisibleContractIds } from '../../store/chartSelectors';
@@ -21,14 +20,15 @@ import { audioService } from '../../services/audioService';
 import { consumeManualClose } from '../../services/manualCloseTracker';
 import type { GatewayQuote, RealtimeOrder, RealtimePosition } from '../../services/realtimeService';
 import { OrderTypeTabs } from './OrderTypeTabs';
-import { ContractsSpinner } from './ContractsSpinner';
+import { OrderSizeInput } from './OrderSizeInput';
 import { BracketSummary } from './BracketSummary';
 import { RiskGuardBox } from './RiskGuardBox';
 import { BuySellButtons } from './BuySellButtons';
 import { BlacklistBanner } from './BlacklistBanner';
 import { PositionDisplay } from './PositionDisplay';
 import { Button } from '../shared/Button';
-import { GridIcon } from '../icons/GridIcon';
+import { ChevronRight } from '../icons/ChevronRight';
+import { SidePanelShell } from '../side-panel/SidePanelShell';
 import { riskGuardService } from '../../services/riskGuardService';
 
 const BracketSettingsModal = lazy(() => import('./BracketSettingsModal').then(m => ({ default: m.BracketSettingsModal })));
@@ -207,7 +207,9 @@ async function hydratePositionsAndOrders(
   }
 }
 
-export function OrderPanel({ collapsed = false }: { side?: 'left' | 'right'; collapsed?: boolean }) {
+export function OrderPanel() {
+  const open = useStore((s) => s.orderPanelOpen);
+  const setOpen = useStore((s) => s.setOrderPanelOpen);
   const {
     orderContract, activeAccountId, setLastPrice, setBestBidAsk, upsertPosition, upsertOrder, removeOrder,
     suspendPreset, restorePreset, editingPresetId,
@@ -793,52 +795,51 @@ export function OrderPanel({ collapsed = false }: { side?: 'left' | 'right'; col
   }, [orderContract, setLastPrice, setBestBidAsk]);
 
   return (
-    <div
-      className="relative flex flex-col bg-(--color-panel) overflow-hidden"
-      style={{ width: collapsed ? 0 : 240, minWidth: 0, transition: 'width 200ms ease', flexShrink: 0 }}
-    >
-      {!collapsed && (
-        <>
-          <DragHandle />
-          <div className="flex flex-col overflow-y-auto scrollbar-thin" style={{ gap: 20, padding: 12, width: 240, flex: 1, minHeight: 0 }}>
-            {/* Instrument */}
-            <div className="text-xs text-center text-(--color-text)">
-              {orderContract?.name ?? '—'}
-            </div>
+    <>
+      <SidePanelShell hidden={!open}>
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-(--color-border)" style={{ padding: '10px 12px', gap: 8 }}>
+          <span className="text-sm font-medium text-(--color-text) truncate">
+            Order{orderContract ? ` · ${orderContract.name}` : ''}
+          </span>
+          <Button variant="ghost" onClick={() => setOpen(false)} title="Collapse order panel" style={{ padding: 6, border: 'none' }}>
+            <ChevronRight size={12} />
+          </Button>
+        </div>
 
-            {/* Order Type */}
-            <OrderTypeTabs />
+        <div className="flex flex-col overflow-y-auto scrollbar-thin" style={{ gap: 20, padding: 12, flex: 1, minHeight: 0 }}>
+          {/* Order Type */}
+          <OrderTypeTabs />
 
-            {/* Contracts */}
-            <ContractsSpinner />
+          {/* Size */}
+          <OrderSizeInput />
 
-            {/* Bracket Settings */}
-            <BracketSummary />
+          {/* Bracket Settings */}
+          <BracketSummary />
 
-            {/* Risk Guard */}
-            <RiskGuardBox />
+          {/* Risk Guard */}
+          <RiskGuardBox />
 
-            {/* Preview toggle */}
-            <PreviewToggle />
+          {/* Preview toggle */}
+          <PreviewToggle />
 
-            {/* Blacklist warning */}
+          {/* Buy / Sell: stays at the bottom edge when the panel is too short to show it in place */}
+          <div className="sticky bottom-0 z-10 flex flex-col bg-(--color-panel)" style={{ gap: 12, margin: '-8px 0', padding: '8px 0' }}>
             <BlacklistBanner />
-
-            {/* Buy / Sell */}
             <BuySellButtons />
-
-            {/* Position */}
-            <PositionDisplay />
           </div>
 
-          {editingPresetId !== null && (
-            <Suspense fallback={null}>
-              <BracketSettingsModal />
-            </Suspense>
-          )}
-        </>
+          {/* Position */}
+          <PositionDisplay />
+        </div>
+      </SidePanelShell>
+
+      {editingPresetId !== null && (
+        <Suspense fallback={null}>
+          <BracketSettingsModal />
+        </Suspense>
       )}
-    </div>
+    </>
   );
 }
 
@@ -858,103 +859,5 @@ function PreviewToggle() {
       />
       <span className="text-xs text-(--color-text-muted)">Preview</span>
     </label>
-  );
-}
-
-function DragHandle() {
-  const { setOrderPanelSide, orderPanelSide } = useStore(useShallow((s) => ({
-    setOrderPanelSide: s.setOrderPanelSide,
-    orderPanelSide: s.orderPanelSide,
-  })));
-  const [isDragging, setIsDragging] = useState(false);
-  const [dropSide, setDropSide] = useState<'left' | 'right' | null>(null);
-  const cleanupRef = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    return () => { cleanupRef.current?.(); };
-  }, []);
-
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-    document.body.style.cursor = 'grabbing';
-    document.body.style.userSelect = 'none';
-
-    const onMouseMove = (me: MouseEvent) => {
-      setDropSide(me.clientX < window.innerWidth / 2 ? 'left' : 'right');
-    };
-
-    const cleanup = () => {
-      setIsDragging(false);
-      setDropSide(null);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-      cleanupRef.current = null;
-    };
-
-    const onMouseUp = (me: MouseEvent) => {
-      const side = me.clientX < window.innerWidth / 2 ? 'left' : 'right';
-      setOrderPanelSide(side);
-      cleanup();
-    };
-
-    cleanupRef.current = cleanup;
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-  }, [setOrderPanelSide]);
-
-  const cornerClass = orderPanelSide === 'left' ? 'top-0 left-0' : 'top-0 right-0';
-
-  return (
-    <>
-      <div className={`absolute ${cornerClass} z-10`}>
-        <Button
-          variant="ghost"
-          onMouseDown={handleMouseDown}
-          className="cursor-grab"
-          title="Drag to reposition panel"
-          style={{ border: 'none', padding: '6px', background: 'transparent' }}
-        >
-          <GridIcon size={12} />
-        </Button>
-      </div>
-      {isDragging && createPortal(
-        <div className="fixed inset-0 pointer-events-none" style={{ zIndex: 9999 }}>
-          <div
-            className="absolute top-0 left-0 bottom-0 flex items-center justify-center"
-            style={{
-              width: 240,
-              background: dropSide === 'left' ? 'rgba(41,98,255,0.18)' : 'rgba(0,0,0,0.25)',
-              borderRight: '1px solid var(--color-border)',
-            }}
-          >
-            <span
-              className="text-sm font-medium select-none"
-              style={{ color: dropSide === 'left' ? 'var(--color-text)' : 'var(--color-text-dim)' }}
-            >
-              ← Left
-            </span>
-          </div>
-          <div
-            className="absolute top-0 right-0 bottom-0 flex items-center justify-center"
-            style={{
-              width: 240,
-              background: dropSide === 'right' ? 'rgba(41,98,255,0.18)' : 'rgba(0,0,0,0.25)',
-              borderLeft: '1px solid var(--color-border)',
-            }}
-          >
-            <span
-              className="text-sm font-medium select-none"
-              style={{ color: dropSide === 'right' ? 'var(--color-text)' : 'var(--color-text-dim)' }}
-            >
-              Right →
-            </span>
-          </div>
-        </div>,
-        document.body
-      )}
-    </>
   );
 }

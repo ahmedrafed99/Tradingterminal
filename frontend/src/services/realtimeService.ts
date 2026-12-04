@@ -29,16 +29,39 @@ import type {
 } from '../adapters/types';
 import { setRealtimeAdapter, getRealtimeAdapter } from '../adapters/registry';
 import { createProjectXRealtimeAdapter } from '../adapters/projectx';
-import { CTraderRealtimeAdapter } from '../adapters/ctrader/realtimeAdapter';
+import { BrokerSocketAdapter } from '../adapters/brokerSocket/brokerSocketAdapter';
+import { CTRADER_ID, HYPERLIQUID_ID, brokerIdOf } from '../constants/brokers';
+import { useStore } from '../store/useStore';
 import { PublicRealtimeAdapter } from '../adapters/public/publicRealtimeAdapter';
 import { createCompositeAdapter } from '../adapters/compositeAdapter';
 
-// Topstep (ProjectX) for trading instruments + public exchange feeds for view-only ones.
-setRealtimeAdapter(createCompositeAdapter(
-  createProjectXRealtimeAdapter(),
-  new PublicRealtimeAdapter(),
-  new CTraderRealtimeAdapter(),
-));
+// Brokers served through their own backend socket
+const brokerSockets: Record<string, BrokerSocketAdapter> = {
+  [CTRADER_ID]: new BrokerSocketAdapter({ path: '/ws/ct', ticksFromQuotes: true }),
+  [HYPERLIQUID_ID]: new BrokerSocketAdapter({ path: '/ws/hl' }),
+};
+
+// Topstep (ProjectX) by default, the other brokers for their own ids, public feeds for view-only.
+setRealtimeAdapter(createCompositeAdapter({
+  broker: createProjectXRealtimeAdapter(),
+  viewOnly: new PublicRealtimeAdapter(),
+  own: brokerSockets,
+  brokerOfAccount: (accountId) => {
+    const account = useStore.getState().accounts.find((a) => a.id === accountId);
+    return account && brokerIdOf(account);
+  },
+}));
+
+/** Closes a disconnected broker's own socket, so it doesn't keep retrying. */
+export function releaseBrokerFeed(brokerId: string): void {
+  brokerSockets[brokerId]?.clearUserEvents();
+  brokerSockets[brokerId]?.disconnect().catch(() => {});
+}
+
+/** Reopens a broker's socket after it is connected again. */
+export function resumeBrokerFeed(brokerId: string): void {
+  brokerSockets[brokerId]?.resume();
+}
 
 // ── Delegating facade ─────────────────────────────────────────────────────
 // Consumers continue to import `realtimeService` — it proxies every call

@@ -24,6 +24,7 @@ import { Button } from '../shared/Button';
 import { useContracts } from '../../hooks/useContracts';
 import { contractSymbol } from '../../utils/contractSymbol';
 import { ContractSymbol } from '../shared/ContractSymbol';
+import { priceDigits } from '../../utils/formatters';
 
 type SortColumn = 'time' | 'side' | 'symbol' | 'qty' | 'entry' | 'pts' | 'pnl' | 'tp' | 'sl' | 'duration';
 type SortDir = 'asc' | 'desc';
@@ -564,7 +565,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
                 </div>
                 <div className="px-1 text-center text-(--color-text)">{r.size}</div>
                 <div className="px-1 text-center text-(--color-text) whitespace-nowrap">
-                  {r.averagePrice.toFixed(2)}
+                  {r.averagePrice.toFixed(priceDigits(r.contract))}
                 </div>
                 <div className="px-1 text-center whitespace-nowrap">
                   {r.ptsTaken == null ? (
@@ -610,7 +611,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
                       onClick={(e) => { e.stopPropagation(); cycleTpSlMode(); }}
                       title="Show projected P&L"
                     >
-                      {r.tpPrice.toFixed(2)}
+                      {r.tpPrice.toFixed(priceDigits(r.contract))}
                       {r.tpCount > 1 && <span className="text-(--color-text-dim) font-normal"> +{r.tpCount - 1}</span>}
                     </span>
                   ) : (
@@ -639,7 +640,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
                       onClick={(e) => { e.stopPropagation(); cycleTpSlMode(); }}
                       title="Show projected P&L"
                     >
-                      {r.slPrice.toFixed(2)}
+                      {r.slPrice.toFixed(priceDigits(r.contract))}
                     </span>
                   ) : (
                     <span

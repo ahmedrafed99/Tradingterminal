@@ -3,96 +3,296 @@ import type * as net from 'net';
 import type * as http from 'http';
 import type { Duplex } from 'stream';
 import type { NativeWsRealtime } from '../types';
-import type { HlState } from './client';
+import type { HlClient, HlState } from './client';
+import { readAccount } from './accounts';
+import { openOrders, STATUS, normalizeOrder, type AppOrder, type HlOpenOrder } from './orders';
+import { openPositions, type AppPosition } from './positions';
+import { mapFill, type HlFill } from './trades';
+import { coinOf, isPerpCoin, type HlIds } from './ids';
 
-// ---------------------------------------------------------------------------
-// Canonical subscription key — sort keys so identical subscriptions always
-// produce the same string regardless of property insertion order
-// ---------------------------------------------------------------------------
-function subscriptionKey(sub: Record<string, unknown>): string {
-  const sorted = Object.fromEntries(
-    Object.entries(sub).sort(([a], [b]) => a.localeCompare(b)),
-  );
-  return JSON.stringify(sorted);
+const PING_MS = 30_000;
+/** Safety net in case an account event is missed. */
+const REFRESH_MS = 10_000;
+const REFRESH_DEBOUNCE_MS = 200;
+const BACKOFF_START_MS = 2_000;
+const BACKOFF_MAX_MS = 60_000;
+/** The trades feed opens with recent history; older prints than this are not live. */
+const TRADE_MAX_AGE_MS = 5_000;
+
+const MARKET_FEEDS = ['bbo', 'trades', 'activeAssetCtx'];
+const ACCOUNT_FEEDS = ['orderUpdates', 'userFills'];
+
+interface QuoteState { bid: number; ask: number; last: number; open: number; volume: number }
+interface OrderUpdate { order: HlOpenOrder; status: string }
+interface Snapshot { orders: Map<string, AppOrder>; positions: Map<string, AppPosition>; balance: number }
+
+export interface HlRealtime extends NativeWsRealtime {
+  dispose(): void;
 }
 
-export function createRealtime(state: HlState): NativeWsRealtime {
-  // Scoped to this adapter instance — avoids sharing across reconnects
-  const wss = new WebSocketServer({ noServer: true });
-  // These live in the closure — isolated per adapter instance
+/**
+ * Browser-facing WebSocket for one connected Hyperliquid user. Translates the exchange
+ * feeds into the same JSON the app's other broker sockets use:
+ *   { event: 'GatewayQuote' | 'GatewayTrade', contractId, data }
+ *   { event: 'GatewayUserOrder' | 'GatewayUserPosition' | 'GatewayUserAccount' | 'GatewayUserTrade', data, action }
+ *   { event: 'hubState', hub, state }
+ */
+export function createRealtime(client: HlClient, state: HlState, ids: HlIds): HlRealtime {
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   const clients = new Set<WebSocket>();
-  const subscriptions = new Map<string, Record<string, unknown>>();
+  /** coin → browser sockets watching it (one upstream subscription per coin). */
+  const watchers = new Map<string, Set<WebSocket>>();
+  const quotes = new Map<string, QuoteState>();
+  /** App order id → how the exchange says it ended, until a refresh reports it. */
+  const ended = new Map<string, { status: number; order: AppOrder }>();
+  const fillPrices = new Map<string, number>();
+  let accountWatched = false;
+  let snapshot: Snapshot | null = null;
   let upstream: WebSocket | null = null;
+  let backoff = BACKOFF_START_MS;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  let reconnectDelay = 2000; // starts at 2s, doubles up to 60s
+  let pingTimer: ReturnType<typeof setInterval> | null = null;
+  let refreshTimer: ReturnType<typeof setInterval> | null = null;
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let refreshing: Promise<void> | null = null;
+  let refreshAgain = false;
 
-  function wsUrl(): string {
-    return state.apiUrl.replace(/^https?/, 'wss') + '/ws';
+  const send = (ws: WebSocket, payload: unknown) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload)); };
+  const broadcast = (payload: unknown) => { for (const ws of clients) send(ws, payload); };
+  const toWatchers = (coin: string, payload: unknown) => { for (const ws of watchers.get(coin) ?? []) send(ws, payload); };
+  const hubState = (hubStateValue: string) => {
+    for (const hub of ['market', 'user']) broadcast({ event: 'hubState', hub, state: hubStateValue });
+  };
+
+  function sendUpstream(method: string, subscription?: Record<string, unknown>): void {
+    if (upstream?.readyState === WebSocket.OPEN) upstream.send(JSON.stringify({ method, ...(subscription ? { subscription } : {}) }));
   }
 
-  function sendToUpstream(msg: string): void {
-    if (upstream?.readyState === WebSocket.OPEN) {
-      upstream.send(msg);
+  const watchCoin = (method: 'subscribe' | 'unsubscribe', coin: string) => {
+    for (const type of MARKET_FEEDS) sendUpstream(method, { type, coin });
+  };
+  const watchAccount = () => {
+    for (const type of ACCOUNT_FEEDS) sendUpstream('subscribe', { type, user: client.getWalletAddress() });
+  };
+
+  // ── Account refresh: read the account and report what changed ──
+  async function readSnapshot(): Promise<Snapshot> {
+    const [orders, positions, account] = await Promise.all([
+      openOrders(client, ids), openPositions(client, ids), readAccount(client, state),
+    ]);
+    return {
+      orders: new Map(orders.map((o) => [o.id, o])),
+      positions: new Map(positions.map((p) => [p.contractId, p])),
+      balance: account.balance,
+    };
+  }
+
+  async function reportChanges(): Promise<void> {
+    const next = await readSnapshot();
+    const prev = snapshot;
+    snapshot = next;
+    const account = await readAccount(client, state);
+    if (!prev) {
+      broadcast({ event: 'GatewayUserAccount', data: account, action: 1 });
+    }
+
+    const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+
+    // Orders first: when an entry fills, its stop and target must already be known
+    if (prev) {
+      for (const [id, order] of next.orders) {
+        if (differs(prev.orders.get(id), order)) broadcast({ event: 'GatewayUserOrder', data: order, action: 1 });
+      }
+    }
+    const gone = new Map<string, AppOrder>();
+    for (const [id, order] of prev?.orders ?? []) if (!next.orders.has(id)) gone.set(id, order);
+    for (const [id, end] of ended) if (!next.orders.has(id) && !gone.has(id)) gone.set(id, end.order);
+    for (const [id, order] of gone) {
+      const status = ended.get(id)?.status ?? (fillPrices.has(id) ? STATUS.filled : STATUS.cancelled);
+      broadcast({ event: 'GatewayUserOrder', data: { ...order, status, filledPrice: fillPrices.get(id) }, action: 2 });
+    }
+    ended.clear();
+
+    if (!prev) return;
+    for (const [id, position] of next.positions) {
+      const before = prev.positions.get(id);
+      // Open P&L moves with every price; the app works it out from quotes
+      if (!before || before.size !== position.size || before.type !== position.type || before.averagePrice !== position.averagePrice) {
+        broadcast({ event: 'GatewayUserPosition', data: position, action: 1 });
+      }
+    }
+    for (const [id, position] of prev.positions) {
+      if (!next.positions.has(id)) broadcast({ event: 'GatewayUserPosition', data: { ...position, size: 0 }, action: 2 });
+    }
+    if (prev.balance !== next.balance) broadcast({ event: 'GatewayUserAccount', data: account, action: 1 });
+  }
+
+  /** Runs one refresh at a time; a request arriving meanwhile runs one more afterwards. */
+  function refresh(): void {
+    if (!accountWatched) return;
+    if (refreshing) { refreshAgain = true; return; }
+    refreshing = reportChanges()
+      .catch((err) => console.warn('[HL WS] account refresh failed:', err instanceof Error ? err.message : err))
+      .finally(() => {
+        refreshing = null;
+        if (refreshAgain) { refreshAgain = false; refresh(); }
+      });
+  }
+
+  function refreshSoon(): void {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(refresh, REFRESH_DEBOUNCE_MS);
+  }
+
+  // ── Upstream messages ──
+  function emitQuote(coin: string): void {
+    const q = quotes.get(coin)!;
+    const last = q.last || (q.bid && q.ask ? (q.bid + q.ask) / 2 : 0);
+    if (!last) return;
+    const now = new Date().toISOString();
+    const contractId = ids.contract(coin);
+    toWatchers(coin, {
+      event: 'GatewayQuote',
+      contractId,
+      data: {
+        symbol: contractId, symbolName: coin,
+        lastPrice: last, bestBid: q.bid || last, bestAsk: q.ask || last,
+        change: q.open ? last - q.open : 0, changePercent: q.open ? ((last - q.open) / q.open) * 100 : 0,
+        open: q.open, high: last, low: last, volume: q.volume, lastUpdated: now, timestamp: now,
+      },
+    });
+  }
+
+  function quoteOf(coin: string): QuoteState {
+    let q = quotes.get(coin);
+    if (!q) quotes.set(coin, q = { bid: 0, ask: 0, last: 0, open: 0, volume: 0 });
+    return q;
+  }
+
+  function onUpstream(channel: string, data: unknown): void {
+    if (channel === 'bbo') {
+      const { coin, bbo } = data as { coin: string; bbo: ({ px: string } | null)[] };
+      const q = quoteOf(coin);
+      if (bbo[0]) q.bid = parseFloat(bbo[0].px);
+      if (bbo[1]) q.ask = parseFloat(bbo[1].px);
+      emitQuote(coin);
+    } else if (channel === 'activeAssetCtx') {
+      const { coin, ctx } = data as { coin: string; ctx: { prevDayPx: string; dayBaseVlm?: string } };
+      const q = quoteOf(coin);
+      q.open = parseFloat(ctx.prevDayPx);
+      q.volume = parseFloat(ctx.dayBaseVlm ?? '0');
+      emitQuote(coin);
+    } else if (channel === 'trades') {
+      const live = (data as { coin: string; px: string; sz: string; time: number }[])
+        .filter((t) => Date.now() - t.time < TRADE_MAX_AGE_MS);
+      if (live.length === 0) return;
+      const { coin, px } = live[live.length - 1];
+      toWatchers(coin, {
+        event: 'GatewayTrade',
+        contractId: ids.contract(coin),
+        data: live.map((t) => ({ price: parseFloat(t.px), size: parseFloat(t.sz), timestampMs: t.time })),
+      });
+      quoteOf(coin).last = parseFloat(px);
+      emitQuote(coin);
+    } else if (channel === 'orderUpdates') {
+      for (const { order, status } of data as OrderUpdate[]) {
+        if (!isPerpCoin(order.coin) || status === 'open' || status === 'triggered') continue;
+        const mapped = normalizeOrder({ ...order, orderType: order.orderType ?? 'Limit' }, client.getWalletAddress(), ids);
+        const known = snapshot?.orders.get(mapped.id);
+        ended.set(mapped.id, { status: status === 'filled' ? STATUS.filled : STATUS.cancelled, order: known ?? mapped });
+      }
+      refreshSoon();
+    } else if (channel === 'userFills') {
+      const { isSnapshot, fills } = data as { isSnapshot?: boolean; fills: HlFill[] };
+      if (isSnapshot) return;
+      for (const fill of fills.filter((f) => isPerpCoin(f.coin))) {
+        const trade = mapFill(fill, client.getWalletAddress(), ids);
+        fillPrices.set(trade.orderId, trade.price);
+        broadcast({ event: 'GatewayUserTrade', data: trade, action: 1 });
+      }
+      refreshSoon();
     }
   }
 
-  function broadcastToClients(msg: string): void {
-    for (const ws of clients) {
-      if (ws.readyState === WebSocket.OPEN) ws.send(msg);
-    }
-  }
-
-  function replaySubscriptions(): void {
-    for (const sub of subscriptions.values()) {
-      sendToUpstream(JSON.stringify({ method: 'subscribe', subscription: sub }));
-    }
-  }
-
+  // ── Upstream connection ──
   function connectUpstream(): void {
-    if (upstream && (upstream.readyState === WebSocket.OPEN || upstream.readyState === WebSocket.CONNECTING)) {
-      return; // Already open or connecting
-    }
+    if (upstream && (upstream.readyState === WebSocket.OPEN || upstream.readyState === WebSocket.CONNECTING)) return;
+    const socket = new WebSocket(state.apiUrl.replace(/^http/, 'ws') + '/ws');
+    upstream = socket;
 
-    console.log('[HL WS] connecting upstream', wsUrl());
-    upstream = new WebSocket(wsUrl());
-
-    upstream.on('open', () => {
-      console.log('[HL WS] upstream open — replaying', subscriptions.size, 'subscriptions');
-      reconnectDelay = 2000; // reset backoff on successful connection
-      replaySubscriptions();
+    socket.on('open', () => {
+      backoff = BACKOFF_START_MS;
+      for (const coin of watchers.keys()) watchCoin('subscribe', coin);
+      if (accountWatched) { watchAccount(); refresh(); }
+      hubState('connected');
+      pingTimer = setInterval(() => sendUpstream('ping'), PING_MS);
     });
 
-    upstream.on('message', (data) => {
-      broadcastToClients(data.toString());
-    });
-
-    upstream.on('close', (code, reason) => {
-      console.log(`[HL WS] upstream closed (${code} ${reason.toString()})`);
-      upstream = null;
-      // Reconnect if we still have clients (exponential backoff, cap at 60s)
-      if (clients.size > 0) {
-        console.log(`[HL WS] reconnecting in ${reconnectDelay}ms`);
-        reconnectTimer = setTimeout(connectUpstream, reconnectDelay);
-        reconnectDelay = Math.min(reconnectDelay * 2, 60000);
+    socket.on('message', (raw) => {
+      try {
+        const msg = JSON.parse(raw.toString()) as { channel: string; data: unknown };
+        onUpstream(msg.channel, msg.data);
+      } catch (err) {
+        console.warn('[HL WS] event error:', err instanceof Error ? err.message : err);
       }
     });
 
-    upstream.on('error', (err) => {
-      console.error('[HL WS] upstream error:', err.message);
+    socket.on('close', () => {
+      if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+      upstream = null;
+      if (clients.size === 0) return;
+      hubState('reconnecting');
+      reconnectTimer = setTimeout(connectUpstream, backoff);
+      backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
     });
+
+    socket.on('error', (err) => console.error('[HL WS] upstream error:', err.message));
   }
 
-  function disconnectUpstream(): void {
-    reconnectDelay = 2000;
-    if (reconnectTimer != null) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
+  function stop(): void {
+    for (const timer of [reconnectTimer, debounceTimer]) if (timer) clearTimeout(timer);
+    for (const timer of [pingTimer, refreshTimer]) if (timer) clearInterval(timer);
+    reconnectTimer = debounceTimer = null;
+    pingTimer = refreshTimer = null;
+    upstream?.removeAllListeners();
+    upstream?.on('error', () => {});
+    upstream?.close();
+    upstream = null;
+    accountWatched = false;
+    snapshot = null;
+    watchers.clear();
+    quotes.clear();
+    ended.clear();
+    fillPrices.clear();
+    backoff = BACKOFF_START_MS;
+  }
+
+  // ── Browser messages ──
+  function handle(ws: WebSocket, msg: { action?: string; contractId?: string }): void {
+    if (msg.action === 'subscribeQuotes' && msg.contractId) {
+      const coin = coinOf(msg.contractId);
+      const set = watchers.get(coin) ?? new Set<WebSocket>();
+      const first = set.size === 0;
+      set.add(ws);
+      watchers.set(coin, set);
+      if (first) watchCoin('subscribe', coin);
+      else emitQuote(coin);
+    } else if (msg.action === 'unsubscribeQuotes' && msg.contractId) {
+      unwatch(ws, coinOf(msg.contractId));
+    } else if (msg.action === 'subscribeUser' && !accountWatched) {
+      accountWatched = true;
+      watchAccount();
+      refresh();
+      refreshTimer = setInterval(refresh, REFRESH_MS);
     }
-    if (upstream) {
-      upstream.removeAllListeners();
-      upstream.close();
-      upstream = null;
-    }
+  }
+
+  function unwatch(ws: WebSocket, coin: string): void {
+    const set = watchers.get(coin);
+    if (!set?.delete(ws) || set.size > 0) return;
+    watchers.delete(coin);
+    quotes.delete(coin);
+    watchCoin('unsubscribe', coin);
   }
 
   return {
@@ -102,51 +302,26 @@ export function createRealtime(state: HlState): NativeWsRealtime {
     handleUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer) {
       wss.handleUpgrade(req, socket as net.Socket, head, (ws) => {
         clients.add(ws);
-        console.log(`[HL WS] client connected (total: ${clients.size})`);
-
-        // Start upstream if not running
         connectUpstream();
+        if (upstream?.readyState === WebSocket.OPEN) hubState('connected');
 
         ws.on('message', (data) => {
-          const raw = data.toString();
-          try {
-            const msg = JSON.parse(raw) as Record<string, unknown>;
-            if (msg['method'] === 'subscribe' && msg['subscription']) {
-              const sub = msg['subscription'] as Record<string, unknown>;
-              const key = subscriptionKey(sub);
-              subscriptions.set(key, sub);
-              sendToUpstream(raw);
-            } else if (msg['method'] === 'unsubscribe' && msg['subscription']) {
-              const sub = msg['subscription'] as Record<string, unknown>;
-              const key = subscriptionKey(sub);
-              subscriptions.delete(key);
-              sendToUpstream(raw);
-            } else {
-              sendToUpstream(raw);
-            }
-          } catch (err) {
-            console.error('[HL WS] client message parse error:', (err as Error).message);
-            if (ws.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({ error: 'invalid message', detail: (err as Error).message }));
-            }
-          }
+          try { handle(ws, JSON.parse(data.toString())); }
+          catch (err) { send(ws, { event: 'error', message: err instanceof Error ? err.message : String(err) }); }
         });
-
         ws.on('close', () => {
           clients.delete(ws);
-          console.log(`[HL WS] client disconnected (remaining: ${clients.size})`);
-          if (clients.size === 0) {
-            console.log('[HL WS] last client gone — closing upstream');
-            subscriptions.clear();
-            disconnectUpstream();
-          }
+          for (const coin of [...watchers.keys()]) unwatch(ws, coin);
+          if (clients.size === 0) stop();
         });
-
-        ws.on('error', (err) => {
-          console.error('[HL WS] client error:', err.message);
-          clients.delete(ws);
-        });
+        ws.on('error', () => clients.delete(ws));
       });
+    },
+
+    dispose() {
+      for (const ws of clients) ws.close();
+      clients.clear();
+      stop();
     },
   };
 }

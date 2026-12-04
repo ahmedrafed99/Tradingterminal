@@ -82,7 +82,7 @@ cTrader keeps them on the position. `ctrader/protection.ts` presents them to the
 
 ## Realtime
 
-Native WebSocket at `/ws/ct` (backend `ctrader/realtime.ts`, frontend `adapters/ctrader/realtimeAdapter.ts`). `adapters/compositeAdapter.ts` routes by contract id. No depth, balance or trade streams yet.
+Native WebSocket at `/ws/ct` (backend `ctrader/realtime.ts`, frontend `adapters/brokerSocket/brokerSocketAdapter.ts`, shared with Hyperliquid). `adapters/compositeAdapter.ts` routes by contract id. No depth, balance or trade streams yet.
 
 ## Still to do
 

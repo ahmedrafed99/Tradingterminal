@@ -6,6 +6,8 @@ export interface Account {
   name: string;
   balance: number;
   canTrade: boolean;
+  /** Paper money: practice account or test network. */
+  simulated?: boolean;
   isVisible: boolean;
   /** Broker id the account belongs to (constants/brokers). */
   exchange?: string;

@@ -5,7 +5,7 @@ A localhost web app for trading on a candlestick chart. Built on an adapter patt
 **Supported exchanges:**
 - [ProjectX (TopstepX)](https://gateway.docs.projectx.com/docs/intro) — CME futures
 - [cTrader Open API](https://help.ctrader.com/open-api/) — CFDs with any cTrader broker (see `docs/exchange-adapters/ctrader.md`)
-- Hyperliquid — Crypto perpetuals, spot, tradfi (server adapter only; app integration pending — see `docs/exchange-adapters/hyperliquid.md`)
+- Hyperliquid — crypto perpetuals, live or testnet, with an API wallet key (see `docs/exchange-adapters/hyperliquid.md`)
 
 ---
 
@@ -40,7 +40,7 @@ docs/
 │   ├── analyses/              — (Planned) Separate analyses per instrument, each shareable with roles + live editing
 │   ├── drawing-tools/         — HLine, oval, arrow path, free draw, renderers, templates
 │   │   └── undo/              — Ctrl+Z undo stack for drawings
-│   ├── order-panel/           — Order entry sidebar, market/limit, buy/sell, symbol blacklist
+│   ├── order-panel/           — Order entry panel (right side bar tab), market/limit, buy/sell, symbol blacklist
 │   │   └── bracket-settings/  — Preset UI: SL, multi-TP, conditions
 │   ├── bracket-engine/        — Runtime SL/TP placement after fill, condition evaluation
 │   ├── bottom-panel/          — Orders, Positions, Trades tabs, trade zone visualization
@@ -86,7 +86,7 @@ docs/
 | How multi-exchange adapter pattern works    | `docs/exchange-adapters/` |
 | ProjectX adapter specifics                  | `docs/exchange-adapters/projectx.md` |
 | cTrader (Log in with cTrader, CFD symbols, setup) | `docs/exchange-adapters/ctrader.md` |
-| Hyperliquid adapter specifics               | `docs/exchange-adapters/hyperliquid.md` |
+| Hyperliquid (connect, symbols, order sizes, stop / target, live updates, limits) | `docs/exchange-adapters/hyperliquid.md` |
 | Hyperliquid API reference                   | `docs/crypto/hyperliquid/` |
 | View-only exchanges (Binance, Bybit, OKX, Coinbase, Kraken, Hyperliquid — charts without login/trading) | `docs/shared/view-only-exchanges/` |
 | Guest mode / hiding trading UI for view-only charts | `docs/shared/view-only-exchanges/` → How it behaves |

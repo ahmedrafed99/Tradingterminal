@@ -8,7 +8,11 @@ import { RAIL_WIDTH } from './RightRail';
  * Right-edge side panel container (sits left of the RightRail). Width is shared by all
  * side panels and draggable from the left edge.
  */
-export function SidePanelShell({ children }: { children: ReactNode }) {
+export function SidePanelShell({ children, hidden = false }: {
+  children: ReactNode;
+  /** Closed but kept mounted, for panels whose content must keep running. */
+  hidden?: boolean;
+}) {
   const width = useStore((s) => s.watchlistWidth);
   const setWidth = useStore((s) => s.setWatchlistWidth);
   // Non-zero while the highlight plays; a new number remounts the glow so it restarts
@@ -35,7 +39,7 @@ export function SidePanelShell({ children }: { children: ReactNode }) {
 
   return (
     <aside
-      className="relative flex-shrink-0 flex flex-col min-h-0 bg-(--color-panel) border-l border-(--color-border)"
+      className={`relative flex-shrink-0 flex-col min-h-0 bg-(--color-panel) border-l border-(--color-border) ${hidden ? 'hidden' : 'flex'}`}
       style={{ width: Math.max(WATCHLIST_MIN_WIDTH, Math.min(WATCHLIST_MAX_WIDTH, width)) }}
     >
       <div

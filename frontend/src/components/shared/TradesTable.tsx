@@ -10,6 +10,7 @@ import { roundSize } from '../../utils/sizing';
 import { useContracts } from '../../hooks/useContracts';
 import { contractSymbol } from '../../utils/contractSymbol';
 import { ContractSymbol } from './ContractSymbol';
+import { priceDigits } from '../../utils/formatters';
 
 export interface TradeRowInput {
   entryId: string;
@@ -229,9 +230,9 @@ export function TradesTable({
                 </div>
                 <div className="px-3 text-center text-(--color-text)">{trade.size}</div>
                 <div className="px-3 text-center text-(--color-text) whitespace-nowrap">
-                  {group.entry ? group.entry.price.toFixed(2) : '—'}
+                  {group.entry ? group.entry.price.toFixed(priceDigits(contractOf(group.entry.contractId))) : '—'}
                 </div>
-                <div className="px-3 text-center text-(--color-text) whitespace-nowrap">{trade.price.toFixed(2)}</div>
+                <div className="px-3 text-center text-(--color-text) whitespace-nowrap">{trade.price.toFixed(priceDigits(contractOf(trade.contractId)))}</div>
                 <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">
                   {group.entry ? formatDuration(tradingDurationMs(group.entry.creationTimestamp, trade.creationTimestamp)) : '—'}
                 </div>
@@ -293,7 +294,7 @@ export function TradesTable({
                 </div>
                 <div className="px-3 text-center text-(--color-text)">{group.totalQty}</div>
                 <div className="px-3 text-center text-(--color-text) whitespace-nowrap">
-                  {group.entry ? group.entry.price.toFixed(2) : '—'}
+                  {group.entry ? group.entry.price.toFixed(priceDigits(contractOf(group.entry.contractId))) : '—'}
                 </div>
                 <div
                   className="px-3 text-center text-(--color-text-muted) whitespace-nowrap cursor-pointer select-none hover:text-(--color-text) transition-colors"
@@ -356,7 +357,7 @@ export function TradesTable({
                     <div className="px-3 text-center" />
                     <div className="px-3 text-center text-(--color-text-muted)">{trade.size}</div>
                     <div className="px-3 text-center" />
-                    <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">{trade.price.toFixed(2)}</div>
+                    <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">{trade.price.toFixed(priceDigits(contractOf(trade.contractId)))}</div>
                     <div className="px-3 text-center text-(--color-text-muted)/60 whitespace-nowrap">
                       {group.entry ? formatDuration(tradingDurationMs(group.entry.creationTimestamp, trade.creationTimestamp)) : '—'}
                     </div>

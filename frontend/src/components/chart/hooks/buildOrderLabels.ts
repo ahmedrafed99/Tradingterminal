@@ -11,6 +11,8 @@ import { COLOR_ACCENT, COLOR_TEXT_BRIGHT, COLOR_TRAIL_HOVER } from '../../../con
 import { isBracketLegPrice } from '../../../utils/bracketUtils';
 import { currencySymbol } from '../../../utils/money';
 import { formatDistance } from '../../../utils/pips';
+import { brokerOfContract } from '../../../constants/brokers';
+import { isDecimalSized } from '../../../utils/sizing';
 
 // Guard against double-clicks firing two place calls before the optimistic remove re-renders.
 const _trailTogglingIds = new Set<string>();
@@ -361,6 +363,7 @@ export function buildOrderLabels(
     // ── TP size redistribution cells ──────────────────────────────────────
 
     const isLiveTP =
+      !isDecimalSized(contract) && // resized one whole contract at a time
       pos &&
       pos.size > 1 &&
       oType === OrderType.Limit &&
@@ -438,7 +441,7 @@ export function buildOrderLabels(
       return formatDistance(offset, contract, (d) => d.toFixed(2));
     }
 
-    if (isWorkingSl) {
+    if (isWorkingSl && brokerOfContract(contract.id)?.trailingStops !== false) {
       const isTrail = oType === OrderType.TrailingStop;
       if (isTrail) {
         // Compact always-visible arrow + live offset — clicking converts back to regular Stop

@@ -6,16 +6,23 @@ export interface BrokerInfo {
   id: string;
   label: string;
   logo: string;
-  /** How the user signs in: typing an API key, or approving access on the broker's own site. */
-  login: 'api-key' | 'oauth';
+  /** How the user signs in: typing an API key, approving access on the broker's own site, or an API wallet key. */
+  login: 'api-key' | 'oauth' | 'wallet-key';
   /** Symbol put on the chart when this broker connects and nothing was picked yet. */
   defaultSymbol: string;
   /** Symbol search lists instruments before anything is typed. */
   listsOnEmptySearch: boolean;
+  /** Symbol search tab listing this broker's instruments. */
+  category: { id: string; label: string };
+  /** False when the broker can't trail a stop: the chart hides the Trail button. */
+  trailingStops?: boolean;
+  /** Start of this broker's contract ids. The default broker (ProjectX) has none. */
+  contractPrefix?: string;
 }
 
 export const PROJECTX_ID = 'projectx';
 export const CTRADER_ID = 'ctrader';
+export const HYPERLIQUID_ID = 'hyperliquid';
 
 export const BROKERS: BrokerInfo[] = [
   {
@@ -25,6 +32,7 @@ export const BROKERS: BrokerInfo[] = [
     login: 'api-key',
     defaultSymbol: 'NQ',
     listsOnEmptySearch: false,
+    category: { id: 'futures', label: 'Futures' },
   },
   {
     id: CTRADER_ID,
@@ -33,11 +41,30 @@ export const BROKERS: BrokerInfo[] = [
     login: 'oauth',
     defaultSymbol: 'EURUSD',
     listsOnEmptySearch: true,
+    category: { id: 'cfd', label: 'CFD' },
+    contractPrefix: 'CT.',
+  },
+  {
+    id: HYPERLIQUID_ID,
+    label: 'Hyperliquid',
+    logo: 'https://www.google.com/s2/favicons?domain=hyperliquid.xyz&sz=64',
+    login: 'wallet-key',
+    defaultSymbol: 'BTC',
+    listsOnEmptySearch: true,
+    category: { id: 'hyperliquid', label: 'Hyperliquid' },
+    contractPrefix: 'HL.',
+    trailingStops: false,
   },
 ];
 
 export function getBroker(id: string | undefined): BrokerInfo | undefined {
   return BROKERS.find((b) => b.id === id);
+}
+
+/** The broker whose own id format a contract id uses; undefined for ProjectX and view-only ids. */
+export function brokerOfContract(contractId: string | null | undefined): BrokerInfo | undefined {
+  if (!contractId) return undefined;
+  return BROKERS.find((b) => b.contractPrefix && contractId.startsWith(b.contractPrefix));
 }
 
 /** Connections saved before there was a choice of broker have none recorded: they are ProjectX. */

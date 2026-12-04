@@ -29,6 +29,19 @@ export const authService = {
     await api.post('/auth/connect', { exchange: 'ctrader', credentials: { code } });
   },
 
+  /** Connect Hyperliquid with an API wallet key. With `remember`, the server keeps it (encrypted). */
+  async connectHyperliquid(privateKey: string, isTestnet: boolean, remember: boolean): Promise<void> {
+    try {
+      await api.post('/auth/connect', {
+        exchange: 'hyperliquid',
+        credentials: { privateKey, isTestnet: String(isTestnet), remember: String(remember) },
+      });
+    } catch (err) {
+      const reason = (err as { response?: { data?: { errorMessage?: string } } })?.response?.data?.errorMessage;
+      throw reason ? new Error(reason) : err;
+    }
+  },
+
   /** Reconnect a broker with the login the server saved. */
   async reconnectSaved(exchange: string): Promise<void> {
     await api.post('/auth/connect', { exchange });

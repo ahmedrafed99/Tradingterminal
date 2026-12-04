@@ -4,8 +4,8 @@ Sidebar panel for manually entering orders.
 Controls instrument selection, order type, size, bracket configuration,
 and the preview toggle that overlays ghost lines on the chart.
 
-- **Position**: Left or right side — repositioned by dragging the grid icon (⠿) in the panel's top corner. Dragging shows a full-screen split overlay; releasing snaps the panel to whichever half the cursor is on. Persisted as `orderPanelSide` (`'left' | 'right'`) in `layoutSlice`, saved to localStorage.
-- **Background**: `bg-black`, border toward chart (`border-r` when left, `border-l` when right), width 240px
+- **Position**: A tab of the right side bar. The Order icon at the top of the right rail opens and closes it (shown only when the selected chart can be traded); the header chevron collapses it. It shares one slot and the draggable width with Watchlist, Alerts and Analyses, so only one is open at a time. It stays mounted while closed, so broker streams and the risk guard keep running. Open state persists as `orderPanelOpen` in `layoutSlice`. Buy / Sell stick to the bottom edge when the panel is too short to show them in place.
+- **Container**: `side-panel/SidePanelShell`, header `Order · <symbol>`
 - All section titles use `SECTION_LABEL` constant from `constants/styles.ts` (`text-[10px] uppercase tracking-wider text-[#787b86]`), centred (`text-center`), with `marginTop: 6` gap between label and content
 - All input fields use `bg-[#111] border-[#2a2e39]`, focus: `border-[#1a3a6e]`
 - All interactive buttons use `cursor-pointer` (with `disabled:cursor-not-allowed` override)
@@ -75,10 +75,30 @@ and the preview toggle that overlays ghost lines on the chart.
 - Limit tab reveals a limit price text input (`type="text"` with `inputMode="decimal"`, no native spinner) with `marginTop: 20px` gap
 - Limit price input: centered text, `text-sm`, `py-2.5` vertical padding, placeholder "Enter price"
 
-### `ContractsSpinner`
-- Integer input with circular `rounded-full` +/− buttons (`w-7 h-7`), min = 1
-- Button text: `text-base font-medium text-(--color-text)`, uses proper minus sign `−`
+### `OrderSizeInput`
+- One size box (`SpinnerInput`, drag or click the hover arrows); whole contracts (min 1) or a decimal size
 - Value stored as `orderSize` in Zustand
+
+#### Quick sizes (`QuickSizes`)
+- Joined row of one-click sizes under the box, with a pencil at its right
+- The pencil opens an inline editor: change, remove or add values (max 6); **Reset** loads the defaults,
+  **Save** (or Enter) keeps them, **Cancel** (or Escape) discards
+- Saved values are cleaned (positive, unique, sorted, within the symbol's limits); an empty list restores the defaults
+- Separate lists for money, for whole contracts, and for each coin / lot symbol (`utils/quickSizes.ts`),
+  stored as `quickSizes` in Zustand and synced with the user's settings
+
+#### Size by quantity or by money
+Instruments with decimal sizes (Hyperliquid coins, cTrader lots) have a **[BTC | USD]** switch inside
+the size box (the second choice is the account's currency). Whole futures contracts don't: quantity only. The
+switch is also hidden for a cTrader symbol whose currency can't be converted (tick value 0).
+
+- In money mode the box and quick buttons (25 … 1000 by default) take the order's value; the quantity follows the
+  price (limit price, or the last trade for market orders), rounded **down** to the symbol's step.
+- `orderSize` stays the quantity everything else uses (`utils/amountSizing.ts`). Changing the size from
+  the chart (+ / −) updates the amount.
+- Buy / Sell and chart orders are blocked, with the reason under the box, when there is no price yet or
+  the amount is outside the symbol's smallest / largest size.
+- Picking another symbol keeps the amount and drops the previous symbol's price and limit price.
 
 ### `BracketSettingsModal`
 - Full-screen modal for creating/editing bracket presets (`w-[480px]`, `rounded-2xl`)
@@ -140,7 +160,7 @@ and the preview toggle that overlays ghost lines on the chart.
 
 ## State (Zustand)
 
-Order-panel trading state lives in `tradingSlice`. Panel position state (`orderPanelSide`) lives in `layoutSlice`. See `docs/shared/frontend/` for the full slice breakdown.
+Order-panel trading state lives in `tradingSlice`. Panel open state (`orderPanelOpen`) lives in `layoutSlice`. See `docs/shared/frontend/` for the full slice breakdown.
 
 ```ts
 interface OrderPanelState {

@@ -12,6 +12,9 @@ export interface ConnectParams {
   baseUrl?: string;
 }
 
+/** A login failure whose message is written for the user and safe to show them. */
+export class LoginError extends Error {}
+
 export interface ExchangeAuth {
   connect(params: ConnectParams): Promise<void>;
   disconnect(): void;
@@ -56,7 +59,7 @@ export interface ExchangeMarketData {
  * Adapters narrow to the correct variant at their boundary.
  */
 export type BracketParam =
-  | { ticks: number; type: number }
+  | { ticks: number; type: number; tickSize?: number }
   | { price: number; size?: number };
 
 /** Canonical params for placing an order — shared by route validation and adapters. */

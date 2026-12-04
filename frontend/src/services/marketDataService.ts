@@ -1,8 +1,7 @@
 import api from './api';
 import { metricCollector } from './monitor/metricCollector';
 import { isViewOnlyId } from '../utils/viewOnly';
-import { isCTraderId } from '../utils/ctrader';
-import { PROJECTX_ID } from '../constants/brokers';
+import { PROJECTX_ID, brokerOfContract } from '../constants/brokers';
 import { readInstrumentList, writeInstrumentList } from './instrumentListStore';
 
 export interface Bar {
@@ -28,8 +27,9 @@ export interface Contract {
   quantityStep?: number;        // 1 for futures, 0.001 etc. for crypto
   pricePrecision?: number;      // decimal places for prices (derived from tickSize)
   quantityPrecision?: number;   // decimal places for quantities (0 for futures)
-  // CFD lot sizing (see utils/sizing.ts); absent = whole contracts
-  quantityUnit?: 'lots';
+  // Decimal sizing (see utils/sizing.ts): CFD lots or coin units; absent = whole contracts
+  quantityUnit?: 'lots' | 'units';
+  defaultQuantity?: number;     // starting size for coin units, e.g. 0.001 BTC
   minQuantity?: number;
   maxQuantity?: number;
   unitsPerLot?: number;         // e.g. 100000 for most forex pairs, 100 for gold
@@ -251,7 +251,7 @@ export const marketDataService = {
     const cached = contractCache.get(contractId);
     if (cached) return cached;
     let found: Contract | undefined;
-    if (isCTraderId(contractId)) {
+    if (brokerOfContract(contractId)) {
       const res = await api.get<{ contract?: Contract }>(`/market/contracts/${encodeURIComponent(contractId)}`);
       found = res.data.contract && normalizeContract(res.data.contract);
     } else {

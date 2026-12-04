@@ -13,9 +13,14 @@ export function shortSymbol(contractId: string): string {
   return contractId;
 }
 
-/** Format a price with 2 decimal places and locale separators */
-export function formatPrice(price: number): string {
-  return price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Decimals to show an instrument's prices with: at least 2, more when its ticks are finer. */
+export function priceDigits(contract: { pricePrecision?: number } | null | undefined): number {
+  return Math.max(2, contract?.pricePrecision ?? 2);
+}
+
+/** Format a price with locale separators (2 decimal places unless told otherwise) */
+export function formatPrice(price: number, digits = 2): string {
+  return price.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 // Reusable Intl formatters — avoids allocating a new one per call

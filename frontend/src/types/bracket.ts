@@ -60,7 +60,13 @@ export interface BracketPreset {
 // ---------------------------------------------------------------------------
 import { OrderType, OrderSide } from './enums';
 import type { Contract } from '../services/marketDataService';
-import { pointsToTicks } from '../utils/instrument';
+import { pointsToTicks, minPoints } from '../utils/instrument';
+
+/** One gateway bracket leg: a whole number of ticks from the entry. */
+function leg(ticks: number, type: number, contract: Contract) {
+  // Coin tick sizes follow the price, so the one the offset was measured in goes with it
+  return { ticks: Math.round(ticks), type, ...(contract.quantityUnit === 'units' ? { tickSize: contract.tickSize } : {}) };
+}
 
 export const DEFAULT_BRACKET_CONFIG: BracketConfig = {
   stopLoss: { points: 0, type: 'Stop' },
@@ -92,18 +98,18 @@ export function buildNativeBracketParams(
   const isBuy = side === OrderSide.Buy;
   const result: { stopLossBracket?: { ticks: number; type: number }; takeProfitBrackets?: { ticks: number; type: number }[] } = {};
 
-  if (config.stopLoss.points >= 1) {
-    result.stopLossBracket = {
-      ticks: pointsToTicks(config.stopLoss.points, contract) * (isBuy ? -1 : 1),
-      type: slTypeToApiType(config.stopLoss.type),
-    };
+  if (config.stopLoss.points >= minPoints(contract)) {
+    result.stopLossBracket = leg(
+      pointsToTicks(config.stopLoss.points, contract) * (isBuy ? -1 : 1),
+      slTypeToApiType(config.stopLoss.type), contract,
+    );
   }
 
-  if (config.takeProfits.length === 1 && config.takeProfits[0].points >= 1) {
-    result.takeProfitBrackets = [{
-      ticks: pointsToTicks(config.takeProfits[0].points, contract) * (isBuy ? 1 : -1),
-      type: OrderType.Limit,
-    }];
+  if (config.takeProfits.length === 1 && config.takeProfits[0].points >= minPoints(contract)) {
+    result.takeProfitBrackets = [leg(
+      pointsToTicks(config.takeProfits[0].points, contract) * (isBuy ? 1 : -1),
+      OrderType.Limit, contract,
+    )];
   }
 
   if (!result.stopLossBracket && !result.takeProfitBrackets) return null;
@@ -120,12 +126,12 @@ export function buildNativeSLOnly(
   side: OrderSide,
   contract: Contract,
 ): { stopLossBracket: { ticks: number; type: number } } | null {
-  if (config.stopLoss.points < 1) return null;
+  if (config.stopLoss.points < minPoints(contract)) return null;
   const isBuy = side === OrderSide.Buy;
   return {
-    stopLossBracket: {
-      ticks: pointsToTicks(config.stopLoss.points, contract) * (isBuy ? -1 : 1),
-      type: slTypeToApiType(config.stopLoss.type),
-    },
+    stopLossBracket: leg(
+      pointsToTicks(config.stopLoss.points, contract) * (isBuy ? -1 : 1),
+      slTypeToApiType(config.stopLoss.type), contract,
+    ),
   };
 }

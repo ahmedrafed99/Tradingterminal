@@ -58,7 +58,7 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 41;
+const STORE_VERSION = 42;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
   & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice & LayoutTemplatesSlice & AnalysesSlice & WatchlistsSlice;
@@ -134,6 +134,7 @@ export const useStore = create<Store>()(
         watchlists: s.watchlists,
         activeWatchlistId: s.activeWatchlistId,
         recentWatchlistIds: s.recentWatchlistIds,
+        orderPanelOpen: s.orderPanelOpen,
         watchlistOpen: s.watchlistOpen,
         watchlistWidth: s.watchlistWidth,
         watchlistSettings: s.watchlistSettings,
@@ -147,6 +148,9 @@ export const useStore = create<Store>()(
         analysisOrder: s.analysisOrder,
         viewedFollowedId: s.viewedFollowedId,
         orderSize: s.orderSize,
+        sizeUnit: s.sizeUnit,
+        orderAmount: s.orderAmount,
+        quickSizes: s.quickSizes,
         bracketPresets: s.bracketPresets,
         activePresetId: s.activePresetId,
         drawings: personalDrawings(s),
@@ -170,7 +174,6 @@ export const useStore = create<Store>()(
         orderContract: s.orderContract,
         orderLinkedToChart: s.orderLinkedToChart,
         newsImpactFilter: s.newsImpactFilter,
-        orderPanelSide: s.orderPanelSide,
         conditionServerUrl: s.conditionServerUrl,
         chartSettings: s.chartSettings,
         customShortcuts: s.customShortcuts,

@@ -84,16 +84,6 @@ export interface NewsState {
 }
 
 // ---------------------------------------------------------------------------
-// Order Panel Position
-// ---------------------------------------------------------------------------
-export interface OrderPanelPositionState {
-  orderPanelSide: 'left' | 'right';
-  orderPanelOpen: boolean;
-  setOrderPanelSide: (side: 'left' | 'right') => void;
-  toggleOrderPanel: () => void;
-}
-
-// ---------------------------------------------------------------------------
 // Watchlist side panel
 // ---------------------------------------------------------------------------
 export const WATCHLIST_MIN_WIDTH = 240;
@@ -120,10 +110,12 @@ export const WATCHLIST_SETTINGS_DEFAULTS: WatchlistSettings = {
 export type AlertsListScope = 'symbol' | 'all';
 
 /**
- * Right-edge side panels (watchlist, alerts). Only one is open at a time; both share
+ * Right-edge side panels (order, watchlist, alerts, analyses). Only one is open at a time; all share
  * `watchlistWidth` so switching panels doesn't make the chart jump.
  */
 export interface WatchlistPanelState {
+  orderPanelOpen: boolean;
+  setOrderPanelOpen: (open: boolean) => void;
   watchlistOpen: boolean;
   watchlistWidth: number;
   watchlistSettings: WatchlistSettings;
@@ -148,7 +140,9 @@ export interface PopoverPositionsState {
   setPopoverPosition: (key: string, pos: { x: number; y: number }) => void;
 }
 
-export type LayoutSlice = UiState & BottomPanelState & NewsState & OrderPanelPositionState & WatchlistPanelState & PopoverPositionsState;
+export type LayoutSlice = UiState & BottomPanelState & NewsState & WatchlistPanelState & PopoverPositionsState;
+
+const ALL_PANELS_CLOSED = { orderPanelOpen: false, watchlistOpen: false, alertsPanelOpen: false, analysesPanelOpen: false };
 
 type Set = {
   (partial: Partial<LayoutSlice>): void;
@@ -233,31 +227,28 @@ export const createLayoutSlice = (set: Set): LayoutSlice => ({
   clearVisibleTradeIds: () => set({ visibleTradeIds: [] }),
   setPresetCounts: (presetCounts) => set({ presetCounts }),
 
-  // Order Panel Position
-  orderPanelSide: 'left' as 'left' | 'right',
-  orderPanelOpen: true,
-  setOrderPanelSide: (orderPanelSide) => set({ orderPanelSide }),
-  toggleOrderPanel: () => set((s) => ({ orderPanelOpen: !s.orderPanelOpen })),
-
-  // Watchlist side panel
+  // Right-edge side panels
+  orderPanelOpen: false,
+  setOrderPanelOpen: (orderPanelOpen) =>
+    set(orderPanelOpen ? { ...ALL_PANELS_CLOSED, orderPanelOpen } : { orderPanelOpen }),
   watchlistOpen: true,
   watchlistWidth: 300,
   watchlistSettings: WATCHLIST_SETTINGS_DEFAULTS,
   setWatchlistSettings: (patch) =>
     set((s) => ({ watchlistSettings: { ...s.watchlistSettings, ...patch } })),
   setWatchlistOpen: (watchlistOpen) =>
-    set(watchlistOpen ? { watchlistOpen, alertsPanelOpen: false, analysesPanelOpen: false } : { watchlistOpen }),
+    set(watchlistOpen ? { ...ALL_PANELS_CLOSED, watchlistOpen } : { watchlistOpen }),
   setWatchlistWidth: (width) =>
     set({ watchlistWidth: Math.round(Math.max(WATCHLIST_MIN_WIDTH, Math.min(WATCHLIST_MAX_WIDTH, width))) }),
   alertsPanelOpen: false,
   alertsListScope: 'symbol' as AlertsListScope,
   setAlertsPanelOpen: (alertsPanelOpen) =>
-    set(alertsPanelOpen ? { alertsPanelOpen, watchlistOpen: false, analysesPanelOpen: false } : { alertsPanelOpen }),
+    set(alertsPanelOpen ? { ...ALL_PANELS_CLOSED, alertsPanelOpen } : { alertsPanelOpen }),
   setAlertsListScope: (alertsListScope) => set({ alertsListScope }),
   analysesPanelOpen: false,
   analysesListScope: 'symbol' as AlertsListScope,
   setAnalysesPanelOpen: (analysesPanelOpen) =>
-    set(analysesPanelOpen ? { analysesPanelOpen, watchlistOpen: false, alertsPanelOpen: false } : { analysesPanelOpen }),
+    set(analysesPanelOpen ? { ...ALL_PANELS_CLOSED, analysesPanelOpen } : { analysesPanelOpen }),
   setAnalysesListScope: (analysesListScope) => set({ analysesListScope }),
 
   // News

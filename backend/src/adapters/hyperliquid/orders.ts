@@ -1,13 +1,15 @@
-import type { ExchangeOrders, PlaceOrderParams } from '../types';
+import type { BracketParam, ExchangeOrders, PlaceOrderParams } from '../types';
 import { OrderType, OrderSide } from '../../types/enums';
-import type { HlClient, HlState } from './client';
+import type { HlClient } from './client';
 import { formatPrice, formatSize } from './client';
-import { getAssetIndex, getAssetSzDecimals } from './marketData';
+import { getAssetIndex, getAssetSzDecimals, getTickSize } from './marketData';
+import { coinOf, isPerpCoin, type HlIds } from './ids';
+import { openPositions } from './positions';
 
 // ---------------------------------------------------------------------------
 // HL API types
 // ---------------------------------------------------------------------------
-interface HlOpenOrder {
+export interface HlOpenOrder {
   coin: string;
   limitPx: string;
   oid: number;
@@ -18,365 +20,351 @@ interface HlOpenOrder {
   triggerPx?: string;
   isTrigger?: boolean;
   reduceOnly?: boolean;
+  isPositionTpsl?: boolean;
+  /** Stop / target waiting for this order to fill. */
+  children?: HlOpenOrder[];
 }
+
+/** App order status codes (frontend types/enums OrderStatus). */
+export const STATUS = { working: 1, filled: 2, cancelled: 3, suspended: 8 } as const;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-function sideToHl(side: OrderSide): boolean {
-  return side === OrderSide.Buy;
+export const isTakeProfit = (orderType: string) => orderType.startsWith('Take Profit');
+
+function statusesOf(result: unknown): unknown[] {
+  const statuses = (result as { response?: { data?: { statuses?: unknown[] } } })?.response?.data?.statuses;
+  return Array.isArray(statuses) ? statuses : [];
 }
 
-/** Parse "COIN:OID" back to { coin, oid } */
-function parseOrderId(id: string): { coin: string; oid: number } {
-  const sep = id.lastIndexOf(':');
-  if (sep < 0) throw new Error(`[HL] Invalid order ID format: "${id}" — expected "COIN:OID"`);
-  const coin = id.slice(0, sep);
-  const oid = parseInt(id.slice(sep + 1), 10);
-  if (!coin || isNaN(oid)) throw new Error(`[HL] Cannot parse order ID: "${id}"`);
-  return { coin, oid };
-}
-
-/**
- * Extract the first order's oid from an HL exchange response.
- * HL statuses can be:
- *   { resting: { oid } } | { filled: { oid } } | { waitingForFill: { oid } } | "success" | { error: "..." }
- */
+/** Extract the first order's oid from an HL exchange response. */
 function extractFirstOid(result: unknown): number | null {
-  const statuses = (result as { response?: { data?: { statuses?: unknown[] } } })
-    ?.response?.data?.statuses;
-  if (!Array.isArray(statuses) || statuses.length === 0) return null;
-  const first = statuses[0] as Record<string, unknown>;
+  const first = statusesOf(result)[0] as Record<string, { oid?: number } | undefined> | undefined;
   for (const key of ['resting', 'filled', 'waitingForFill']) {
-    const s = first[key] as { oid?: number } | undefined;
-    if (s?.oid != null) return s.oid;
+    const oid = first?.[key]?.oid;
+    if (oid != null) return oid;
   }
   return null;
 }
+
+const OK_STATUSES = new Set(['success', 'waitingForFill', 'waitingForTrigger']);
 
 /**
  * HL returns HTTP 200 + status:"ok" even when an individual order in the batch
  * was rejected. Check statuses[] and throw if any error is present.
  */
 function assertOrderStatuses(result: unknown, context: string): void {
-  const statuses = (result as { response?: { data?: { statuses?: unknown[] } } })
-    ?.response?.data?.statuses;
-  if (!Array.isArray(statuses)) return;
-  for (const s of statuses) {
-    // String statuses: "success" and "waitingForFill" are non-errors
+  for (const s of statusesOf(result)) {
     if (typeof s === 'string') {
-      if (s !== 'success' && s !== 'waitingForFill') throw new Error(`[HL] ${context}: ${s}`);
-      continue;
-    }
-    // Order statuses are objects: { resting: ... } | { filled: ... } | { error: "..." }
-    const st = s as Record<string, unknown>;
-    if ('error' in st) {
-      throw new Error(`[HL] ${context}: ${st['error']}`);
+      if (!OK_STATUSES.has(s)) throw new Error(`[HL] ${context}: ${s}`);
+    } else if (s && typeof s === 'object' && 'error' in s) {
+      throw new Error(`[HL] ${context}: ${(s as { error: string }).error}`);
     }
   }
 }
 
-/** Normalize a raw HL open order to our canonical shape */
-function normalizeOrder(o: HlOpenOrder, accountId: string): Record<string, unknown> {
+/**
+ * The app draws a stop as a stop order (stopPrice) and a target as a limit order
+ * (limitPrice), whatever Hyperliquid triggers underneath.
+ */
+export function normalizeOrder(o: HlOpenOrder, accountId: string, ids: HlIds) {
+  const trigger = o.isTrigger ? parseFloat(o.triggerPx ?? o.limitPx) : undefined;
+  const stop = trigger != null && !isTakeProfit(o.orderType);
   return {
-    id: `${o.coin}:${o.oid}`,
-    contractId: o.coin,
+    id: ids.appId(o.coin, o.oid),
+    contractId: ids.contract(o.coin),
     accountId,
     side: o.side === 'B' ? OrderSide.Buy : OrderSide.Sell,
     size: parseFloat(o.sz),
-    limitPrice: parseFloat(o.limitPx),
-    stopPrice: o.triggerPx != null ? parseFloat(o.triggerPx) : undefined,
-    type: o.isTrigger ? OrderType.Stop : OrderType.Limit,
-    isTrigger: o.isTrigger ?? false,
-    // HL orderType string e.g. "Limit", "Stop Market", "Take Profit Market"
-    orderType: o.orderType,
-    status: 1, // Working
+    type: stop ? OrderType.Stop : OrderType.Limit,
+    limitPrice: stop ? undefined : trigger ?? parseFloat(o.limitPx),
+    stopPrice: stop ? trigger : undefined,
+    status: STATUS.working as number,
+    customTag: undefined as string | undefined,
   };
+}
+
+export type AppOrder = ReturnType<typeof normalizeOrder>;
+
+export async function openOrders(client: HlClient, ids: HlIds): Promise<AppOrder[]> {
+  const wallet = client.getWalletAddress();
+  await ids.settled();
+  const raw = (await client.info<HlOpenOrder[]>({ type: 'frontendOpenOrders', user: wallet }))
+    .filter((o) => isPerpCoin(o.coin));
+
+  // A stop / target attached to the whole position carries no size of its own
+  const positions = raw.some((o) => o.isPositionTpsl && !parseFloat(o.sz)) ? await openPositions(client, ids) : [];
+
+  return raw.flatMap((o) => {
+    const order = normalizeOrder(o, wallet, ids);
+    if (!order.size) order.size = positions.find((p) => p.contractId === order.contractId)?.size ?? 0;
+    const waiting = (o.children ?? []).map((child) => ({
+      ...normalizeOrder(child, wallet, ids),
+      status: STATUS.suspended,
+      customTag: isTakeProfit(child.orderType) ? 'HL-TP' : 'HL-SL',
+    }));
+    return [order, ...waiting];
+  });
 }
 
 /**
  * Distribute total size across TP legs.
  * Legs with an explicit size keep it; the rest split the remainder equally.
  */
-function distributeSizes(tps: { price: number; size?: number }[], totalSize: number): number[] {
+function distributeSizes(tps: { size?: number }[], totalSize: number): number[] {
   const specifiedSum = tps.reduce((s, tp) => s + (tp.size ?? 0), 0);
   if (specifiedSum > totalSize + 1e-9) {
     throw new Error(`[HL] Explicit TP sizes (${specifiedSum}) exceed entry size (${totalSize})`);
   }
-  const unspecifiedCount = tps.filter((tp) => tp.size == null).length;
-  const remainder = totalSize - specifiedSum;
-  const equalShare = unspecifiedCount > 0 ? remainder / unspecifiedCount : 0;
-  if (equalShare < 0) throw new Error(`[HL] TP size distribution produced negative share`);
-  return tps.map((tp) => tp.size ?? equalShare);
+  const unspecified = tps.filter((tp) => tp.size == null).length;
+  const share = unspecified > 0 ? (totalSize - specifiedSum) / unspecified : 0;
+  return tps.map((tp) => tp.size ?? share);
 }
 
 // ---------------------------------------------------------------------------
 // Build HL order wire object
 // ---------------------------------------------------------------------------
-async function buildOrderWire(
-  client: HlClient,
-  params: {
-    contractId: string;
-    type: OrderType;
-    side: OrderSide;
-    size: number;
-    limitPrice?: number;
-    stopPrice?: number;
-    reduceOnly?: boolean;
-  },
-): Promise<{ assetIndex: number; wire: Record<string, unknown> }> {
-  const coin = params.contractId;
+interface WireParams {
+  contractId: string;
+  type: OrderType;
+  side: OrderSide;
+  size: number;
+  limitPrice?: number;
+  stopPrice?: number;
+  reduceOnly?: boolean;
+  takeProfit?: boolean;
+  /** Market orders: how far through the mid price they may fill. */
+  slippage?: number;
+}
+
+/**
+ * A market order is an immediate-or-cancel limit this far through the mid price, widest first.
+ * Hyperliquid refuses prices too far from its oracle price, so when the market itself trades
+ * away from the oracle (common on testnet) a tighter limit is tried.
+ */
+const MARKET_SLIPPAGES = [0.05, 0.02, 0.005, 0.001];
+const isPriceBandError = (err: unknown) => err instanceof Error && /too far from oracle/i.test(err.message);
+
+/** Runs a market order, tightening its limit while the exchange refuses the price. A refused order never fills. */
+export async function withMarketSlippage<T>(type: OrderType, send: (slippage: number) => Promise<T>): Promise<T> {
+  const steps = type === OrderType.Market ? MARKET_SLIPPAGES : MARKET_SLIPPAGES.slice(0, 1);
+  for (let i = 0; ; i++) {
+    try {
+      return await send(steps[i]);
+    } catch (err) {
+      if (!isPriceBandError(err)) throw err;
+      if (i < steps.length - 1) continue;
+      throw new Error(type === OrderType.Market
+        ? "Hyperliquid refused the price: this market is trading too far from its reference price. Try a limit order closer to it."
+        : "Hyperliquid refused the price: it is too far from the market's reference price.");
+    }
+  }
+}
+
+async function midPrice(client: HlClient, coin: string): Promise<number> {
+  const mids = await client.info<Record<string, string>>({ type: 'allMids' });
+  const mid = parseFloat(mids[coin] ?? '0');
+  if (!mid) throw new Error(`[HL] No mid price available for ${coin}`);
+  return mid;
+}
+
+async function buildOrderWire(client: HlClient, ids: HlIds, params: WireParams): Promise<Record<string, unknown>> {
+  const coin = ids.coin(params.contractId);
   const [assetIndex, szDecimals] = await Promise.all([
     getAssetIndex(client, coin),
     getAssetSzDecimals(client, coin),
   ]);
 
-  const isBuy = sideToHl(params.side);
+  const isBuy = params.side === OrderSide.Buy;
   const sz = formatSize(params.size, szDecimals);
+  if (sz === '0') throw new Error(`[HL] Size ${params.size} is below the smallest ${coin} step`);
 
   let orderType: Record<string, unknown>;
   let px: string;
 
   if (params.type === OrderType.Market) {
-    // HL market = IOC limit at mid ± 5% slippage
-    const allMids = await client.info<Record<string, string>>({ type: 'allMids' });
-    const mid = parseFloat(allMids[coin] ?? '0');
-    if (mid === 0) throw new Error(`[HL] No mid price available for ${coin}`);
-    const slippagePrice = isBuy ? mid * 1.05 : mid * 0.95;
-    px = formatPrice(slippagePrice, szDecimals);
+    const mid = await midPrice(client, coin);
+    const slippage = params.slippage ?? MARKET_SLIPPAGES[0];
+    px = formatPrice(mid * (isBuy ? 1 + slippage : 1 - slippage), szDecimals);
     orderType = { limit: { tif: 'Ioc' } };
   } else if (params.type === OrderType.Stop) {
     if (params.stopPrice == null) throw new Error('[HL] Stop orders require a stopPrice');
     const triggerPx = formatPrice(params.stopPrice, szDecimals);
     const isMarket = params.limitPrice == null;
-    // For trigger-market orders, p = triggerPx. Only limit-trigger uses a separate limitPrice.
     px = isMarket ? triggerPx : formatPrice(params.limitPrice!, szDecimals);
-    orderType = { trigger: { isMarket, triggerPx, tpsl: 'sl' } };
+    orderType = { trigger: { isMarket, triggerPx, tpsl: params.takeProfit ? 'tp' : 'sl' } };
   } else if (params.type === OrderType.Limit) {
     if (params.limitPrice == null) throw new Error('[HL] Limit orders require a limitPrice');
     px = formatPrice(params.limitPrice, szDecimals);
     orderType = { limit: { tif: 'Gtc' } };
   } else {
-    throw new Error(`[HL] Unsupported order type: ${params.type}`);
+    throw new Error('Hyperliquid has no trailing stop orders');
   }
 
-  return {
-    assetIndex,
-    wire: {
-      a: assetIndex,
-      b: isBuy,
-      p: px,
-      s: sz,
-      r: params.reduceOnly ?? false,
-      t: orderType,
-    },
-  };
+  return { a: assetIndex, b: isBuy, p: px, s: sz, r: params.reduceOnly ?? false, t: orderType };
 }
 
-/** Mark a trigger wire as a take-profit (overrides default 'sl') */
-function markAsTp(wire: Record<string, unknown>): void {
-  const t = wire['t'] as { trigger: { tpsl: string } };
-  t.trigger.tpsl = 'tp';
+/** True when the order can only shrink an open position: opposite side, no larger than it. */
+async function reducesPosition(client: HlClient, ids: HlIds, params: PlaceOrderParams): Promise<boolean> {
+  const position = (await openPositions(client, ids))
+    .find((p) => coinOf(p.contractId) === coinOf(params.contractId));
+  if (!position) return false;
+  const opposite = (position.type === 1) === (params.side === OrderSide.Sell);
+  return opposite && params.size <= position.size + 1e-9;
+}
+
+type Leg = { price: number; size?: number };
+
+/**
+ * A bracket leg as an absolute price. The app sends tick offsets from the entry
+ * (with the tick size it measured them in); a price is also accepted.
+ */
+async function legPrice(client: HlClient, coin: string, leg: BracketParam, entry: () => Promise<number>): Promise<Leg> {
+  if ('price' in leg) return leg;
+  if (leg.type === OrderType.TrailingStop) throw new Error('Hyperliquid has no trailing stop orders');
+  const tickSize = leg.tickSize ?? await getTickSize(client, coin);
+  return { price: await entry() + leg.ticks * tickSize };
+}
+
+async function sendOrders(client: HlClient, orders: Record<string, unknown>[], grouping: string, context: string) {
+  const result = await client.exchange({ type: 'order', orders, grouping });
+  assertOrderStatuses(result, context);
+  return result;
+}
+
+/** Market order that can only shrink a position — never opens or flips one. */
+export async function placeReduceOnlyMarket(
+  client: HlClient,
+  ids: HlIds,
+  params: { contractId: string; side: OrderSide; size: number },
+): Promise<void> {
+  await withMarketSlippage(OrderType.Market, async (slippage) => {
+    const wire = await buildOrderWire(client, ids, { ...params, type: OrderType.Market, reduceOnly: true, slippage });
+    return sendOrders(client, [wire], 'na', 'close position');
+  });
 }
 
 // ---------------------------------------------------------------------------
 // Adapter implementation
 // ---------------------------------------------------------------------------
-/** Market order that can only shrink a position — never opens or flips one. */
-export async function placeReduceOnlyMarket(
-  client: HlClient,
-  params: { contractId: string; side: OrderSide; size: number },
-): Promise<void> {
-  const { wire } = await buildOrderWire(client, { ...params, type: OrderType.Market, reduceOnly: true });
-  const result = await client.exchange({ type: 'order', orders: [wire], grouping: 'na' });
-  assertOrderStatuses(result, 'close position');
-}
+export function createOrders(client: HlClient, ids: HlIds): ExchangeOrders {
+  const placed = (result: unknown, contractId: string) => {
+    const oid = extractFirstOid(result);
+    return { success: true, orderId: oid != null ? ids.appId(coinOf(contractId), oid) : '' };
+  };
 
-export function createOrders(client: HlClient, _state: HlState): ExchangeOrders {
   return {
     async place(params: PlaceOrderParams) {
-      const {
-        contractId,
-        type,
-        side,
-        size,
-        limitPrice,
-        stopPrice,
-        stopLossBracket,
-        takeProfitBrackets,
-      } = params;
-      // HL uses absolute prices; narrow BracketParam to the price variant at runtime
-      const hlSL = stopLossBracket != null && 'price' in stopLossBracket
-        ? stopLossBracket as { price: number }
-        : undefined;
-      const hlTPs = (takeProfitBrackets ?? []).filter((b): b is { price: number; size?: number } => 'price' in b);
+      const { contractId, type, side, size, limitPrice, stopPrice, stopLossBracket, takeProfitBrackets } = params;
+      const coin = ids.coin(contractId);
 
-      const hasBrackets = hlSL != null || hlTPs.length > 0;
-      const oppSide = side === OrderSide.Buy ? OrderSide.Sell : OrderSide.Buy;
+      let entryPrice: Promise<number> | undefined;
+      const entry = () => (entryPrice ??= Promise.resolve(limitPrice ?? stopPrice ?? midPrice(client, coin)));
+      const [stopLoss, takeProfits] = await Promise.all([
+        stopLossBracket ? legPrice(client, coin, stopLossBracket, entry) : undefined,
+        Promise.all((takeProfitBrackets ?? []).map((leg) => legPrice(client, coin, leg, entry))),
+      ]);
 
-      if (hasBrackets) {
-        const tpSizes = distributeSizes(hlTPs, size);
-
-        // Build all wires in parallel
-        const [entryWire, slWire, ...tpWires] = await Promise.all([
-          buildOrderWire(client, { contractId, type, side, size, limitPrice, stopPrice }),
-          hlSL != null
-            ? buildOrderWire(client, {
-                contractId,
-                type: OrderType.Stop,
-                side: oppSide,
-                size,
-                stopPrice: hlSL.price,
-                reduceOnly: true,
-              })
-            : null,
-          ...hlTPs.map((tp, i) =>
-            buildOrderWire(client, {
-              contractId,
-              type: OrderType.Stop,
-              side: oppSide,
-              size: tpSizes[i],
-              stopPrice: tp.price,
-              reduceOnly: true,
-            }),
-          ),
-        ]);
-
-        // Mark all TPs
-        for (const tp of tpWires) markAsTp(tp.wire);
-
-        // Exactly 1 TP + 1 SL → atomic normalTpsl: [entry, tp, sl]
-        if (tpWires.length === 1 && slWire != null) {
-          const result = await client.exchange({
-            type: 'order',
-            orders: [entryWire.wire, tpWires[0].wire, slWire.wire],
-            grouping: 'normalTpsl',
-          });
-          assertOrderStatuses(result, 'place (bracket)');
-          const oid = extractFirstOid(result);
-          return { success: true, orderId: oid != null ? `${contractId}:${oid}` : '' };
-        }
-
-        // All other cases (multi-TP, or only one leg) — entry first, then all legs in one batch
-        const entryResult = await client.exchange({
-          type: 'order',
-          orders: [entryWire.wire],
-          grouping: 'na',
+      if (!stopLoss && takeProfits.length === 0) {
+        const reduceOnly = type !== OrderType.Market && await reducesPosition(client, ids, params);
+        const result = await withMarketSlippage(type, async (slippage) => {
+          const wire = await buildOrderWire(client, ids, { contractId, type, side, size, limitPrice, stopPrice, reduceOnly, slippage });
+          return sendOrders(client, [wire], 'na', 'place');
         });
-        assertOrderStatuses(entryResult, 'place (entry)');
-
-        const legWires = [
-          ...tpWires.map((w) => w.wire),
-          ...(slWire != null ? [slWire.wire] : []),
-        ];
-
-        if (legWires.length > 0) {
-          const legsResult = await client.exchange({
-            type: 'order',
-            orders: legWires,
-            grouping: 'na',
-          });
-          assertOrderStatuses(legsResult, 'place (bracket legs)');
-        }
-
-        const entryOid = extractFirstOid(entryResult);
-        return { success: true, orderId: entryOid != null ? `${contractId}:${entryOid}` : '' };
+        return placed(result, contractId);
       }
 
-      // Simple order — no brackets
-      const { wire } = await buildOrderWire(client, {
-        contractId, type, side, size, limitPrice, stopPrice,
-      });
+      const exit = { contractId, type: OrderType.Stop, side: side === OrderSide.Buy ? OrderSide.Sell : OrderSide.Buy, reduceOnly: true };
+      const tpSizes = distributeSizes(takeProfits, size);
+      const entryWire = (slippage: number) => buildOrderWire(client, ids, { contractId, type, side, size, limitPrice, stopPrice, slippage });
+      const legWires = await Promise.all([
+        ...takeProfits.map((tp, i) => buildOrderWire(client, ids, { ...exit, size: tpSizes[i], stopPrice: tp.price, takeProfit: true })),
+        ...(stopLoss ? [buildOrderWire(client, ids, { ...exit, size, stopPrice: stopLoss.price })] : []),
+      ]);
 
-      const result = await client.exchange({
-        type: 'order',
-        orders: [wire],
-        grouping: 'na',
-      });
-      assertOrderStatuses(result, 'place');
-      const oid = extractFirstOid(result);
-      return { success: true, orderId: oid != null ? `${contractId}:${oid}` : '' };
+      // At most one target and one stop go in with the entry: all are accepted or none
+      if (takeProfits.length <= 1) {
+        const result = await withMarketSlippage(type, async (slippage) =>
+          sendOrders(client, [await entryWire(slippage), ...legWires], 'normalTpsl', 'place (bracket)'));
+        return placed(result, contractId);
+      }
+
+      // Several targets: entry first, then every leg in one batch
+      const result = await withMarketSlippage(type, async (slippage) =>
+        sendOrders(client, [await entryWire(slippage)], 'na', 'place (entry)'));
+      await sendOrders(client, legWires, 'na', 'place (bracket legs)');
+      return placed(result, contractId);
     },
 
-    async cancel(params) {
-      const { orderId } = params;
-      const { coin, oid } = parseOrderId(orderId);
-      const assetIndex = await getAssetIndex(client, coin);
-
+    async cancel({ orderId }) {
+      await ids.settled();
+      const { coin, oid } = ids.resolve(orderId);
       const result = await client.exchange({
         type: 'cancel',
-        cancels: [{ a: assetIndex, o: oid }],
+        cancels: [{ a: await getAssetIndex(client, coin), o: oid }],
       });
       assertOrderStatuses(result, 'cancel');
       return { success: true };
     },
 
-    async modify(params) {
-      const {
-        orderId,
-        size,
-        limitPrice,
-        stopPrice,
-      } = params as {
+    modify(params) {
+      const { orderId, size, limitPrice, stopPrice } = params as {
         orderId: string;
         size?: number;
         limitPrice?: number;
         stopPrice?: number;
       };
 
-      const { coin, oid } = parseOrderId(orderId);
+      return ids.modifying(async () => {
+        const { coin, oid } = ids.resolve(orderId);
+        const wallet = client.getWalletAddress();
+        const list = () => client.info<HlOpenOrder[]>({ type: 'frontendOpenOrders', user: wallet });
 
-      // Fetch the current open order to fill in missing fields
-      const wallet = client.getWalletAddress();
-      const openOrders = await client.info<HlOpenOrder[]>({
-        type: 'frontendOpenOrders',
-        user: wallet,
+        const before = await list();
+        const existing = before.flatMap((o) => [o, ...(o.children ?? [])]).find((o) => o.coin === coin && o.oid === oid);
+        if (!existing) throw new Error(`[HL] Order not found: ${orderId}`);
+
+        const [assetIndex, szDecimals] = await Promise.all([getAssetIndex(client, coin), getAssetSzDecimals(client, coin)]);
+        const finalSize = formatSize(size ?? parseFloat(existing.sz), szDecimals);
+        const price = (next: number | undefined, current: string) => formatPrice(next ?? parseFloat(current), szDecimals);
+
+        let t: Record<string, unknown>;
+        let px: string;
+        if (existing.isTrigger) {
+          const takeProfit = isTakeProfit(existing.orderType);
+          // The app moves a target by its limit price and a stop by its stop price
+          const triggerPx = price(takeProfit ? limitPrice ?? stopPrice : stopPrice, existing.triggerPx ?? existing.limitPx);
+          const isMarket = existing.orderType.includes('Market');
+          px = isMarket ? triggerPx : price(takeProfit ? undefined : limitPrice, existing.limitPx);
+          t = { trigger: { isMarket, triggerPx, tpsl: takeProfit ? 'tp' : 'sl' } };
+        } else {
+          px = price(limitPrice, existing.limitPx);
+          t = { limit: { tif: 'Gtc' } };
+        }
+
+        // Modified in place, so a stop loss is never missing between a cancel and a re-place
+        const result = await client.exchange({
+          type: 'batchModify',
+          modifies: [{
+            oid,
+            order: { a: assetIndex, b: existing.side === 'B', p: px, s: finalSize, r: existing.reduceOnly ?? false, t },
+          }],
+        });
+        assertOrderStatuses(result, 'modify');
+
+        let newOid = extractFirstOid(result);
+        if (newOid == null) {
+          const known = new Set(before.map((o) => o.oid));
+          newOid = (await list()).find((o) => o.coin === coin && o.side === existing.side && !known.has(o.oid))?.oid ?? null;
+        }
+        if (newOid != null && newOid !== oid) ids.replaced(oid, newOid);
+        return { success: true };
       });
-      const existing = openOrders.find((o) => o.coin === coin && o.oid === oid);
-      if (!existing) throw new Error(`[HL] Order not found: ${orderId}`);
-
-      const assetIndex = await getAssetIndex(client, coin);
-      const szDecimals = await getAssetSzDecimals(client, coin);
-      const isBuy = existing.side === 'B';
-
-      // Resolve final values
-      const finalSize = formatSize(size ?? parseFloat(existing.sz), szDecimals);
-      const price = (next: number | undefined, current: string) =>
-        formatPrice(next ?? parseFloat(current), szDecimals);
-
-      let t: Record<string, unknown>;
-      let px: string;
-      if (existing.isTrigger) {
-        const triggerPx = price(stopPrice, existing.triggerPx ?? existing.limitPx);
-        const isMarket = existing.orderType?.includes('Market') ?? true;
-        // "Take Profit Market" / "Take Profit Limit" → tp, anything else → sl
-        const tpsl = existing.orderType?.toLowerCase().startsWith('take profit') ? 'tp' : 'sl';
-        px = isMarket ? triggerPx : price(limitPrice, existing.limitPx);
-        t = { trigger: { isMarket, triggerPx, tpsl } };
-      } else {
-        px = price(limitPrice, existing.limitPx);
-        t = { limit: { tif: 'Gtc' } };
-      }
-
-      // Modified in place, so a stop loss is never missing between a cancel and a re-place
-      const modifyResult = await client.exchange({
-        type: 'batchModify',
-        modifies: [{
-          oid,
-          order: { a: assetIndex, b: isBuy, p: px, s: finalSize, r: existing.reduceOnly ?? false, t },
-        }],
-      });
-      assertOrderStatuses(modifyResult, 'modify');
-      return { success: true };
     },
 
-    async searchOpen(_accountId) {
-      const wallet = client.getWalletAddress();
-      const raw = await client.info<HlOpenOrder[]>({
-        type: 'frontendOpenOrders',
-        user: wallet,
-      });
-      return { success: true, orders: raw.map((o) => normalizeOrder(o, wallet)) };
+    async searchOpen() {
+      return { success: true, orders: await openOrders(client, ids) };
     },
   };
 }

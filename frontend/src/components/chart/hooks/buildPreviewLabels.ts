@@ -12,6 +12,9 @@ import { LABEL_TEXT, LABEL_BG, BUY_COLOR, SELL_COLOR, SELL_TEXT, BUY_TEXT, CLOSE
 import { COLOR_LINE_BUY, COLOR_LINE_SELL } from '../../../constants/colors';
 import { getSchedule } from '../../../utils/marketHours';
 import { currencySymbol } from '../../../utils/money';
+import { defaultBracketPoints, minPoints } from '../../../utils/instrument';
+import { isDecimalSized } from '../../../utils/sizing';
+import { amountProblem } from '../../../utils/amountSizing';
 
 /**
  * Build labels for preview lines (entry, SL, TP).
@@ -55,6 +58,11 @@ export function buildPreviewLabels(
         }
         const store = useStore.getState();
         if (!store.activeAccountId || !contract) return;
+        const sizeIssue = amountProblem(store);
+        if (sizeIssue) {
+          showToast('warning', 'Check the order size', sizeIssue);
+          return;
+        }
         const side: OrderSide = store.previewSide;
 
         const params: PlaceOrderParams = {
@@ -70,7 +78,7 @@ export function buildPreviewLabels(
 
         const mergedConfig = resolvePreviewConfig();
         const bracketsActive = mergedConfig != null
-          && (mergedConfig.stopLoss.points >= 1 || mergedConfig.takeProfits.length >= 1);
+          && (mergedConfig.stopLoss.points >= minPoints(contract) || mergedConfig.takeProfits.length >= 1);
 
         let engineArmed = false;
         if (bracketsActive && mergedConfig) {
@@ -139,7 +147,10 @@ export function buildPreviewLabels(
             text: '+SL',
             bg: `${COLOR_LINE_SELL}80`,
             color: LABEL_TEXT,
-            onClick: () => useStore.getState().setAdHocSlPoints(10),
+            onClick: () => {
+              const st = useStore.getState();
+              st.setAdHocSlPoints(defaultBracketPoints(contract, 'sl', st.limitPrice ?? st.lastPrice));
+            },
           });
           cellOrder.push('addsl');
         }
@@ -151,7 +162,8 @@ export function buildPreviewLabels(
             onClick: () => {
               const store = useStore.getState();
               const tpCount = store.adHocTpLevels.length;
-              store.addAdHocTp(20 * (tpCount + 1), 1);
+              const points = defaultBracketPoints(contract, 'tp', store.limitPrice ?? store.lastPrice);
+              store.addAdHocTp(points * (tpCount + 1), isDecimalSized(contract) ? store.orderSize : 1);
             },
           });
           cellOrder.push('addtp');

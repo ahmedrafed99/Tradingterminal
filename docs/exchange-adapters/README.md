@@ -57,13 +57,13 @@ interface PlaceOrderParams {
 
 type BracketParam =
   | { ticks: number; type: number }    // ProjectX — tick offsets from entry
-  | { price: number; size?: number };  // Hyperliquid — absolute prices
+  | { price: number; size?: number };  // absolute price
 ```
 
 **Adapter responsibility:** each adapter must convert `takeProfitBrackets` (array) to its gateway's native format at the adapter boundary:
 
 - **ProjectX**: gateway expects singular `takeProfitBracket` (object) — adapter takes `[0]`
-- **Hyperliquid**: gateway accepts multiple legs natively — adapter passes the array through
+- **Hyperliquid**: takes tick offsets or prices, turns them into trigger orders (see [hyperliquid.md](hyperliquid.md))
 
 > **Regression rule:** when adding a new exchange or renaming bracket fields in `PlaceOrderParams`, update the Zod schema in `orderRoutes.ts` and the frontend `PlaceOrderParams` in `orderService.ts` in the same commit. The `validateBody` middleware logs a warning when it strips unknown fields — that warning is a signal that the frontend and backend schemas have diverged.
 
@@ -91,7 +91,7 @@ interface ExchangeRealtime {
 }
 ```
 
-Hyperliquid uses a native WebSocket (not SignalR). The `ExchangeRealtime` interface exposes `handleUpgrade` — for HL this proxies to `wss://api.hyperliquid[-testnet].xyz/ws` instead of a SignalR hub. The frontend needs a matching `HyperliquidRealtimeAdapter` (not yet wired) to consume `/ws/hl` events.
+cTrader and Hyperliquid use their own native WebSocket (`/ws/ct`, `/ws/hl`): the server translates the exchange's feed, and the browser side is the shared `adapters/brokerSocket/brokerSocketAdapter.ts`.
 
 ---
 
@@ -137,7 +137,7 @@ All adapters normalize data into exchange-agnostic shapes:
 - `frontend/src/adapters/registry.ts` — `get/setRealtimeAdapter()`, `clearRealtimeAdapter()`
 - `frontend/src/services/realtimeService.ts` — delegating facade; all consumers import this, never the adapter directly
 
-`switchAdapter(exchange)` does not exist yet — it is part of the Hyperliquid re-integration plan. Currently only `projectx` is wired.
+Brokers run side by side: `adapters/compositeAdapter.ts` routes by contract id and account. A broker's id prefix and traits are declared in `frontend/src/constants/brokers.ts`.
 
 ---
 
@@ -190,7 +190,7 @@ This will drive:
 |----------|--------|----------|--------------|-------------|
 | [ProjectX](projectx.md) | ✅ Live | Futures | SignalR proxy | API key + username → JWT |
 | [cTrader](ctrader.md) | 🔄 Built, login verified, trading not yet verified | CFD (all cTrader brokers) | Native WebSocket `/ws/ct` | OAuth "Log in with cTrader" |
-| [Hyperliquid](hyperliquid.md) | 🔄 Backend complete, frontend pending | Crypto | Native WebSocket | Private key → EIP-712 signing |
+| [Hyperliquid](hyperliquid.md) | 🔄 Built; trading not yet verified with a funded key | Crypto perpetuals | Native WebSocket `/ws/hl` | API wallet key → EIP-712 signing |
 | Binance, Bybit, OKX, Coinbase, Kraken, Hyperliquid (public data) | ✅ View-only | Crypto | Public WebSocket from the browser | None — see [view-only-exchanges](../shared/view-only-exchanges/README.md) |
 
 > View-only exchanges do **not** use the `ExchangeAdapter` pattern above: they are `PublicProvider`s
