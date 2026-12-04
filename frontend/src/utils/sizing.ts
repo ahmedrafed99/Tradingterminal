@@ -47,6 +47,10 @@ export function sizingFor(contract: Contract | null | undefined): Sizing {
   };
 }
 
+/** What a decimal size is counted in ("lots", "BTC"); null for whole contracts. */
+export const quantityName = (contract: Contract | null | undefined) =>
+  !contract?.quantityUnit ? null : contract.quantityUnit === 'lots' ? 'lots' : contract.unitName ?? 'units';
+
 /** Nearest size the instrument accepts. */
 export function snapSize(value: number, sizing: Sizing): number {
   if (!sizing.decimal) return Math.max(1, value);

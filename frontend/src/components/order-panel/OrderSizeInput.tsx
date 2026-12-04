@@ -1,7 +1,7 @@
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
 import { SECTION_LABEL, optionState } from '../../constants/styles';
-import { roundSize, sizingFor } from '../../utils/sizing';
+import { quantityName, roundSize, sizingFor } from '../../utils/sizing';
 import { amountForSize, amountProblem, canSizeByAmount, isAmountSized, type SizeUnit } from '../../utils/amountSizing';
 import { quickSizesKey } from '../../utils/quickSizes';
 import { useCurrencyCode, useCurrencySymbol } from '../../utils/money';
@@ -32,7 +32,6 @@ export function OrderSizeInput() {
   const sizing = sizingFor(contract);
   const switchable = canSizeByAmount(contract);
   const unitName = contract?.quantityUnit === 'lots' ? 'Lots' : contract?.unitName ?? 'Units';
-  const quantityName = contract?.quantityUnit === 'lots' ? 'lots' : unitName;
   const units = sizing.decimal && contract?.unitsPerLot ? roundSize(orderSize * contract.unitsPerLot) : null;
   const money = (v: number) => `${sign}${v.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
@@ -40,7 +39,7 @@ export function OrderSizeInput() {
     units !== null ? `= ${units.toLocaleString('en-US')} ${contract?.unitName ?? 'units'}` : null,
     worth !== null ? `≈ ${money(worth)}` : null,
   ].filter(Boolean).join(' · ');
-  const note = byAmount ? problem ?? `≈ ${orderSize} ${quantityName}` : switchable ? quantityText : '';
+  const note = byAmount ? problem ?? `≈ ${orderSize} ${quantityName(contract)}` : switchable ? quantityText : '';
 
   const choices: { unit: SizeUnit; label: string }[] = [
     { unit: 'quantity', label: unitName },
@@ -62,6 +61,7 @@ export function OrderSizeInput() {
               onChange={setOrderAmount}
               min={0}
               step={AMOUNT_STEP}
+              prefix={sign}
               commitOnBlur
               height={34}
               textAlign="left"
@@ -76,6 +76,7 @@ export function OrderSizeInput() {
               min={sizing.min}
               max={sizing.max}
               step={sizing.step}
+              suffix={quantityName(contract) ?? undefined}
               // Decimal sizes are typed through values like "0." that mustn't be corrected mid-typing
               commitOnBlur={sizing.decimal}
               height={34}

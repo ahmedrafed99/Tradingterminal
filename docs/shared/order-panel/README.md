@@ -92,6 +92,8 @@ Instruments with decimal sizes (Hyperliquid coins, cTrader lots) have a **[BTC |
 the size box (the second choice is the account's currency). Whole futures contracts don't: quantity only. The
 switch is also hidden for a cTrader symbol whose currency can't be converted (tick value 0).
 
+- The value in the box carries its unit: the currency sign before an amount (`$ 17.87`), the coin or `lots`
+  after a quantity (`0.00033 BTC`).
 - In money mode the box and quick buttons (25 … 1000 by default) take the order's value; the quantity follows the
   price (limit price, or the last trade for market orders), rounded **down** to the symbol's step.
 - `orderSize` stays the quantity everything else uses (`utils/amountSizing.ts`). Changing the size from
@@ -133,8 +135,9 @@ switch is also hidden for a cTrader symbol whose currency can't be converted (ti
 - Returns `null` if symbol is not blacklisted — zero layout impact
 
 ### `BuySellButtons`
-- **Buy** (`bg-(--color-btn-buy)`, hover `bg-(--color-btn-buy-hover)`): label `Buy +{size} {Market|Limit}`
-- **Sell** (`bg-(--color-btn-sell)`, hover `bg-(--color-btn-sell-hover)`): label `Sell -{size} {Market|Limit}`
+- **Buy** (`bg-(--color-btn-buy)`, hover `bg-(--color-btn-buy-hover)`): label `Buy {size}` over the price
+- **Sell** (`bg-(--color-btn-sell)`, hover `bg-(--color-btn-sell-hover)`): label `Sell {size}` over the price
+- `{size}` follows the size switch and carries its unit (`0.00034 BTC`, `0.05 lots`, `18.41 USD`); whole futures contracts show the number only
 - `text-[11px] font-bold text-(--color-text)`, side-by-side layout
 - Both use `activeAccountId`, `activeContractId`, `orderSize`, and the active
   bracket configuration from the store

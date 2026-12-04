@@ -1,5 +1,5 @@
 import type { Contract } from '../services/marketDataService';
-import { isDecimalSized, roundSize, sizingFor } from './sizing';
+import { isDecimalSized, quantityName, roundSize, sizingFor } from './sizing';
 
 /**
  * Sizing an order by money: the user types the value to buy or sell in the account's currency
@@ -56,6 +56,15 @@ export function amountProblem(s: SizeState): string | null {
   if (size < min) return `Amount is below the smallest size (${min})`;
   if (size > max) return `Amount is above the largest size (${max})`;
   return null;
+}
+
+/** The order size as the user is entering it, with its unit: "0.00034 BTC", "18.41 USD", or "2" contracts. */
+export function orderSizeLabel(s: SizeState, currency: string): string {
+  if (isAmountSized(s)) {
+    return `${(s.orderAmount ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currency}`;
+  }
+  const unit = quantityName(s.orderContract);
+  return unit ? `${s.orderSize} ${unit}` : String(s.orderSize);
 }
 
 /** A store update with the order size brought in line with the amount, when sizing by money. */

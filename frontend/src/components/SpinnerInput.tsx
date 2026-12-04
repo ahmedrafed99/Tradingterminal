@@ -12,6 +12,8 @@ interface SpinnerInputProps {
   fullWidth?: boolean;
   textAlign?: 'left' | 'center' | 'right';
   suffix?: string;
+  /** Shown before the value, e.g. a currency sign. */
+  prefix?: string;
   /** Report typed values only on blur / Enter, for values that mustn't change mid-typing. */
   commitOnBlur?: boolean;
   /** No border of its own: for use inside a field that draws one. */
@@ -38,6 +40,7 @@ export function SpinnerInput({
   fullWidth = false,
   textAlign = 'center',
   suffix,
+  prefix,
   commitOnBlur = false,
   bare = false,
 }: SpinnerInputProps) {
@@ -48,6 +51,7 @@ export function SpinnerInput({
   const [inputStr, setInputStr] = useState(fmt(value));
   const valueRef = useRef(value);
   const didDragRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     valueRef.current = value;
@@ -113,7 +117,15 @@ export function SpinnerInput({
         ...(fullWidth && { width: '100%' }),
       }}
     >
+      {prefix && (
+        <span
+          style={{ display: 'flex', alignItems: 'center', paddingLeft: 10, color: 'var(--color-text)', fontSize: 13, pointerEvents: 'none' }}
+        >
+          {prefix}
+        </span>
+      )}
       <input
+        ref={inputRef}
         type="text"
         inputMode="numeric"
         value={inputStr}
@@ -144,7 +156,7 @@ export function SpinnerInput({
           color: 'var(--color-text)',
           fontSize: 13,
           textAlign,
-          padding: textAlign === 'left' ? '0 4px 0 10px' : textAlign === 'right' ? '0 10px 0 4px' : '0 4px',
+          padding: textAlign === 'left' ? `0 4px 0 ${prefix ? 2 : 10}px` : textAlign === 'right' ? '0 10px 0 4px' : '0 4px',
           outline: 'none',
         }}
       />
@@ -164,7 +176,8 @@ export function SpinnerInput({
           >
             {suffix}
           </span>
-          <div style={{ flex: 1 }} />
+          {/* The rest of the field still puts the cursor in the value */}
+          <div className="cursor-text" style={{ flex: 1 }} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); inputRef.current?.focus(); }} />
         </>
       )}
       <div

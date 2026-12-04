@@ -5,7 +5,8 @@ import { selectActiveContract } from '../../store/chartSelectors';
 import { OrderType, OrderSide } from '../../types/enums';
 import { showToast } from '../../utils/toast';
 import { formatDistance } from '../../utils/pips';
-import { amountProblem } from '../../utils/amountSizing';
+import { amountProblem, orderSizeLabel } from '../../utils/amountSizing';
+import { useCurrencyCode } from '../../utils/money';
 import { detectHedge } from '../../utils/hedgeDetection';
 import type { BracketConfig } from '../../types/bracket';
 import { placeOrderWithBrackets } from '../../services/placeOrderWithBrackets';
@@ -78,6 +79,8 @@ export function BuySellButtons() {
 
   const { open: marketOpen } = useMarketStatus(marketType);
   const sizeBlocked = useStore(amountProblem) != null;
+  const currency = useCurrencyCode();
+  const sizeLabel = useStore((s) => orderSizeLabel(s, currency));
   const baseCanPlace =
     !sizeBlocked &&
     activeAccountId != null &&
@@ -179,7 +182,7 @@ export function BuySellButtons() {
             <span className="text-xs font-light text-(--color-text-bright)">...</span>
           ) : (
             <>
-              <span className="text-xs font-light text-(--color-text-bright)">Sell {orderSize}</span>
+              <span className="text-xs font-light text-(--color-text-bright)">Sell {sizeLabel}</span>
               <span className="text-xs font-light text-(--color-text-bright) mt-0.5">
                 {orderType === 'limit' && limitPrice != null ? fmtP(limitPrice) : bid != null ? fmtP(bid) : '-'}
               </span>
@@ -209,7 +212,7 @@ export function BuySellButtons() {
             <span className="text-xs font-light text-(--color-text-bright)">...</span>
           ) : (
             <>
-              <span className="text-xs font-light text-(--color-text-bright)">Buy {orderSize}</span>
+              <span className="text-xs font-light text-(--color-text-bright)">Buy {sizeLabel}</span>
               <span className="text-xs font-light text-(--color-text-bright) mt-0.5">
                 {orderType === 'limit' && limitPrice != null ? fmtP(limitPrice) : ask != null ? fmtP(ask) : '-'}
               </span>
