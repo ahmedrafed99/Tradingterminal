@@ -6,7 +6,7 @@ import { OrderType, OrderSide } from '../../types/enums';
 import { showToast } from '../../utils/toast';
 import { formatDistance } from '../../utils/pips';
 import { amountProblem, orderSizeLabel } from '../../utils/amountSizing';
-import { useCurrencyCode } from '../../utils/money';
+import { useCurrencySymbol } from '../../utils/money';
 import { detectHedge } from '../../utils/hedgeDetection';
 import type { BracketConfig } from '../../types/bracket';
 import { placeOrderWithBrackets } from '../../services/placeOrderWithBrackets';
@@ -79,8 +79,8 @@ export function BuySellButtons() {
 
   const { open: marketOpen } = useMarketStatus(marketType);
   const sizeBlocked = useStore(amountProblem) != null;
-  const currency = useCurrencyCode();
-  const sizeLabel = useStore((s) => orderSizeLabel(s, currency));
+  const currencySign = useCurrencySymbol();
+  const sizeLabel = useStore((s) => orderSizeLabel(s, currencySign));
   const baseCanPlace =
     !sizeBlocked &&
     activeAccountId != null &&

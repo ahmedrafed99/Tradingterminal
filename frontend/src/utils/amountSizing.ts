@@ -58,10 +58,10 @@ export function amountProblem(s: SizeState): string | null {
   return null;
 }
 
-/** The order size as the user is entering it, with its unit: "0.00034 BTC", "18.41 USD", or "2" contracts. */
-export function orderSizeLabel(s: SizeState, currency: string): string {
+/** The order size as the user is entering it, with its unit: "0.00034 BTC", "$18.41", or "2" contracts. */
+export function orderSizeLabel(s: SizeState, currencySign: string): string {
   if (isAmountSized(s)) {
-    return `${(s.orderAmount ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${currency}`;
+    return `${currencySign}${(s.orderAmount ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
   }
   const unit = quantityName(s.orderContract);
   return unit ? `${s.orderSize} ${unit}` : String(s.orderSize);

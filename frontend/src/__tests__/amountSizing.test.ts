@@ -38,7 +38,7 @@ describe('sizing by money', () => {
 
   it('labels the size as entered, with its unit', () => {
     const btc = { ...BTC, unitName: 'BTC' };
-    expect(orderSizeLabel(state({ orderContract: btc, orderAmount: 18.41 }), 'USD')).toBe('18.41 USD');
+    expect(orderSizeLabel(state({ orderContract: btc, orderAmount: 18.41 }), '$')).toBe('$18.41');
     expect(orderSizeLabel(state({ orderContract: btc, sizeUnit: 'quantity', orderSize: 0.00034 }), 'USD')).toBe('0.00034 BTC');
     expect(orderSizeLabel(state({ orderContract: EURUSD, sizeUnit: 'quantity', orderSize: 0.05 }), 'USD')).toBe('0.05 lots');
     expect(orderSizeLabel(state({ orderContract: { tickSize: 0.25, tickValue: 5 } as Contract, orderSize: 2 }), 'USD')).toBe('2');

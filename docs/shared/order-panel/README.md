@@ -137,7 +137,7 @@ switch is also hidden for a cTrader symbol whose currency can't be converted (ti
 ### `BuySellButtons`
 - **Buy** (`bg-(--color-btn-buy)`, hover `bg-(--color-btn-buy-hover)`): label `Buy {size}` over the price
 - **Sell** (`bg-(--color-btn-sell)`, hover `bg-(--color-btn-sell-hover)`): label `Sell {size}` over the price
-- `{size}` follows the size switch and carries its unit (`0.00034 BTC`, `0.05 lots`, `18.41 USD`); whole futures contracts show the number only
+- `{size}` follows the size switch and carries its unit (`0.00034 BTC`, `0.05 lots`, `$18.41`); whole futures contracts show the number only
 - `text-[11px] font-bold text-(--color-text)`, side-by-side layout
 - Both use `activeAccountId`, `activeContractId`, `orderSize`, and the active
   bracket configuration from the store
