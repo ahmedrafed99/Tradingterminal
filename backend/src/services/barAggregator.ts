@@ -13,21 +13,7 @@ import { getAdapterForAccount, isConnected } from '../adapters/registry';
 import * as store from './conditionStore';
 import { evaluateBar } from './conditionEngine';
 import { hasLiveClients } from './tickAggregator';
-
-interface TfConfig {
-  unit: number;       // API unit (2=min, 3=hour, 4=day)
-  unitNumber: number; // e.g. 15 for 15m
-  periodSec: number;  // candle duration in seconds
-}
-
-const TIMEFRAME_MAP: Record<string, TfConfig> = {
-  '1m':  { unit: 2, unitNumber: 1,  periodSec: 60 },
-  '3m':  { unit: 2, unitNumber: 3,  periodSec: 180 },
-  '15m': { unit: 2, unitNumber: 15, periodSec: 900 },
-  '1h':  { unit: 3, unitNumber: 1,  periodSec: 3600 },
-  '4h':  { unit: 3, unitNumber: 4,  periodSec: 14400 },
-  'D':   { unit: 4, unitNumber: 1,  periodSec: 86400 },
-};
+import { CONDITION_TIMEFRAMES } from './triggerConditions';
 
 // Buffer after candle close before polling (ms) — gives the API time to finalize
 const POLL_BUFFER_MS = 3_000;
@@ -66,7 +52,7 @@ async function pollTimeframes(timeframes: Set<string>): Promise<void> {
   console.log(`[barAggregator] Polling ${pairs.size} pair(s)`);
 
   for (const [key, { userId, accountId, contractId, timeframe }] of pairs) {
-    const tf = TIMEFRAME_MAP[timeframe];
+    const tf = CONDITION_TIMEFRAMES[timeframe];
     if (!tf) continue;
 
     try {
@@ -132,7 +118,7 @@ function scheduleNext(): void {
   // Find all unique timeframes from armed conditions
   const activeTimeframes = new Set<string>();
   for (const c of armed) {
-    if (TIMEFRAME_MAP[c.timeframe]) {
+    if (CONDITION_TIMEFRAMES[c.timeframe]) {
       activeTimeframes.add(c.timeframe);
     }
   }
@@ -148,7 +134,7 @@ function scheduleNext(): void {
   const closingTimeframes = new Set<string>();
 
   for (const tf of activeTimeframes) {
-    const periodSec = TIMEFRAME_MAP[tf].periodSec;
+    const periodSec = CONDITION_TIMEFRAMES[tf].periodSec;
     const closeMs = nextCandleCloseMs(periodSec);
     if (closeMs < earliestClose) {
       earliestClose = closeMs;
@@ -162,7 +148,7 @@ function scheduleNext(): void {
   // Also collect any other timeframes that close within 1s of the earliest
   // (handles alignment, e.g. 1m and 15m both close at :00)
   for (const tf of activeTimeframes) {
-    const closeMs = nextCandleCloseMs(TIMEFRAME_MAP[tf].periodSec);
+    const closeMs = nextCandleCloseMs(CONDITION_TIMEFRAMES[tf].periodSec);
     if (closeMs - earliestClose < 1000) {
       closingTimeframes.add(tf);
     }
@@ -194,7 +180,7 @@ export async function start(): Promise<void> {
   running = true;
 
   // Do an initial poll immediately for any bars we may have missed
-  const allTimeframes = new Set(Object.keys(TIMEFRAME_MAP));
+  const allTimeframes = new Set(Object.keys(CONDITION_TIMEFRAMES));
   pollTimeframes(allTimeframes).catch((err) => {
     console.error('[barAggregator] Initial poll failed:', err instanceof Error ? err.message : err);
   });
@@ -223,7 +209,7 @@ export function reschedule(): void {
   const recentlyClosedTfs = new Set<string>();
 
   for (const c of armed) {
-    const tf = TIMEFRAME_MAP[c.timeframe];
+    const tf = CONDITION_TIMEFRAMES[c.timeframe];
     if (!tf) continue;
     const nowSec = now / 1000;
     const currentCandleStart = Math.floor(nowSec / tf.periodSec) * tf.periodSec;

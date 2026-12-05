@@ -21,6 +21,7 @@
 
 import type { WebSocket } from 'ws';
 import * as store from './conditionStore';
+import { CONDITION_TIMEFRAMES } from './triggerConditions';
 import { evaluateBar } from './conditionEngine';
 
 // ---------------------------------------------------------------------------
@@ -54,17 +55,10 @@ const clients = new Map<WebSocket, number>();
 // How long after candle boundary to fire evaluation (ms).
 const EVAL_BUFFER_MS = 250;
 
-// Timeframe → period in seconds (mirrors barAggregator's TIMEFRAME_MAP)
-const PERIOD_SEC: Record<string, number> = {
-  '1m': 60,
-  '3m': 180,
-  '5m': 300,
-  '15m': 900,
-  '30m': 1800,
-  '1h': 3600,
-  '4h': 14400,
-  'D': 86400,
-};
+// Timeframe → period in seconds
+const PERIOD_SEC: Record<string, number> = Object.fromEntries(
+  Object.entries(CONDITION_TIMEFRAMES).map(([label, tf]) => [label, tf.periodSec]),
+);
 
 function keyOf(userId: number, contractId: string, tf: string): string {
   return `${userId}|${contractId}|${tf}`;

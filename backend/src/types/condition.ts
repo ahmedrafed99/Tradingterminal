@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TriggerConditionEnum } from '../services/triggerConditions';
+import { TriggerConditionEnum, CONDITION_TIMEFRAMES, isConditionTimeframe } from '../services/triggerConditions';
 
 // ---------------------------------------------------------------------------
 // Condition schemas
@@ -26,7 +26,9 @@ export const CreateConditionSchema = z.object({
   contractTickSize: z.number().positive(),
   conditionType: ConditionTypeEnum,
   triggerPrice: z.number(),
-  timeframe: z.string(),             // e.g. "1m", "5m", "15m", "1h", "4h", "1d"
+  timeframe: z.string().refine(isConditionTimeframe, {
+    message: `Conditional orders work on ${Object.keys(CONDITION_TIMEFRAMES).join(', ')} only`,
+  }),
   orderSide: OrderSideEnum,
   orderType: OrderTypeEnum,
   orderPrice: z.number().optional(),  // required when orderType === 'limit'

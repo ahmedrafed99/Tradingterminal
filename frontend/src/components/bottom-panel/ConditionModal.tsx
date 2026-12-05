@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useStore, DEFAULT_PINNED, MORE_TIMEFRAMES } from '../../store/useStore';
+import { useStore } from '../../store/useStore';
 import { selectActiveContract, selectActiveTimeframe } from '../../store/chartSelectors';
 import { resolveConditionServerUrl } from '../../store/slices/conditionsSlice';
 import { conditionService } from '../../services/conditionService';
@@ -11,7 +11,7 @@ import { Modal } from '../shared/Modal';
 import { Button } from '../shared/Button';
 import { CustomSelect } from '../shared/CustomSelect';
 import { Toggle } from '../shared/Toggle';
-const ALL_TIMEFRAMES = [...DEFAULT_PINNED, ...MORE_TIMEFRAMES];
+import { CONDITION_TIMEFRAMES, DEFAULT_CONDITION_TIMEFRAME, isConditionTimeframe } from '../../constants/conditionTimeframes';
 
 export function ConditionModal() {
   const {
@@ -88,7 +88,7 @@ export function ConditionModal() {
     } else {
       setConditionType('closes_above');
       setTriggerPrice(lastPrice != null ? String(lastPrice) : '');
-      setTimeframe(activeTimeframe.label);
+      setTimeframe(isConditionTimeframe(activeTimeframe.label) ? activeTimeframe.label : DEFAULT_CONDITION_TIMEFRAME);
       setOrderSide('buy');
       setOrderType('market');
       setOrderPrice('');
@@ -228,7 +228,7 @@ export function ConditionModal() {
               <span className={fieldLabel} style={{ marginBottom: 6, display: 'block' }}>Timeframe</span>
               <CustomSelect
                 value={timeframe}
-                options={ALL_TIMEFRAMES.map((tf) => ({ value: tf.label, label: tf.label }))}
+                options={CONDITION_TIMEFRAMES.map((label) => ({ value: label, label }))}
                 onChange={(v) => setTimeframe(v)}
                 bg="var(--color-surface)" padding="10px 12px" fontSize={13}
                 style={{ width: 'calc(50% - 6px)' }}

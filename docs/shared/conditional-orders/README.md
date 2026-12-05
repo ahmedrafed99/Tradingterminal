@@ -20,6 +20,11 @@ Place orders automatically when a candle closes above or below a price. Runs 24/
 5. If the bar's close price meets the condition, it **places the order** via the exchange adapter and validates the response (`success` field)
 6. The frontend receives a **live SSE event** (triggered/failed) and shows a toast
 
+## Timeframes
+
+Conditional orders work on 1m, 3m, 5m, 15m, 30m, 1h, 4h and D: the ones the server watches. On any
+other chart timeframe (seconds, 100T, custom) the form starts at 15m and arming from the chart is refused.
+
 ## Architecture
 
 - The condition engine lives inside the **existing Express backend** -- no separate server process

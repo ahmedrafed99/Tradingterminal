@@ -85,6 +85,16 @@ export function parseTimeframe(label: string): TimeframeSpec | null {
   return { unit: base.unit, unitNumber, periodSec: base.sec * unitNumber };
 }
 
+/**
+ * Timeframes a conditional order can use: the only ones the server watches for candle closes.
+ * The app offers the same list (frontend constants/conditionTimeframes.ts).
+ */
+export const CONDITION_TIMEFRAMES: Record<string, TimeframeSpec> = Object.fromEntries(
+  ['1m', '3m', '5m', '15m', '30m', '1h', '4h', 'D'].map((label) => [label, parseTimeframe(label)!]),
+);
+
+export const isConditionTimeframe = (label: string) => Object.keys(CONDITION_TIMEFRAMES).includes(label);
+
 const WEEK_SEC = 604_800;
 /** The Unix epoch fell on a Thursday; exchanges start weekly bars on Monday 00:00 UTC. */
 const WEEK_ANCHOR_SEC = 4 * 86_400;

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { CONDITION_TIMEFRAMES, isConditionTimeframe } from '../../../constants/conditionTimeframes';
 import type { Contract } from '../../../services/marketDataService';
 import type { Timeframe } from '../../../store/useStore';
 import { useStore } from '../../../store/useStore';
@@ -529,6 +530,10 @@ export function useConditionPreview(
       const url = resolveConditionServerUrl(st2.conditionServerUrl);
       if (!st2.activeAccountId || !contract) return;
       if (blockNewSetup()) return;
+      if (!isConditionTimeframe(timeframe.label)) {
+        showToast('warning', `No conditional orders on ${timeframe.label}`, `Switch the chart to ${CONDITION_TIMEFRAMES.join(', ')}.`);
+        return;
+      }
 
       const isAbove = preview.isAbove;
       const conditionType = isAbove ? 'closes_above' : 'closes_below';
