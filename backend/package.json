@@ -6,6 +6,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
+    "test": "vitest run",
     "extract-ticks": "tsx src/scripts/extractTickData.ts"
   },
   "dependencies": {
@@ -36,6 +37,7 @@
     "@types/ws": "^8.18.1",
     "@types/yauzl": "^2.10.3",
     "tsx": "^4.6.0",
-    "typescript": "^5.3.2"
+    "typescript": "^5.3.2",
+    "vitest": "^4.0.18"
   }
 }

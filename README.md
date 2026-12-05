@@ -55,6 +55,7 @@ docs/
 │   ├── settings-persistence/  — File-based settings backup (survives cache clears)
 │   ├── video-recording/       — Chart video recording for journaling
 │   ├── system-monitor/        — Live data-flow monitor + session logs
+│   ├── testing/               — Running tests, TopstepX protection rules
 │   ├── voice-notifications/   — Audible voice clips on order/TP/SL fills
 │   ├── openCandleInTimeframe/ — Right-click candle → jump to same time on lower timeframe
 │   ├── frontend/              — Full index: all components, services, store slices, types
@@ -151,6 +152,7 @@ docs/
 | Trade journal (screenshots, notes)          | `docs/shared/journal/` |
 | AI chat panel                               | `docs/shared/chat-bot/` |
 | **System & Architecture** | |
+| Tests, TopstepX protection rules            | `docs/shared/testing/` |
 | Design tokens (colors, font, z-index)       | `docs/shared/design-tokens/` |
 | Settings persistence / file backup          | `docs/shared/settings-persistence/` |
 | Local candles DB + Kaggle cloud sync        | `docs/shared/database/` |

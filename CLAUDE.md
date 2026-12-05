@@ -15,6 +15,9 @@ refer to design-system.html
 don't commit unless user tests
 if a feature changes, always update its relevant documentation
 
+### Tests
+run `npm test` in `frontend/` and `backend/` after code changes. never edit or skip a failing test just to make it pass: explain what changed in plain words and let the user decide. every bug fix gets a test. TopstepX rules: `docs/shared/testing/`.
+
 # when debugging
 don't log in console, log into a file. use `debugLog.log(tag, data)` from `src/utils/debugLog.ts` — auto-sends to the backend which writes to `log/debug-YYYY-MM-DD.log`. No setup needed.
 

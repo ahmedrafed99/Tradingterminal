@@ -57,6 +57,8 @@ Presets always store points; the unit only changes what is shown and typed.
   split equally until set, 100% at most; under 100% leaves the rest to the stop only), and money amounts
   use that share. cTrader takes the first target only.
 - Without a symbol (or when its currency can't be converted) the modal opens in pts.
+- A distance that falls between two ticks (2.5 points on a whole-point product) is sent in whole ticks:
+  the stop to the tighter one, targets to the nearest; buys and sells alike.
 
 ---
 

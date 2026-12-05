@@ -1,6 +1,18 @@
 {
   "components": [
     {
+      "name": "RegressionTests",
+      "keywords": ["tests", "test suite", "vitest", "regression", "topstep", "topstepx", "projectx", "protection rules"],
+      "files": [
+        "docs/shared/testing/README.md",
+        "frontend/src/__tests__/topstep/",
+        "backend/src/__tests__/topstep/",
+        "frontend/vitest.config.ts",
+        "backend/vitest.config.ts"
+      ],
+      "notes": "TopstepX has no live account to test with; commit 184d850 is the known-good baseline. Never edit an expectation just to make a test pass."
+    },
+    {
       "name": "TradingLock",
       "keywords": ["disable trading", "enable trading", "accidental trade", "safety lock", "click and hold", "greyed order panel", "plus button hidden", "new trades"],
       "files": [

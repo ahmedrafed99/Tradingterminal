@@ -66,10 +66,20 @@ import { pointsToTicks, minPoints } from '../utils/instrument';
 import { maxTargets } from '../utils/targets';
 import { isDecimalSized } from '../utils/sizing';
 
-/** One gateway bracket leg: a whole number of ticks from the entry. */
-function leg(ticks: number, type: number, contract: Contract) {
+/** Absorbs float noise, so 9.999999999 ticks counts as 10. */
+const FLOAT_NOISE = 1e-6;
+
+/** A stop between two ticks goes to the tighter one, so it never risks more than was typed. */
+const stopTicks = (distance: number) => Math.floor(distance + FLOAT_NOISE);
+
+/**
+ * One gateway bracket leg: a whole number of ticks from the entry. `offset` is signed;
+ * `whole` rounds its distance, so buys and sells round alike.
+ */
+function leg(offset: number, type: number, contract: Contract, whole: (distance: number) => number = Math.round) {
+  const ticks = Math.sign(offset) * whole(Math.abs(offset));
   // Coin tick sizes follow the price, so the one the offset was measured in goes with it
-  return { ticks: Math.round(ticks), type, ...(contract.quantityUnit === 'units' ? { tickSize: contract.tickSize } : {}) };
+  return { ticks, type, ...(contract.quantityUnit === 'units' ? { tickSize: contract.tickSize } : {}) };
 }
 
 export const DEFAULT_BRACKET_CONFIG: BracketConfig = {
@@ -107,7 +117,7 @@ export function buildNativeBracketParams(
   if (config.stopLoss.points >= minPoints(contract)) {
     result.stopLossBracket = leg(
       pointsToTicks(config.stopLoss.points, contract) * (isBuy ? -1 : 1),
-      slTypeToApiType(config.stopLoss.type), contract,
+      slTypeToApiType(config.stopLoss.type), contract, stopTicks,
     );
   }
 
@@ -138,7 +148,7 @@ export function buildNativeSLOnly(
   return {
     stopLossBracket: leg(
       pointsToTicks(config.stopLoss.points, contract) * (isBuy ? -1 : 1),
-      slTypeToApiType(config.stopLoss.type), contract,
+      slTypeToApiType(config.stopLoss.type), contract, stopTicks,
     ),
   };
 }
