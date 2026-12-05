@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { groupByBroker } from '../constants/brokers';
+import { BrokerHeading } from './shared/BrokerHeading';
+import { SymbolLogo } from './shared/SymbolLogo';
 import { LockoutButton } from './LockoutButton';
 import { useShallow } from 'zustand/react/shallow';
 import { ChevronDown } from './icons/ChevronDown';
@@ -154,6 +157,7 @@ export function TopBar() {
   }, [connected, updateAccount]);
 
   const activeAccount = accounts.find((a) => a.id === activeAccountId);
+  const activeBroker = activeAccount && groupByBroker([activeAccount])[0]?.broker;
   const privacyOn = hideAccountName;
   const [acctOpen, setAcctOpen] = useState(false);
   const acctRef = useRef<HTMLDivElement>(null);
@@ -224,6 +228,7 @@ export function TopBar() {
               className="group/acct flex items-center gap-1.5 rounded-md text-xs text-(--color-text) font-medium hover:bg-(--color-surface) transition-colors cursor-pointer"
               style={{ padding: '6px 10px' }}
             >
+              {activeBroker && <SymbolLogo src={activeBroker.logo} label={activeBroker.label} size={16} round={false} />}
               <span style={{ display: 'inline-flex', gap: 4, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {(() => { const { label, id, type } = formatAccountName(activeAccount?.name ?? ''); return (<>
                   <span style={{ color: accountTypeColor(type) }}>{label}</span>
@@ -258,41 +263,52 @@ export function TopBar() {
             </button>
             {acctOpen && (
               <Dropdown className="animate-dropdown-in" style={{ padding: '4px 5px', whiteSpace: 'nowrap', display: 'grid', gridTemplateColumns: '1fr auto', columnGap: 20 }}>
-                {accounts.map((a) => {
-                  const active = a.id === activeAccountId;
-                  const role = getCopyRole(a.id);
-                  const { label, id, type } = formatAccountName(a.name);
-                  return (
-                    <button
-                      key={a.id}
-                      onClick={() => { setActiveAccountId(a.id); setAcctOpen(false); }}
-                      className={`text-left text-xs font-medium transition-colors rounded-lg flex items-center gap-3 ${optionState(active)} ${
-                        active ? '' : 'text-(--color-text)'
-                      }`}
-                      style={{ padding: '7px 10px', gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'subgrid' }}
-                    >
-                      <span>
-                        <span style={{ color: accountTypeColor(type) }}>{label}</span>
-                        {id && <span style={{ transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: privacyOn ? 0.4 : 1, filter: privacyOn ? 'blur(5px)' : 'none', userSelect: privacyOn ? 'none' : 'auto' }}> - {id}</span>}
-                      </span>
-                      <span className="flex items-center gap-2" style={{ marginLeft: 16 }}>
-                        {a.ineligible && (
-                          <span className="text-xs font-semibold" style={{ color: 'var(--color-sell)' }}>Blown</span>
-                        )}
-                        {role && (
-                          <span
-                            className={`text-xs font-semibold flex items-center gap-1 ${
-                              role === 'master' ? 'text-(--color-role-master)' : 'text-(--color-role-follower)'
-                            }`}
-                          >
-                            {role === 'master' ? 'Master' : 'Follower'}
-                            {role === 'follower' && <FollowIcon />}
+                {groupByBroker(accounts).map(({ broker, items }, index) => (
+                  <Fragment key={broker.id}>
+                    <BrokerHeading
+                      broker={broker}
+                      size={16}
+                      className={`text-xs ${index > 0 ? 'border-t border-(--color-border)' : ''}`}
+                      style={{ gridColumn: '1 / -1', padding: '8px 10px 4px', marginTop: index > 0 ? 4 : 0 }}
+                    />
+                    {items.map((a) => {
+                      const active = a.id === activeAccountId;
+                      const role = getCopyRole(a.id);
+                      const { label, id, type } = formatAccountName(a.name);
+                      return (
+                        <button
+                          key={a.id}
+                          onClick={() => { setActiveAccountId(a.id); setAcctOpen(false); }}
+                          className={`text-left text-xs font-medium transition-colors rounded-lg flex items-center gap-3 ${optionState(active)} ${
+                            active ? '' : 'text-(--color-text)'
+                          }`}
+                          // Left padding lines the name up with the exchange name above it
+                          style={{ padding: '7px 10px 7px 34px', gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'subgrid' }}
+                        >
+                          <span>
+                            <span style={{ color: accountTypeColor(type) }}>{label}</span>
+                            {id && <span style={{ transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: privacyOn ? 0.4 : 1, filter: privacyOn ? 'blur(5px)' : 'none', userSelect: privacyOn ? 'none' : 'auto' }}> - {id}</span>}
                           </span>
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
+                          <span className="flex items-center gap-2" style={{ marginLeft: 16 }}>
+                            {a.ineligible && (
+                              <span className="text-xs font-semibold" style={{ color: 'var(--color-sell)' }}>Blown</span>
+                            )}
+                            {role && (
+                              <span
+                                className={`text-xs font-semibold flex items-center gap-1 ${
+                                  role === 'master' ? 'text-(--color-role-master)' : 'text-(--color-role-follower)'
+                                }`}
+                              >
+                                {role === 'master' ? 'Master' : 'Follower'}
+                                {role === 'follower' && <FollowIcon />}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </Fragment>
+                ))}
               </Dropdown>
             )}
           </div>

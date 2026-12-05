@@ -37,6 +37,8 @@ A top bar (`h-10`) rendered above the chart when connected. Contains account sel
 
 - **Dropdown**: Custom dropdown with CSS grid layout (`subgrid`) for column alignment. Populated from `accountService.searchAccounts()` after connection
 - **Style**: `bg-(--color-panel)` panel, `text-xs font-medium`, rounded-lg items with `hover:bg-(--color-hover-soft)`. Active account highlighted with subtle `#0d0d0d` background. Dropdown container uses `grid-template-columns: 1fr auto` with subgrid on each row so role badges (Master/Follower) align vertically across all rows.
+- **Grouped by exchange**: each exchange has a heading with its logo (`shared/BrokerHeading`), its accounts underneath. Grouping comes from `groupByBroker()` in `constants/brokers.ts`.
+- **Selected account**: the closed selector shows the account's exchange logo left of its name.
 - **Account name formatting**: TopstepX account names are parsed by `formatAccountName()` into label + ID:
   - `$50K TRADING COMBINE | 50KTC-V2-440809-12345` → label: `50K Trading Combine`, id: `12345`
   - `50KTC-V2-440809-12345` → label: `50K Trading Combine`, id: `12345`

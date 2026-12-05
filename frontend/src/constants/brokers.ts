@@ -63,6 +63,14 @@ export const BROKERS: BrokerInfo[] = [
   },
 ];
 
+/** Items (accounts) in one group per exchange, in the order the app lists brokers; empty groups are left out. */
+export function groupByBroker<T extends { exchange?: string }>(items: T[]): { broker: BrokerInfo; items: T[] }[] {
+  return BROKERS.map((broker) => ({
+    broker,
+    items: items.filter((item) => brokerIdOf(item) === broker.id),
+  })).filter((g) => g.items.length > 0);
+}
+
 export function getBroker(id: string | undefined): BrokerInfo | undefined {
   return BROKERS.find((b) => b.id === id);
 }
