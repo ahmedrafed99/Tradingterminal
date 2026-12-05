@@ -7,6 +7,9 @@ cd frontend && npm test     # app
 cd backend  && npm test     # server
 ```
 
+On Windows, "no tests" for every file means the terminal's path starts with a lowercase `c:`; change
+to the folder again with `C:`.
+
 They also run by themselves:
 
 - **Before every commit.** A failure blocks the commit. Once per clone: `sh tools/install-git-hooks.sh`.

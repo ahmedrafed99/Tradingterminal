@@ -20,9 +20,12 @@
         "frontend/src/__tests__/topstep/",
         "backend/src/__tests__/topstep/",
         "frontend/vitest.config.ts",
-        "backend/vitest.config.ts"
+        "backend/vitest.config.ts",
+        "tools/run-tests.sh",
+        "tools/install-git-hooks.sh",
+        ".github/workflows/tests.yml"
       ],
-      "notes": "TopstepX has no live account to test with; commit 184d850 is the known-good baseline. Never edit an expectation just to make a test pass."
+      "notes": "Tests run before every commit (git pre-commit hook) and on GitHub after a push. TopstepX has no live account to test with; commit 184d850 is the known-good baseline. Never edit an expectation just to make a test pass."
     },
     {
       "name": "Hyperliquid",
