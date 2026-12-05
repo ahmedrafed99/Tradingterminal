@@ -4,32 +4,43 @@ import {
 } from '../adapters/registry';
 import { createAdapter } from '../adapters/factory';
 import { realtimeService } from './realtimeService';
-import { findProfile, upsertProfile, usersWithProfile } from './credentialStore';
+import { findProfile, readProfiles, upsertProfile, usersWithLogins } from './credentialStore';
 import { hasHeldTargets } from '../adapters/hyperliquid/deferredTargets';
+import { HL_NETWORKS, hyperliquidExchangeFor } from '../adapters/hyperliquid/networks';
 
 /**
  * Connect one app user to a broker. The connection belongs to that user only.
- * Returns the connectionId (ProjectX: the broker username, so several logins can coexist).
+ * Returns the connectionId. ProjectX (by username) and Hyperliquid (by wallet) allow several
+ * logins side by side. Without credentials, `savedId` names the saved login to reconnect.
  */
 export async function connectBroker(
   userId: number,
-  exchange: string,
+  requested: string,
   credentials: Record<string, string>,
+  savedId?: string,
 ): Promise<string> {
-  const connectionId = exchange === 'projectx' ? (credentials['username'] ?? exchange) : exchange;
+  const exchange = hyperliquidExchangeFor(requested, credentials);
+  const reconnecting = Object.keys(credentials).length === 0;
+  const loginId = exchange === 'projectx' ? (credentials['username'] ?? savedId ?? exchange) : (savedId ?? exchange);
 
   const adapter = createAdapter(exchange);
   // No credentials given = reconnect with the login the server saved earlier
-  const login = Object.keys(credentials).length > 0
-    ? credentials
-    : findProfile(userId, connectionId)?.secrets ?? credentials;
+  const saved = findProfile(userId, loginId);
+  let login = reconnecting ? saved?.secrets ?? credentials : credentials;
+  // Keep the user's name for the connection. A new login of a multi-login broker may be another account.
+  if (saved?.label && !login['label'] && (reconnecting || !adapter.auth.accountKey)) login = { ...login, label: saved.label };
   await adapter.auth.connect({ exchange, credentials: login, baseUrl: login['baseUrl'] });
+  const key = adapter.auth.accountKey?.();
+  const connectionId = !key ? loginId
+    : reconnecting && savedId ? savedId
+      : knownConnectionId(userId, exchange, key, login) ?? `${exchange}:${key}`;
   if (isConnected(userId, connectionId)) getAdapter(userId, connectionId).auth.disconnect();
   setAdapter(userId, connectionId, adapter);
+  setSignedOut(userId, connectionId, false);
 
   adapter.auth.onLoginChange?.((secrets) => {
     try {
-      upsertProfile(userId, { id: connectionId, userName: connectionId, apiKey: '', exchange, secrets });
+      upsertProfile(userId, { id: connectionId, userName: connectionId, apiKey: '', exchange, label: secrets['label'] ?? findProfile(userId, connectionId)?.label, secrets });
     } catch (err) {
       console.warn('[broker] could not save the login:', err instanceof Error ? err.message : err);
     }
@@ -44,9 +55,9 @@ export async function connectBroker(
       // subscription flush routes to the right user hub
       const rtCreds = adapter.auth.getRealtimeCredentials?.();
       if (rtCreds) {
-        const key = connectionKey(userId, connectionId);
-        realtimeService.registerConnectionAccounts(key, accountIds);
-        realtimeService.connect(key, rtCreds.token, rtCreds.rtcBaseUrl).catch((err) => {
+        const hubKey = connectionKey(userId, connectionId);
+        realtimeService.registerConnectionAccounts(hubKey, accountIds);
+        realtimeService.connect(hubKey, rtCreds.token, rtCreds.rtcBaseUrl).catch((err) => {
           console.error('[broker] realtime connect failed:', err instanceof Error ? err.message : err);
         });
       }
@@ -62,6 +73,39 @@ export async function connectBroker(
   return connectionId;
 }
 
+/** Give a connection the user's own name; empty goes back to the default one. */
+export function renameConnection(userId: number, connectionId: string, name: string): void {
+  if (isConnected(userId, connectionId)) getAdapter(userId, connectionId).auth.setLabel?.(name);
+  const profile = findProfile(userId, connectionId);
+  if (!profile) return; // a login that wasn't saved
+  const { label: _old, ...secrets } = profile.secrets ?? {};
+  upsertProfile(userId, {
+    ...profile,
+    label: name || undefined,
+    ...(profile.secrets ? { secrets: name ? { ...secrets, label: name } : secrets } : {}),
+  });
+}
+
+/** Remember on the saved login whether the user disconnected it. */
+function setSignedOut(userId: number, connectionId: string, disconnected: boolean): void {
+  try {
+    const profile = findProfile(userId, connectionId);
+    if (profile && !!profile.disconnected !== disconnected) upsertProfile(userId, { ...profile, disconnected });
+  } catch (err) {
+    console.warn('[broker] could not update the saved login:', err instanceof Error ? err.message : err);
+  }
+}
+
+/** The id an account already goes by, so signing in to it again replaces it. */
+function knownConnectionId(userId: number, exchange: string, key: string, login: Record<string, string>): string | undefined {
+  const live = listConnected(userId).find((id) => {
+    const a = getAdapter(userId, id);
+    return a.name === exchange && a.auth.accountKey?.() === key;
+  });
+  return live ?? readProfiles(userId).find((p) =>
+    p.exchange === exchange && (p.secrets?.['wallet'] === key || p.secrets?.['privateKey'] === login['privateKey']))?.id;
+}
+
 const RESUME_RETRY_MS = 30_000;
 
 /**
@@ -71,14 +115,18 @@ const RESUME_RETRY_MS = 30_000;
 export async function resumeHeldTargets(): Promise<void> {
   if (!hasHeldTargets()) return;
   let failed = false;
-  for (const userId of usersWithProfile('hyperliquid')) {
-    if (isConnected(userId, 'hyperliquid')) continue;
-    try {
-      await connectBroker(userId, 'hyperliquid', {});
-      console.log('[broker] reconnected Hyperliquid for waiting take profits');
-    } catch (err) {
-      failed = true;
-      console.warn('[broker] could not reconnect Hyperliquid, retrying:', err instanceof Error ? err.message : err);
+  for (const userId of usersWithLogins()) {
+    // Reading first moves an old testnet login to its own id
+    for (const profile of readProfiles(userId)) {
+      const network = HL_NETWORKS.find((n) => n.id === profile.exchange);
+      if (!network || profile.disconnected || isConnected(userId, profile.id)) continue;
+      try {
+        await connectBroker(userId, network.id, {}, profile.id);
+        console.log(`[broker] reconnected ${network.label} for waiting take profits`);
+      } catch (err) {
+        failed = true;
+        console.warn(`[broker] could not reconnect ${network.label}, retrying:`, err instanceof Error ? err.message : err);
+      }
     }
   }
   if (failed) setTimeout(() => { resumeHeldTargets().catch(() => {}); }, RESUME_RETRY_MS).unref();
@@ -91,6 +139,7 @@ export function disconnectBroker(userId: number, connectionId?: string): string[
     if (isConnected(userId, id)) getAdapter(userId, id).auth.disconnect();
     unregisterConnectionAccounts(userId, id);
     removeAdapter(userId, id);
+    setSignedOut(userId, id, true);
     // Tears down only this connection's user hub; the shared market hub stays up for others
     realtimeService.disconnectUser(connectionKey(userId, id)).catch(() => {});
   }

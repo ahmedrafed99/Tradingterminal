@@ -38,9 +38,11 @@ export interface HlRealtime extends NativeWsRealtime {
  *   { event: 'GatewayUserOrder' | 'GatewayUserPosition' | 'GatewayUserAccount' | 'GatewayUserTrade', data, action }
  *   { event: 'hubState', hub, state }
  */
-export function createRealtime(client: HlClient, state: HlState, ids: HlIds, held: DeferredTargets): HlRealtime {
+export function createRealtime(client: HlClient, state: HlState, ids: HlIds, held: DeferredTargets, wsPath: string): HlRealtime {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   const clients = new Set<WebSocket>();
+  /** Sockets that follow the account: one that only watches prices gets no account events. */
+  const accountClients = new Set<WebSocket>();
   /** coin → browser sockets watching it (one upstream subscription per coin). */
   const watchers = new Map<string, Set<WebSocket>>();
   const quotes = new Map<string, QuoteState>();
@@ -60,6 +62,7 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
 
   const send = (ws: WebSocket, payload: unknown) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload)); };
   const broadcast = (payload: unknown) => { for (const ws of clients) send(ws, payload); };
+  const toAccount = (payload: unknown) => { for (const ws of accountClients) send(ws, payload); };
   const toWatchers = (coin: string, payload: unknown) => { for (const ws of watchers.get(coin) ?? []) send(ws, payload); };
   const hubState = (hubStateValue: string) => {
     for (const hub of ['market', 'user']) broadcast({ event: 'hubState', hub, state: hubStateValue });
@@ -94,7 +97,7 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
     snapshot = next;
     const account = await readAccount(client, state);
     if (!prev) {
-      broadcast({ event: 'GatewayUserAccount', data: account, action: 1 });
+      toAccount({ event: 'GatewayUserAccount', data: account, action: 1 });
     }
 
     const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
@@ -102,7 +105,7 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
     // Orders first: when an entry fills, its stop and target must already be known
     if (prev) {
       for (const [id, order] of next.orders) {
-        if (differs(prev.orders.get(id), order)) broadcast({ event: 'GatewayUserOrder', data: order, action: 1 });
+        if (differs(prev.orders.get(id), order)) toAccount({ event: 'GatewayUserOrder', data: order, action: 1 });
       }
     }
     const gone = new Map<string, AppOrder>();
@@ -110,7 +113,7 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
     for (const [id, end] of ended) if (!next.orders.has(id) && !gone.has(id)) gone.set(id, end.order);
     for (const [id, order] of gone) {
       const status = ended.get(id)?.status ?? (fillPrices.has(id) ? STATUS.filled : STATUS.cancelled);
-      broadcast({ event: 'GatewayUserOrder', data: { ...order, status, filledPrice: fillPrices.get(id) }, action: 2 });
+      toAccount({ event: 'GatewayUserOrder', data: { ...order, status, filledPrice: fillPrices.get(id) }, action: 2 });
     }
     ended.clear();
 
@@ -119,13 +122,13 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
       const before = prev.positions.get(id);
       // Open P&L moves with every price; the app works it out from quotes
       if (!before || before.size !== position.size || before.type !== position.type || before.averagePrice !== position.averagePrice) {
-        broadcast({ event: 'GatewayUserPosition', data: position, action: 1 });
+        toAccount({ event: 'GatewayUserPosition', data: position, action: 1 });
       }
     }
     for (const [id, position] of prev.positions) {
-      if (!next.positions.has(id)) broadcast({ event: 'GatewayUserPosition', data: { ...position, size: 0 }, action: 2 });
+      if (!next.positions.has(id)) toAccount({ event: 'GatewayUserPosition', data: { ...position, size: 0 }, action: 2 });
     }
-    if (prev.balance !== next.balance) broadcast({ event: 'GatewayUserAccount', data: account, action: 1 });
+    if (prev.balance !== next.balance) toAccount({ event: 'GatewayUserAccount', data: account, action: 1 });
   }
 
   /** Runs one refresh at a time; a request arriving meanwhile runs one more afterwards. */
@@ -198,7 +201,7 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
     } else if (channel === 'orderUpdates') {
       for (const { order, status } of data as OrderUpdate[]) {
         if (!isPerpCoin(order.coin) || status === 'open' || status === 'triggered') continue;
-        const mapped = normalizeOrder({ ...order, orderType: order.orderType ?? 'Limit' }, client.getWalletAddress(), ids);
+        const mapped = normalizeOrder({ ...order, orderType: order.orderType ?? 'Limit' }, client.getAccountId(), ids);
         const known = snapshot?.orders.get(mapped.id);
         ended.set(mapped.id, { status: status === 'filled' ? STATUS.filled : STATUS.cancelled, order: known ?? mapped });
       }
@@ -207,9 +210,9 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
       const { isSnapshot, fills } = data as { isSnapshot?: boolean; fills: HlFill[] };
       if (isSnapshot) return;
       for (const fill of fills.filter((f) => isPerpCoin(f.coin))) {
-        const trade = mapFill(fill, client.getWalletAddress(), ids);
+        const trade = mapFill(fill, client.getAccountId(), ids);
         fillPrices.set(trade.orderId, trade.price);
-        broadcast({ event: 'GatewayUserTrade', data: trade, action: 1 });
+        toAccount({ event: 'GatewayUserTrade', data: trade, action: 1 });
       }
       refreshSoon();
     }
@@ -280,7 +283,9 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
       else emitQuote(coin);
     } else if (msg.action === 'unsubscribeQuotes' && msg.contractId) {
       unwatch(ws, coinOf(msg.contractId));
-    } else if (msg.action === 'subscribeUser' && !accountWatched) {
+    } else if (msg.action === 'subscribeUser') {
+      accountClients.add(ws);
+      if (accountWatched) return;
       accountWatched = true;
       watchAccount();
       refresh();
@@ -298,7 +303,7 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
 
   return {
     kind: 'ws' as const,
-    wsPath: '/ws/hl',
+    wsPath,
 
     handleUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer) {
       wss.handleUpgrade(req, socket as net.Socket, head, (ws) => {
@@ -312,6 +317,7 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
         });
         ws.on('close', () => {
           clients.delete(ws);
+          accountClients.delete(ws);
           for (const coin of [...watchers.keys()]) unwatch(ws, coin);
           if (clients.size === 0) stop();
         });
@@ -322,6 +328,7 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
     dispose() {
       for (const ws of clients) ws.close();
       clients.clear();
+      accountClients.clear();
       stop();
     },
   };

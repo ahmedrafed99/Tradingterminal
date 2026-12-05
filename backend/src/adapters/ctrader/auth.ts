@@ -21,15 +21,20 @@ export function createAuth(session: CtSession): ExchangeAuth {
       } else {
         throw new Error('cTrader login needs an authorization code or a saved refresh token.');
       }
+      session.label = credentials['label']?.trim() || null;
       const accounts = await session.loadAccounts();
       session.connected = true;
       console.log(`[cTrader auth] connected — ${accounts.length} account(s)`);
     },
 
     onLoginChange(save) {
-      const persist = () => save({ refreshToken: session.refreshToken });
+      const persist = () => save({ refreshToken: session.refreshToken, ...(session.label ? { label: session.label } : {}) });
       session.onTokensChanged = persist;
       persist();
+    },
+
+    setLabel(label: string) {
+      session.label = label || null;
     },
 
     disconnect() {

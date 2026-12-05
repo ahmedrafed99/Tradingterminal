@@ -9,7 +9,7 @@ export interface ConnectionProfile {
   userName: string;
   label?: string;
   baseUrl: string;
-  status: 'connected' | 'connecting' | 'error';
+  status: 'connected' | 'connecting' | 'disconnected' | 'error';
   errorMessage?: string;
 }
 

@@ -100,6 +100,19 @@ export function listConnected(userId: number): string[] {
   return [...s.adapters.keys()].filter((id) => s.adapters.get(id)!.auth.isConnected());
 }
 
+/**
+ * One of a user's live connections to a broker: the one holding `accountId`, or any of them
+ * when no account is named. Null when there is none.
+ */
+export function findConnection(userId: number, exchange: string, accountId?: string): ExchangeAdapter | null {
+  const s = users.get(userId);
+  if (!s) return null;
+  const candidates = accountId
+    ? [s.adapters.get(s.accountToConnection.get(accountId) ?? '')]
+    : [...s.adapters.values()];
+  return candidates.find((a) => a?.name === exchange && a.auth.isConnected()) ?? null;
+}
+
 export function getDefaultExchangeId(userId: number): string | null {
   return users.get(userId)?.defaultExchangeId ?? null;
 }

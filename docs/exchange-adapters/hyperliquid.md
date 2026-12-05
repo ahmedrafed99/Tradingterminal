@@ -17,11 +17,11 @@ no third-party SDK.
 
 | Part | How it works |
 |---|---|
-| Connect | Settings → Add Connection → Hyperliquid: network (Test / Live) + API wallet private key. With "Remember key" the server keeps it encrypted; it is never sent back to the browser. |
-| Symbols | Symbol search → Hyperliquid tab, sorted by 24h volume. Charts use the connected network's data. |
+| Connect | Settings → Add Connection → Hyperliquid: network (Test / Live), optional label + API wallet private key. Any number of accounts can be connected, live and testnet: each wallet is its own connection (`hyperliquid:<wallet>`, `hyperliquid-testnet:<wallet>`); signing in to the same one again replaces it. With "Remember key" the server keeps each one encrypted; it is never sent back to the browser. |
+| Symbols | Symbol search → Hyperliquid tab, sorted by 24h volume; with both networks connected, a chip picks which. Each chart uses its symbol's network. |
 | Order size | In coins or in money (see below). The box starts at a round size worth at least $10.50 (e.g. 0.001 BTC); smallest step = `szDecimals`. |
 | SL / TP | From the panel, bracket presets and the chart. Distances are in dollars of price. One stop for the whole size. One or several targets; with several, each takes a percent of the order (set in the bracket preset, split equally if not set) and must be worth at least $10. Preset contract quantities and move-stop rules are ignored. |
-| Live updates | Orders, positions, fills, balance and quotes over `/ws/hl`. |
+| Live updates | Orders, positions, fills, balance and quotes over `/ws/hl` (testnet: `/ws/hl-testnet`). |
 
 Not supported: trailing stops (the chart's Trail button is hidden), changing leverage or margin mode
 (the account's current setting applies), resizing a take profit with the chart's − / + buttons,
@@ -34,9 +34,9 @@ depth of market, spot.
 | What | Format |
 |---|---|
 | Contract (live) | `HL.<coin>` |
-| Contract (testnet) | `HL.TEST.<coin>` — separate so the two price histories never share a cache. A chart saved on the other network asks you to pick the symbol again. |
+| Contract (testnet) | `HL.TEST.<coin>` — separate so the two price histories never share a cache. A chart whose network isn't connected asks you to connect it or pick the symbol again. |
 | Order | `<coin>:<oid>`. Hyperliquid gives a modified order a new oid; the connection maps it back so the app's id stays the same. |
-| Account | the main wallet address |
+| Account | the main wallet address; on testnet `<address>:testnet`, since both networks use the same address |
 
 ---
 
@@ -73,7 +73,7 @@ Every sub-module is a **factory function** — all mutable state lives in a clos
 `createHyperliquidAdapter()`. Nothing is stored at module scope.
 
 ```
-createHyperliquidAdapter()
+createHyperliquidAdapter(network)   // networks.ts: HL_LIVE or HL_TESTNET
   └── state = { privateKey, walletAddress, connected, isTestnet, apiUrl }
         ├── client (HTTP + signing), ids (contract / order ids)
         └── auth, accounts, marketData, orders, positions, trades, realtime
@@ -90,6 +90,7 @@ share or pollute each other.
 backend/src/adapters/hyperliquid/
 ├── index.ts        createHyperliquidAdapter() — the only public export
 ├── client.ts       HTTP client (info + exchange), EIP-712 signing, floatToWire
+├── networks.ts     Live / testnet: ids, URLs, socket paths
 ├── auth.ts         Private key → viem account; keeps the saved login
 ├── ids.ts          Contract / order id formats
 ├── accounts.ts     balance → account list
@@ -113,7 +114,7 @@ refused. Hyperliquid only serves the most recent 5,000 candles of each.
 ## Auth Flow
 
 ```
-POST /auth/connect { exchange: 'hyperliquid', credentials: { privateKey: '0x...', isTestnet?: 'true' } }
+POST /auth/connect { exchange: 'hyperliquid', credentials: { privateKey: '0x...' } }   // or 'hyperliquid-testnet'
   → adapter.auth.connect()
       → privateKeyToAccount(privateKey)
       → POST /info { type: 'userRole' }   // 'agent' → use the main account; 'missing' → error
@@ -145,7 +146,9 @@ signed message from them, so `"0.00100"` fails as `User or API Wallet 0x… does
 
 ---
 
-## Realtime: `/ws/hl`
+## Realtime: `/ws/hl`, `/ws/hl-testnet`
+
+Prices come over the plain path; each account's events over `?account=<account id>`.
 
 One upstream socket per connected user (`hyperliquid/realtime.ts`); the browser side is the shared
 `adapters/brokerSocket/brokerSocketAdapter.ts`.
@@ -255,8 +258,11 @@ await adapter.orders.cancel({ accountId: '', orderId: 'BTC:51234567' });
 
 Run the integration test against testnet (places real testnet orders; the key's account needs funds):
 
+Copy `backend/.env.hl-testnet.example` to `backend/.env.hl-testnet.local` (git-ignored), fill it in, then:
+
 ```bash
-HL_PRIVATE_KEY=0xYOUR_API_WALLET_KEY npx tsx backend/test-hl.ts
+cd backend
+npx tsx --env-file=.env.hl-testnet.local test-hl.ts
 ```
 
 During heavy testnet congestion the exchange rejects cancels and non post-only orders — retry later.

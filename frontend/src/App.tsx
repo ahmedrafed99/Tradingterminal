@@ -112,7 +112,9 @@ export default function App() {
     }
 
     const connectProfile = (p: CredentialProfile) => {
-      store.addConnection({ id: p.id, exchange: p.exchange, userName: p.userName, label: p.label, baseUrl: p.baseUrl ?? 'https://api.topstepx.com', status: 'connecting' });
+      store.addConnection({ id: p.id, exchange: p.exchange, userName: p.userName, label: p.label, baseUrl: p.baseUrl ?? 'https://api.topstepx.com', status: p.disconnected ? 'disconnected' : 'connecting' });
+      // Disconnected by the user: listed, but only the Connect button brings it back
+      if (p.disconnected) return;
       connectSavedProfile(p)
         .then(async () => {
           store.updateConnection(p.id, { status: 'connected' });
@@ -132,7 +134,7 @@ export default function App() {
           const accounts = await accountService.searchAccounts();
           store.setAccounts(accounts);
           for (const [id, s] of Object.entries(status.exchanges ?? {})) {
-            store.addConnection({ id, exchange: s.exchange, userName: id, baseUrl: s.baseUrl ?? 'https://api.topstepx.com', status: 'connected' });
+            store.addConnection({ id, exchange: s.exchange, userName: id, label: s.label, baseUrl: s.baseUrl ?? 'https://api.topstepx.com', status: 'connected' });
             restoredIds.add(id);
           }
         }
@@ -140,6 +142,8 @@ export default function App() {
         const profiles = await credentialService.loadAll();
         for (const p of profiles) {
           if (!restoredIds.has(p.id)) connectProfile(p);
+          // The server's status doesn't carry every broker's name for a connection
+          else if (p.label) store.updateConnection(p.id, { label: p.label });
         }
       })
       .catch((err) => {
@@ -162,7 +166,7 @@ export default function App() {
         if (event.type === 'disconnect') {
           await realtimeService.disconnect();
           const s = useStore.getState();
-          s.connections.forEach((c) => s.removeConnection(c.id));
+          s.connections.forEach((c) => s.updateConnection(c.id, { status: 'disconnected', errorMessage: undefined }));
           s.setAccounts([]);
         }
       } catch { /* ignore malformed */ }

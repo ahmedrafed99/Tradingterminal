@@ -330,8 +330,10 @@ cTrader:   short explanation           [Cancel]  [Log in with cTrader]
 ```
 
 - The add form lives in `components/settings/AddConnectionPanel.tsx`
-- Each row: status dot, broker logo, label (or username / broker name), gateway URL for API-key brokers, action buttons
-- `[Disconnect]` calls `authService.disconnect(id)` + removes from `connections[]`
+- `components/settings/ConnectionList.tsx` groups rows by exchange (logo + name header); testnet accounts sit under their exchange, after the live ones, with a "Testnet" tag
+- Each row: status dot, label (or account name / username), gateway URL for API-key brokers, action buttons
+- `[Disconnect]` calls `authService.disconnect(id)`; the row stays, marked "Not connected". The server flags the saved login, so a reload or restart leaves it disconnected until `[Connect]`. A login that wasn't saved is gone after a reload
+- The pencil renames the connection in place (Enter or clicking away saves, Escape cancels, empty = default name) via `POST /auth/rename`. On Hyperliquid and cTrader the account takes the same name (a cTrader login with several accounts shows it as `Name #login number`)
 - The bin removes the saved login (and disconnects if active)
 - `[Connect]` re-connects a saved-but-disconnected profile
 - Connect form is collapsible (hidden by default, shown when `[+ Add Connection]` clicked)

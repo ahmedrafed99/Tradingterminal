@@ -25,8 +25,9 @@ export async function readAccount(client: HlClient, state: HlState) {
   }
 
   return {
-    id: wallet as string,
-    name: state.isTestnet ? 'Hyperliquid testnet' : 'Hyperliquid',
+    id: client.getAccountId(),
+    // The end of the address tells several accounts apart
+    name: state.label ?? `${state.isTestnet ? 'Hyperliquid testnet' : 'Hyperliquid'} …${wallet.slice(-4)}`,
     balance,
     canTrade: state.connected,
     isVisible: true,

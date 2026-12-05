@@ -1,5 +1,6 @@
 import { getIdentityDb } from '../identity/db';
 import { encryptSecret, decryptSecret } from '../identity/secretBox';
+import { hyperliquidExchangeFor } from '../adapters/hyperliquid/networks';
 
 /**
  * Saved broker logins, one row per user and profile, encrypted at rest with CREDENTIALS_KEY.
@@ -12,6 +13,8 @@ export interface CredentialProfile {
   label?: string;
   /** Broker the login belongs to; missing = projectx. */
   exchange?: string;
+  /** The user pressed Disconnect: keep it listed, don't connect it on its own. */
+  disconnected?: boolean;
   /** Server-only login data (e.g. OAuth tokens) — never sent to the browser. */
   secrets?: Record<string, string>;
 }
@@ -22,17 +25,28 @@ export function readProfiles(userId: number): CredentialProfile[] {
     .all(userId) as { data: string }[];
   const out: CredentialProfile[] = [];
   for (const r of rows) {
-    try { out.push(JSON.parse(decryptSecret(r.data)) as CredentialProfile); }
+    try { out.push(moveToOwnNetwork(userId, JSON.parse(decryptSecret(r.data)) as CredentialProfile)); }
     catch { console.warn('[credentials] could not decrypt a saved profile (was CREDENTIALS_KEY changed?)'); }
   }
   return out;
 }
 
-/** Users who saved a login under this profile id. */
-export function usersWithProfile(profileId: string): number[] {
+/** A testnet login saved under the live Hyperliquid id gets the testnet's own id. */
+function moveToOwnNetwork(userId: number, profile: CredentialProfile): CredentialProfile {
+  const id = hyperliquidExchangeFor(profile.id, profile.secrets ?? {});
+  if (id === profile.id) return profile;
+  const { isTestnet: _isTestnet, ...secrets } = profile.secrets!;
+  const moved = { ...profile, id, userName: id, exchange: id, secrets };
+  upsertProfile(userId, moved);
+  getIdentityDb().prepare('DELETE FROM broker_credentials WHERE user_id = ? AND profile_id = ?').run(userId, profile.id);
+  return moved;
+}
+
+/** Users who have saved any broker login. */
+export function usersWithLogins(): number[] {
   const rows = getIdentityDb()
-    .prepare('SELECT user_id FROM broker_credentials WHERE profile_id = ?')
-    .all(profileId) as { user_id: number }[];
+    .prepare('SELECT DISTINCT user_id FROM broker_credentials')
+    .all() as { user_id: number }[];
   return rows.map((r) => r.user_id);
 }
 

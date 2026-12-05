@@ -20,6 +20,8 @@ export interface HlState {
   connected: boolean;
   isTestnet: boolean;
   apiUrl: string;
+  /** The user's own name for this account. */
+  label?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -99,6 +101,8 @@ export interface HlClient {
   exchange(action: Record<string, unknown>, vaultAddress?: string): Promise<unknown>;
   /** Wallet address for user-scoped queries */
   getWalletAddress(): string;
+  /** The app's account id: the wallet, marked on testnet because both networks use the same address */
+  getAccountId(): string;
 }
 
 function wrapError(context: string, err: unknown): Error {
@@ -206,12 +210,15 @@ export function createClient(state: HlState): HlClient {
     }
   }
 
+  function getWalletAddress(): string {
+    if (!state.walletAddress) throw new Error('[HL] Not connected — call auth.connect() first');
+    return state.walletAddress;
+  }
+
   return {
     info,
     exchange,
-    getWalletAddress: () => {
-      if (!state.walletAddress) throw new Error('[HL] Not connected — call auth.connect() first');
-      return state.walletAddress;
-    },
+    getWalletAddress,
+    getAccountId: () => (state.isTestnet ? `${getWalletAddress()}:testnet` : getWalletAddress()),
   };
 }

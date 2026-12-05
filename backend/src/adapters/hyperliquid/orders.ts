@@ -98,10 +98,10 @@ export async function openOrders(client: HlClient, ids: HlIds, held: DeferredTar
   const positions = raw.some((o) => o.isPositionTpsl && !parseFloat(o.sz)) ? await openPositions(client, ids) : [];
 
   const listed = raw.flatMap((o) => {
-    const order = normalizeOrder(o, wallet, ids);
+    const order = normalizeOrder(o, client.getAccountId(), ids);
     if (!order.size) order.size = positions.find((p) => p.contractId === order.contractId)?.size ?? 0;
     const waiting = (o.children ?? []).map((child) => ({
-      ...normalizeOrder(child, wallet, ids),
+      ...normalizeOrder(child, client.getAccountId(), ids),
       status: STATUS.suspended,
       customTag: isTakeProfit(child.orderType) ? 'HL-TP' : 'HL-SL',
     }));
@@ -112,7 +112,7 @@ export async function openOrders(client: HlClient, ids: HlIds, held: DeferredTar
   const unique = listed.filter((o) => o.status === STATUS.suspended || !waitingIds.has(o.id));
 
   // Take profits the server is still holding back until their entry fills
-  return [...unique, ...held.orders(wallet)];
+  return [...unique, ...held.orders(client.getAccountId())];
 }
 
 /**

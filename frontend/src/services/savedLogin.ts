@@ -7,5 +7,5 @@ export function connectSavedProfile(p: CredentialProfile): Promise<void> {
   const exchange = brokerIdOf(p);
   return getBroker(exchange)?.login === 'api-key'
     ? authService.connect(p.userName, p.apiKey, p.baseUrl)
-    : authService.reconnectSaved(exchange); // the server holds the login
+    : authService.reconnectSaved(exchange, p.id); // the server holds the login
 }

@@ -5,7 +5,7 @@ import { accountService } from '../../services/accountService';
 import { resumeBrokerFeed } from '../../services/realtimeService';
 import { credentialService, type CredentialProfile } from '../../services/credentialService';
 import { useStore } from '../../store/useStore';
-import { BROKERS, PROJECTX_ID, getBroker } from '../../constants/brokers';
+import { MAIN_BROKERS, PROJECTX_ID, getBroker } from '../../constants/brokers';
 import { Button } from '../shared/Button';
 import { Checkbox } from '../shared/Checkbox';
 import { SymbolLogo } from '../shared/SymbolLogo';
@@ -56,20 +56,19 @@ export function AddConnectionPanel({ onClose }: { onClose: () => void }) {
   async function connectWithWalletKey() {
     setError(null);
     setBusy(true);
-    const id = broker.id; // one connection per broker
-    addConnection({ id, exchange: id, userName: id, baseUrl: '', status: 'connecting' });
+    const exchange = (isTestnet && broker.testnetId) || broker.id;
+    const name = label.trim() || undefined;
     try {
-      await authService.connectHyperliquid(walletKey.trim(), isTestnet, rememberCredentials);
-      updateConnection(id, { status: 'connected' });
-      // Not remembering: drop a key saved earlier, so a reload can't bring back the other one
+      // The server names the connection after the wallet, so the row is added once it answers
+      const id = await authService.connectWalletKey(exchange, walletKey.trim(), rememberCredentials, name);
+      addConnection({ id, exchange, userName: id, label: name, baseUrl: '', status: 'connected' });
+      // Not remembering: drop a key saved earlier, so a reload can't bring it back
       if (!rememberCredentials) await credentialService.remove(id).catch(() => {});
-      resumeBrokerFeed(id);
+      resumeBrokerFeed(exchange);
       setAccounts(await accountService.searchAccounts());
       onClose();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Connection failed';
-      updateConnection(id, { status: 'error', errorMessage: message });
-      setError(message);
+      setError(err instanceof Error ? err.message : 'Connection failed');
     } finally {
       setBusy(false);
     }
@@ -116,7 +115,7 @@ export function AddConnectionPanel({ onClose }: { onClose: () => void }) {
       <div className="text-xs font-medium text-(--color-text) uppercase tracking-wider" style={{ marginBottom: 14 }}>New Connection</div>
 
       <div className="flex items-center flex-wrap" style={{ gap: 8, marginBottom: 16 }}>
-        {BROKERS.map((b) => (
+        {MAIN_BROKERS.map((b) => (
           <Button
             key={b.id}
             variant="tab"
@@ -147,6 +146,9 @@ export function AddConnectionPanel({ onClose }: { onClose: () => void }) {
                 {n.label}
               </Button>
             ))}
+          </div>
+          <div style={{ marginBottom: 12 }}>
+            <Field label="Label" hint="optional" type="text" value={label} onChange={(e) => setLabel(e.target.value)} disabled={busy} placeholder="Main, Scalping…" />
           </div>
           <div style={{ marginBottom: 12 }}>
             <Field label="API wallet private key" type="password" name="wallet-key" autoComplete="off" value={walletKey} onChange={(e) => setWalletKey(e.target.value)} disabled={busy} placeholder="0x…" />

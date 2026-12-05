@@ -49,7 +49,7 @@ export function createTrades(client: HlClient, ids: HlIds): ExchangeTrades {
       const trades = fills
         .filter((f) => isPerpCoin(f.coin))
         .sort((a, b) => a.time - b.time)
-        .map((f) => mapFill(f, wallet, ids));
+        .map((f) => mapFill(f, client.getAccountId(), ids));
       return { success: true, trades };
     },
   };

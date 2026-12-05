@@ -67,6 +67,8 @@ export class CtSession {
   refreshToken = '';
   expiresAt = 0;
   connected = false;
+  /** The user's own name for this connection. */
+  label: string | null = null;
   accounts: CtAccount[] = [];
   /** Called whenever cTrader issues new tokens (it replaces the refresh token each time). */
   onTokensChanged: (() => void) | null = null;

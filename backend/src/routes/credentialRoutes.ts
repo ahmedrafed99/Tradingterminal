@@ -57,7 +57,7 @@ router.get('/', (req, res) => {
     const userId = userIdOf(req);
     importLegacyFile(userId);
     // Server-only login data (OAuth tokens) stays on the server
-    res.json({ success: true, data: readProfiles(userId).map(({ secrets: _secrets, ...p }) => p) });
+    res.json({ success: true, data: readProfiles(userId).map(({ secrets, ...p }) => ({ ...p, label: p.label ?? secrets?.['label'] })) });
   } catch (err: unknown) {
     console.error('[credentials] read failed:', err instanceof Error ? err.message : err);
     res.status(500).json({ success: false, errorMessage: 'Could not load saved logins' });

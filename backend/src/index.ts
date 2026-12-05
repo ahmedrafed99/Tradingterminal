@@ -5,7 +5,8 @@ import cors from 'cors';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
 
-import { getAdapter, isConnected } from './adapters/registry';
+import { findConnection } from './adapters/registry';
+import { HL_NETWORKS } from './adapters/hyperliquid/networks';
 import authRoutes from './routes/authRoutes';
 import accountRoutes from './routes/accountRoutes';
 import marketDataRoutes from './routes/marketDataRoutes';
@@ -221,6 +222,12 @@ function reject(socket: Duplex, status: string): void {
   socket.destroy();
 }
 
+/** Socket path → the broker connection that serves it. */
+const BROKER_SOCKETS = new Map<string, string>([
+  ...HL_NETWORKS.map((n) => [n.wsPath, n.id] as [string, string]),
+  ['/ws/ct', 'ctrader'],
+]);
+
 server.on('upgrade', (req, socket, head) => {
   const url = req.url ?? '';
 
@@ -245,22 +252,14 @@ server.on('upgrade', (req, socket, head) => {
     return;
   }
 
-  // Hyperliquid native WebSocket — this user's own Hyperliquid connection
-  if (url.startsWith('/ws/hl')) {
-    if (!isConnected(userId, 'hyperliquid')) return reject(socket, '401 Unauthorized');
-    const { realtime } = getAdapter(userId, 'hyperliquid');
-    if (realtime?.handleUpgrade) {
-      realtime.handleUpgrade(req, socket, head);
-    } else {
-      reject(socket, '404 Not Found');
-    }
-    return;
-  }
-
-  // cTrader native WebSocket — this user's own cTrader connection
-  if (url.startsWith('/ws/ct')) {
-    if (!isConnected(userId, 'ctrader')) return reject(socket, '401 Unauthorized');
-    const { realtime } = getAdapter(userId, 'ctrader');
+  // A broker's native WebSocket — this user's own connection to it. `?account=` picks the
+  // connection holding that account; without it any of them serves (prices).
+  const { pathname, searchParams } = new URL(url, 'http://localhost');
+  const broker = BROKER_SOCKETS.get(pathname);
+  if (broker) {
+    const connection = findConnection(userId, broker, searchParams.get('account') ?? undefined);
+    if (!connection) return reject(socket, '401 Unauthorized');
+    const { realtime } = connection;
     if (realtime?.handleUpgrade) {
       realtime.handleUpgrade(req, socket, head);
     } else {

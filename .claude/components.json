@@ -1,18 +1,6 @@
 {
   "components": [
     {
-      "name": "RegressionTests",
-      "keywords": ["tests", "test suite", "vitest", "regression", "topstep", "topstepx", "projectx", "protection rules"],
-      "files": [
-        "docs/shared/testing/README.md",
-        "frontend/src/__tests__/topstep/",
-        "backend/src/__tests__/topstep/",
-        "frontend/vitest.config.ts",
-        "backend/vitest.config.ts"
-      ],
-      "notes": "TopstepX has no live account to test with; commit 184d850 is the known-good baseline. Never edit an expectation just to make a test pass."
-    },
-    {
       "name": "TradingLock",
       "keywords": ["disable trading", "enable trading", "accidental trade", "safety lock", "click and hold", "greyed order panel", "plus button hidden", "new trades"],
       "files": [
@@ -23,6 +11,18 @@
         "frontend/src/__tests__/tradingSwitch.test.ts"
       ],
       "notes": "Disabled on every app load (not persisted). Blocks only new trades: check at user entry points with utils/tradingSwitch, never on paths that manage an existing position (bracket engine, stop/target drags, close)."
+    },
+    {
+      "name": "RegressionTests",
+      "keywords": ["tests", "test suite", "vitest", "regression", "topstep", "topstepx", "projectx", "protection rules"],
+      "files": [
+        "docs/shared/testing/README.md",
+        "frontend/src/__tests__/topstep/",
+        "backend/src/__tests__/topstep/",
+        "frontend/vitest.config.ts",
+        "backend/vitest.config.ts"
+      ],
+      "notes": "TopstepX has no live account to test with; commit 184d850 is the known-good baseline. Never edit an expectation just to make a test pass."
     },
     {
       "name": "Hyperliquid",
@@ -70,7 +70,7 @@
       "dependencies": [
         "BrokerInfo (constants/brokers) drives settings, symbol search tab, id routing, trailing-stop support"
       ],
-      "notes": "Contract ids HL.<coin> / HL.TEST.<coin>. Contract.quantityUnit 'units' = coin sizing; isDecimalSized covers lots and coins (stop and targets sent with the order; cTrader takes one target, Hyperliquid several by percent: BrokerInfo.multipleTargets, utils/targets; the server holds extra targets until the fill, adapters/hyperliquid/deferredTargets.ts). cTrader and Hyperliquid share BrokerSocketAdapter. Size switch quantity/currency inside the size box (store sizeUnit + orderAmount, utils/amountSizing) for decimal-sized instruments; orderSize stays the quantity. Quick-size buttons are user-editable (QuickSizes, utils/quickSizes, store quickSizes). See docs/exchange-adapters/hyperliquid.md and docs/shared/order-panel/."
+      "notes": "Contract ids HL.<coin> / HL.TEST.<coin>. Any number of accounts: one connection per wallet (<exchange>:<wallet>, exchanges hyperliquid / hyperliquid-testnet; account events over a socket per account, BrokerInfo.multipleConnections; backend adapters/hyperliquid/networks.ts, BrokerInfo.testnetId / testnetOf), testnet account id <wallet>:testnet. Contract.quantityUnit 'units' = coin sizing; isDecimalSized covers lots and coins (stop and targets sent with the order; cTrader takes one target, Hyperliquid several by percent: BrokerInfo.multipleTargets, utils/targets; the server holds extra targets until the fill, adapters/hyperliquid/deferredTargets.ts). cTrader and Hyperliquid share BrokerSocketAdapter. Size switch quantity/currency inside the size box (store sizeUnit + orderAmount, utils/amountSizing) for decimal-sized instruments; orderSize stays the quantity. Quick-size buttons are user-editable (QuickSizes, utils/quickSizes, store quickSizes). See docs/exchange-adapters/hyperliquid.md and docs/shared/order-panel/."
     },
     {
       "name": "OrderPanelTab",
@@ -1046,15 +1046,19 @@
         "frontend/src/constants/brokers.ts",
         "frontend/src/components/SettingsModal.tsx",
         "frontend/src/components/settings/AddConnectionPanel.tsx",
-        "frontend/src/components/CTraderCallback.tsx",
+        "frontend/src/components/settings/ConnectionList.tsx",
         "frontend/src/components/TopBar.tsx",
         "frontend/src/components/shared/BrokerHeading.tsx",
+        "frontend/src/components/shared/TestnetTag.tsx",
         "frontend/src/__tests__/groupByBroker.test.ts",
+        "frontend/src/components/settings/ConnectionNameInput.tsx",
+        "frontend/src/components/CTraderCallback.tsx",
         "frontend/src/services/savedLogin.ts",
         "frontend/src/components/InstrumentSearchModal.tsx",
         "frontend/src/adapters/brokerSocket/brokerSocketAdapter.ts",
         "backend/src/services/brokerConnections.ts",
         "backend/src/services/credentialStore.ts",
+        "backend/src/__tests__/disconnectKeepsLogin.test.ts",
         "backend/src/adapters/ctrader/",
         "frontend/src/utils/sizing.ts",
         "frontend/src/utils/money.ts",

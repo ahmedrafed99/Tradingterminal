@@ -2,9 +2,6 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { LoginError, type ExchangeAuth, type ConnectParams } from '../types';
 import type { HlClient, HlState } from './client';
 
-const MAINNET_URL = 'https://api.hyperliquid.xyz';
-const TESTNET_URL = 'https://api.hyperliquid-testnet.xyz';
-
 interface HlUserRole {
   role: 'user' | 'agent' | 'vault' | 'subAccount' | 'missing';
   data?: { user?: `0x${string}` };
@@ -28,26 +25,24 @@ export function createAuth(state: HlState, client: HlClient): ExchangeAuth {
         throw new LoginError('That is not a valid private key (64 hex characters, usually starting 0x).');
       }
 
-      const isTestnet = credentials['isTestnet'] === 'true';
-      state.isTestnet = isTestnet;
-      state.apiUrl = isTestnet ? TESTNET_URL : MAINNET_URL;
-
       // An API ("agent") wallet signs for a main account; balances and orders live on the latter
       const role = await client.info<HlUserRole>({ type: 'userRole', user: account.address });
       if (role.role === 'missing') {
-        throw new LoginError(`Hyperliquid has no ${isTestnet ? 'testnet' : 'live'} account for this key.`);
+        throw new LoginError(`Hyperliquid has no ${state.isTestnet ? 'testnet' : 'live'} account for this key.`);
       }
       const owner = role.role === 'agent' ? role.data?.user : undefined;
 
       state.privateKey = key;
       state.walletAddress = owner ?? account.address;
+      state.label = credentials['label']?.trim() || null;
       state.connected = true;
       remember = credentials['remember'] !== 'false';
     },
 
     /** The server keeps the key (encrypted) so it never has to go back to the browser. */
     onLoginChange(save) {
-      if (remember && state.privateKey) save({ privateKey: state.privateKey, isTestnet: String(state.isTestnet) });
+      if (!remember || !state.privateKey) return;
+      save({ privateKey: state.privateKey, wallet: this.accountKey!(), ...(state.label ? { label: state.label } : {}) });
     },
 
     disconnect() {
@@ -60,11 +55,20 @@ export function createAuth(state: HlState, client: HlClient): ExchangeAuth {
       return state.connected && state.privateKey !== null;
     },
 
+    setLabel(label: string) {
+      state.label = label || null;
+    },
+
+    accountKey() {
+      return state.walletAddress!.toLowerCase();
+    },
+
     getStatus() {
       return {
         connected: state.connected,
         walletAddress: state.walletAddress,
         isTestnet: state.isTestnet,
+        label: state.label ?? undefined,
         baseUrl: state.apiUrl,
       };
     },

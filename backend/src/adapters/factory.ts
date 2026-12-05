@@ -1,11 +1,12 @@
 import type { ExchangeAdapter } from './types';
 import { createProjectXAdapter } from './projectx';
 import { createHyperliquidAdapter } from './hyperliquid';
+import { HL_NETWORKS } from './hyperliquid/networks';
 import { createCTraderAdapter } from './ctrader';
 
 const factories: Record<string, () => ExchangeAdapter> = {
   projectx: createProjectXAdapter,
-  hyperliquid: createHyperliquidAdapter,
+  ...Object.fromEntries(HL_NETWORKS.map((n) => [n.id, () => createHyperliquidAdapter(n)])),
   ctrader: createCTraderAdapter,
 };
 

@@ -1,6 +1,12 @@
 import type { ExchangeAccounts } from '../types';
 import { PT } from './protocol';
-import type { CtSession } from './session';
+import type { CtAccount, CtSession } from './session';
+
+/** The user's name for the connection, with the login number when it covers several accounts. */
+function accountName(session: CtSession, a: CtAccount): string {
+  if (session.label && session.accounts.length === 1) return session.label;
+  return `${session.label ?? (a.broker || 'cTrader')} #${a.login}${a.isLive ? '' : ' (demo)'}`;
+}
 
 export function createAccounts(session: CtSession): ExchangeAccounts {
   return {
@@ -18,7 +24,7 @@ export function createAccounts(session: CtSession): ExchangeAccounts {
         }
         return {
           id: String(a.id),
-          name: `${a.broker || 'cTrader'} #${a.login}${a.isLive ? '' : ' (demo)'}`,
+          name: accountName(session, a),
           balance,
           currency,
           canTrade: true,

@@ -15,11 +15,10 @@ import { RecordingTab } from './settings/RecordingTab';
 import { CopyTradingTab } from './settings/CopyTradingTab';
 import { TradingTab } from './settings/TradingTab';
 import { Modal } from './shared/Modal';
-import { SymbolLogo } from './shared/SymbolLogo';
-import { TrashIcon } from './icons/TrashIcon';
+import { ConnectionList } from './settings/ConnectionList';
 import { AddConnectionPanel } from './settings/AddConnectionPanel';
 import { connectSavedProfile } from '../services/savedLogin';
-import { brokerIdOf, getBroker } from '../constants/brokers';
+import { brokerIdOf } from '../constants/brokers';
 import { Button } from './shared/Button';
 import { optionState } from '../constants/styles';
 
@@ -61,12 +60,6 @@ export function SettingsModal() {
     setConditionServerUrl: s.setConditionServerUrl,
   })));
 
-  // Wallet-key brokers have a live and a test network: say which one is connected
-  const walletNetwork = useStore((s) => {
-    const account = s.accounts.find((a) => getBroker(a.exchange)?.login === 'wallet-key');
-    return account && (account.simulated ? 'Testnet' : 'Live');
-  });
-
   const [tab, setTab] = useState<SettingsTab>('datafeed');
   const [condUrl, setCondUrl] = useState(conditionServerUrl);
   const [addOpen, setAddOpen] = useState(false);
@@ -88,15 +81,18 @@ export function SettingsModal() {
   async function handleDisconnect(conn: ConnectionProfile) {
     setActionLoading((p) => ({ ...p, [conn.id]: true }));
     try {
-      releaseBrokerFeed(brokerIdOf(conn));
+      releaseBrokerFeed(conn.id, brokerIdOf(conn));
       await authService.disconnect(conn.id);
       // Only close the browser WS if no other connections remain
       const remaining = connections.filter((c) => c.id !== conn.id && c.status === 'connected');
       if (remaining.length === 0) {
         await realtimeService.disconnect().catch(() => {});
       }
-    } catch { /* ignore */ } finally {
-      removeConnection(conn.id);
+      updateConnection(conn.id, { status: 'disconnected', errorMessage: undefined });
+    } catch {
+      resumeBrokerFeed(brokerIdOf(conn));
+      updateConnection(conn.id, { errorMessage: 'Could not disconnect' });
+    } finally {
       const accounts = await accountService.searchAccounts().catch(() => []);
       setAccounts(accounts);
       setActionLoading((p) => ({ ...p, [conn.id]: false }));
@@ -109,7 +105,7 @@ export function SettingsModal() {
     try {
       const profiles = await credentialService.loadAll();
       const saved = profiles.find((p) => p.id === conn.id);
-      if (!saved) throw new Error('No saved credentials for this connection');
+      if (!saved) throw new Error('Login wasn\'t saved. Remove it and add it again.');
       await connectSavedProfile(saved);
       resumeBrokerFeed(brokerIdOf(conn));
       updateConnection(conn.id, { status: 'connected', errorMessage: undefined });
@@ -122,11 +118,22 @@ export function SettingsModal() {
     }
   }
 
+  async function handleRename(conn: ConnectionProfile, name: string) {
+    try {
+      await authService.rename(conn.id, name);
+      updateConnection(conn.id, { label: name || undefined, errorMessage: undefined });
+      // Some brokers name the account after the connection
+      setAccounts(await accountService.searchAccounts());
+    } catch {
+      updateConnection(conn.id, { errorMessage: 'Could not rename' });
+    }
+  }
+
   async function handleRemove(conn: ConnectionProfile) {
     setActionLoading((p) => ({ ...p, [conn.id]: true }));
     try {
       if (conn.status === 'connected') {
-        releaseBrokerFeed(brokerIdOf(conn));
+        releaseBrokerFeed(conn.id, brokerIdOf(conn));
         await authService.disconnect(conn.id).catch(() => {});
       }
       await credentialService.remove(conn.id).catch(() => {});
@@ -181,61 +188,14 @@ export function SettingsModal() {
                     {connections.length === 0 ? (
                       <p className="text-sm text-(--color-text-dim)" style={{ padding: '12px 0' }}>No connections. Add one below.</p>
                     ) : (
-                      <div className="border border-(--color-border) rounded-lg overflow-hidden">
-                        {connections.map((conn, i) => {
-                          const isLast = i === connections.length - 1;
-                          const busy = actionLoading[conn.id] ?? false;
-                          const dotCls = conn.status === 'connected'
-                            ? 'bg-emerald-400'
-                            : conn.status === 'connecting'
-                            ? 'bg-yellow-400 animate-pulse'
-                            : conn.status === 'error'
-                            ? 'bg-red-400'
-                            : 'bg-(--color-text-dim)';
-                          const broker = getBroker(brokerIdOf(conn))!;
-                          const usesApiKey = broker.login === 'api-key';
-                          const name = conn.label ?? (usesApiKey ? conn.userName : broker.label);
-                          return (
-                            <div
-                              key={conn.id}
-                              className={`flex items-center gap-3 ${!isLast ? 'border-b border-(--color-border)' : ''}`}
-                              style={{ padding: '10px 14px' }}
-                            >
-                              <span className={`shrink-0 w-2 h-2 rounded-full ${dotCls}`} />
-                              <SymbolLogo src={broker.logo} label={broker.label} size={20} round={false} />
-                              <div className="flex-1 min-w-0">
-                                <span className="text-sm text-(--color-text-bright) font-medium">
-                                  {name}
-                                  {conn.label && <span className="text-(--color-text-dim) font-normal"> ({conn.userName})</span>}
-                                </span>
-                                {usesApiKey && (
-                                  <span className="text-xs text-(--color-text-dim) ml-3">{conn.baseUrl.replace('https://', '')}</span>
-                                )}
-                                {broker.login === 'wallet-key' && conn.status === 'connected' && walletNetwork && (
-                                  <span className="text-xs text-(--color-text-dim) ml-3">{walletNetwork}</span>
-                                )}
-                                {conn.errorMessage && (
-                                  <span className="text-xs text-(--color-error) ml-3">{conn.errorMessage}</span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                {conn.status === 'connected' ? (
-                                  <Button variant="ghost" tone="danger" onClick={() => handleDisconnect(conn)} disabled={busy}>
-                                    {busy ? '…' : 'Disconnect'}
-                                  </Button>
-                                ) : (
-                                  <Button variant="ghost" onClick={() => handleReconnect(conn)} disabled={busy}>
-                                    {busy ? '…' : 'Connect'}
-                                  </Button>
-                                )}
-                                <Button variant="ghost" tone="danger" onClick={() => handleRemove(conn)} disabled={busy} style={{ padding: '4px 8px' }} title="Remove">
-                                  <TrashIcon />
-                                </Button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                      <ConnectionList
+                        connections={connections}
+                        busy={actionLoading}
+                        onConnect={handleReconnect}
+                        onDisconnect={handleDisconnect}
+                        onRename={handleRename}
+                        onRemove={handleRemove}
+                      />
                     )}
                   </div>
 

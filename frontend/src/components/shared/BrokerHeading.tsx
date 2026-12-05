@@ -1,7 +1,7 @@
 import type { BrokerInfo } from '../../constants/brokers';
 import { SymbolLogo } from './SymbolLogo';
 
-/** Exchange logo and name above its group of accounts. */
+/** Exchange logo and name above its group of connections or accounts. */
 export function BrokerHeading({ broker, size = 18, className = '', style }: {
   broker: BrokerInfo;
   size?: number;

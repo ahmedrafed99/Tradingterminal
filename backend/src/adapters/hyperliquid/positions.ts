@@ -40,7 +40,7 @@ export type AppPosition = ReturnType<typeof mapPositions>[number];
 
 export async function openPositions(client: HlClient, ids: HlIds): Promise<AppPosition[]> {
   const wallet = client.getWalletAddress();
-  return mapPositions(await client.info<HlClearinghouseState>({ type: 'clearinghouseState', user: wallet }), wallet, ids);
+  return mapPositions(await client.info<HlClearinghouseState>({ type: 'clearinghouseState', user: wallet }), client.getAccountId(), ids);
 }
 
 export function createPositions(client: HlClient, ids: HlIds): ExchangePositions {

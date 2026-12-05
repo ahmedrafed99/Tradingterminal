@@ -44,6 +44,8 @@ Telegram → bot polling → telegramBot.ts
                     realtimeService.disconnect() + store reset
 ```
 
+Connections stay listed as "Not connected", and their saved logins aren't reconnected on their own.
+
 The frontend holds a persistent WebSocket connection to `/ws/events`. When the bot triggers a disconnect, the backend broadcasts the event and the UI tears down instantly — same result as clicking disconnect in Settings.
 
 ---

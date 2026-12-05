@@ -13,7 +13,7 @@ router.get('/', withConnection(async (req, res) => {
       const adapter = getAdapter(userId, id);
       const data = await adapter.accounts.list() as { accounts?: object[] };
       // Tag each account with its broker so the app can tell them apart
-      return { accounts: (data.accounts ?? []).map((a) => ({ ...a, exchange: adapter.name })) };
+      return { accounts: (data.accounts ?? []).map((a) => ({ ...a, exchange: adapter.name, connectionId: id })) };
     }),
   );
   const allAccounts = results.flatMap((r) =>

@@ -30,7 +30,7 @@ import type {
 import { setRealtimeAdapter, getRealtimeAdapter } from '../adapters/registry';
 import { createProjectXRealtimeAdapter } from '../adapters/projectx';
 import { BrokerSocketAdapter } from '../adapters/brokerSocket/brokerSocketAdapter';
-import { CTRADER_ID, HYPERLIQUID_ID, brokerIdOf } from '../constants/brokers';
+import { BROKERS, CTRADER_ID, brokerIdOf } from '../constants/brokers';
 import { useStore } from '../store/useStore';
 import { PublicRealtimeAdapter } from '../adapters/public/publicRealtimeAdapter';
 import { createCompositeAdapter } from '../adapters/compositeAdapter';
@@ -38,7 +38,10 @@ import { createCompositeAdapter } from '../adapters/compositeAdapter';
 // Brokers served through their own backend socket
 const brokerSockets: Record<string, BrokerSocketAdapter> = {
   [CTRADER_ID]: new BrokerSocketAdapter({ path: '/ws/ct', ticksFromQuotes: true }),
-  [HYPERLIQUID_ID]: new BrokerSocketAdapter({ path: '/ws/hl' }),
+  ...Object.fromEntries(
+    BROKERS.filter((b) => b.socketPath)
+      .map((b) => [b.id, new BrokerSocketAdapter({ path: b.socketPath!, socketPerAccount: b.multipleConnections })]),
+  ),
 };
 
 // Topstep (ProjectX) by default, the other brokers for their own ids, public feeds for view-only.
@@ -52,10 +55,18 @@ setRealtimeAdapter(createCompositeAdapter({
   },
 }));
 
-/** Closes a disconnected broker's own socket, so it doesn't keep retrying. */
-export function releaseBrokerFeed(brokerId: string): void {
-  brokerSockets[brokerId]?.clearUserEvents();
-  brokerSockets[brokerId]?.disconnect().catch(() => {});
+/**
+ * Closes what a disconnected connection was using, so it doesn't keep retrying. With other
+ * connections to the same broker still on, only its own accounts are dropped.
+ */
+export function releaseBrokerFeed(connectionId: string, brokerId: string): void {
+  const socket = brokerSockets[brokerId];
+  if (!socket) return;
+  const { accounts, connections } = useStore.getState();
+  socket.releaseAccounts(accounts.filter((a) => a.connectionId === connectionId).map((a) => a.id));
+  if (connections.some((c) => c.id !== connectionId && c.status === 'connected' && brokerIdOf(c) === brokerId)) return;
+  socket.clearUserEvents();
+  socket.disconnect().catch(() => {});
 }
 
 /** Reopens a broker's socket after it is connected again. */

@@ -20,6 +20,10 @@ export interface ExchangeAuth {
   disconnect(): void;
   isConnected(): boolean;
   getStatus(): Record<string, unknown>;
+  /** Brokers that allow several connections: tells the signed-in accounts apart. */
+  accountKey?(): string;
+  /** Brokers whose accounts go by the connection's name: change it (empty = the default). */
+  setLabel?(label: string): void;
   /**
    * Brokers whose login the server keeps (OAuth): calls `save` with the credentials that
    * reconnect this session, now and every time they change.

@@ -1,6 +1,7 @@
 import type { ExchangeMarketData } from '../types';
-import type { HlClient, HlState } from './client';
+import type { HlClient } from './client';
 import type { HlIds } from './ids';
+import type { HlNetwork } from './networks';
 
 // ---------------------------------------------------------------------------
 // HL API types
@@ -115,7 +116,7 @@ function defaultQuantity(price: number, szDecimals: number): number {
 const baseOf = (coin: string) => (/^k[A-Z]/.test(coin) ? coin.slice(1) : coin);
 
 /** Contract shape the frontend already understands (same as the other brokers). */
-function toContract(asset: HlAsset, ctx: HlAssetCtx, isTestnet: boolean, ids: HlIds) {
+function toContract(asset: HlAsset, ctx: HlAssetCtx, network: HlNetwork, ids: HlIds) {
   const price = parseFloat(ctx.midPx ?? ctx.markPx);
   const decimals = priceDecimals(price, asset.szDecimals);
   const tickSize = tickOf(decimals);
@@ -139,15 +140,15 @@ function toContract(asset: HlAsset, ctx: HlAssetCtx, isTestnet: boolean, ids: Hl
     base: baseOf(asset.name),
     midPrice: price,
     maxLeverage: asset.maxLeverage,
-    exchange: 'hyperliquid',
-    exchangeLabel: isTestnet ? 'Hyperliquid testnet' : 'Hyperliquid',
+    exchange: network.id,
+    exchangeLabel: network.label,
   };
 }
 
 // ---------------------------------------------------------------------------
 // Adapter implementation
 // ---------------------------------------------------------------------------
-export function createMarketData(client: HlClient, state: HlState, ids: HlIds): ExchangeMarketData {
+export function createMarketData(client: HlClient, network: HlNetwork, ids: HlIds): ExchangeMarketData {
   async function listContracts(query = '') {
     const q = query.trim().toUpperCase();
     const { universe, ctxs } = await getAssets(client);
@@ -158,7 +159,7 @@ export function createMarketData(client: HlClient, state: HlState, ids: HlIds): 
       .sort((a, b) =>
         Number(!a.asset.name.toUpperCase().startsWith(q)) - Number(!b.asset.name.toUpperCase().startsWith(q))
         || parseFloat(b.ctx.dayNtlVlm) - parseFloat(a.ctx.dayNtlVlm))
-      .map(({ asset, ctx }) => toContract(asset, ctx, state.isTestnet, ids));
+      .map(({ asset, ctx }) => toContract(asset, ctx, network, ids));
   }
 
   return {
@@ -172,7 +173,7 @@ export function createMarketData(client: HlClient, state: HlState, ids: HlIds): 
 
     async searchContractById(contractId) {
       const { asset, ctx } = await findAsset(client, ids.coin(contractId));
-      return { success: true, contract: toContract(asset, ctx, state.isTestnet, ids) };
+      return { success: true, contract: toContract(asset, ctx, network, ids) };
     },
 
     async retrieveBars(params) {

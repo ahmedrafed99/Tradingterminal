@@ -1,6 +1,7 @@
 /**
  * Integration test — exercises every adapter method against Hyperliquid testnet.
- * Run: HL_PRIVATE_KEY=0x... npx tsx test-hl.ts
+ * Run: npx tsx --env-file=.env.hl-testnet.local test-hl.ts
+ *      (settings listed in .env.hl-testnet.example)
  *
  * Tests:
  *   Auth           — connect, getStatus, isConnected, disconnect, reconnect
@@ -15,6 +16,7 @@
  */
 
 import { createHyperliquidAdapter } from './src/adapters/hyperliquid';
+import { HL_TESTNET } from './src/adapters/hyperliquid/networks';
 import { floatToWire, roundToSigFigs } from './src/adapters/hyperliquid/client';
 
 const PK = process.env.HL_PRIVATE_KEY;
@@ -107,7 +109,7 @@ async function main() {
 
   // ── 2. AUTH ERROR CASES ───────────────────────────────────────────────
   console.log('\n=== 2. AUTH ERROR CASES ===');
-  const badAdapter = createHyperliquidAdapter();
+  const badAdapter = createHyperliquidAdapter(HL_TESTNET);
 
   await assertThrows(
     () => badAdapter.auth.connect({ exchange: 'hyperliquid', credentials: { privateKey: 'not-a-key' } }),
@@ -124,8 +126,8 @@ async function main() {
 
   // ── 3. AUTH ───────────────────────────────────────────────────────────
   console.log('\n=== 3. AUTH ===');
-  const adapter = createHyperliquidAdapter();
-  await adapter.auth.connect({ exchange: 'hyperliquid', credentials: { privateKey: PK!, isTestnet: 'true' } });
+  const adapter = createHyperliquidAdapter(HL_TESTNET);
+  await adapter.auth.connect({ exchange: HL_TESTNET.id, credentials: { privateKey: PK! } });
   const status = adapter.auth.getStatus() as Record<string, unknown>;
 
   assert(adapter.auth.isConnected(),                         'isConnected() true');
@@ -138,7 +140,7 @@ async function main() {
   // Disconnect + reconnect
   adapter.auth.disconnect();
   assert(!adapter.auth.isConnected(), 'isConnected() false after disconnect');
-  await adapter.auth.connect({ exchange: 'hyperliquid', credentials: { privateKey: PK!, isTestnet: 'true' } });
+  await adapter.auth.connect({ exchange: HL_TESTNET.id, credentials: { privateKey: PK! } });
   assert(adapter.auth.isConnected(), 'isConnected() true after reconnect');
 
   // ── 4. ACCOUNTS ───────────────────────────────────────────────────────
@@ -434,8 +436,8 @@ async function main() {
 
   // ── 20. ADAPTER ISOLATION ────────────────────────────────────────────
   console.log('\n=== 20. ADAPTER ISOLATION ===');
-  const adapter2 = createHyperliquidAdapter();
-  await adapter2.auth.connect({ exchange: 'hyperliquid', credentials: { privateKey: PK!, isTestnet: 'true' } });
+  const adapter2 = createHyperliquidAdapter(HL_TESTNET);
+  await adapter2.auth.connect({ exchange: HL_TESTNET.id, credentials: { privateKey: PK! } });
   adapter2.auth.disconnect();
 
   // adapter1 should still be connected — its state is unaffected by adapter2

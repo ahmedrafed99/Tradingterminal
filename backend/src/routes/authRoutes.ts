@@ -4,7 +4,7 @@ import { validateBody } from '../validate';
 import { getAdapter, listConnected, getDefaultExchangeId, setDefaultExchangeId } from '../adapters/registry';
 import { listExchanges } from '../adapters/factory';
 import { buildAuthorizeUrl } from '../adapters/ctrader';
-import { connectBroker, disconnectBroker } from '../services/brokerConnections';
+import { connectBroker, disconnectBroker, renameConnection } from '../services/brokerConnections';
 import { userIdOf } from '../identity/session';
 import { LoginError } from '../adapters/types';
 
@@ -17,6 +17,8 @@ const router = Router();
 const ConnectSchema = z.object({
   exchange: z.string().min(1).default('projectx'),
   credentials: z.record(z.string(), z.string()).default({}),
+  /** Which saved login to reconnect, when no credentials are sent. */
+  connectionId: z.string().min(1).max(200).optional(),
   // Legacy ProjectX fields — mapped to credentials internally
   userName: z.string().min(1).optional(),
   username: z.string().min(1).optional(),
@@ -38,7 +40,7 @@ router.post('/connect', validateBody(ConnectSchema), async (req, res) => {
   if (!credentials['baseUrl'] && body.baseUrl) credentials['baseUrl'] = body.baseUrl;
 
   try {
-    const connectionId = await connectBroker(userIdOf(req), exchange, credentials);
+    const connectionId = await connectBroker(userIdOf(req), exchange, credentials, body.connectionId);
     res.json({ success: true, exchange, connectionId });
   } catch (err: unknown) {
     console.error('[auth/connect]', err instanceof Error ? err.message : 'Unknown error');
@@ -52,6 +54,23 @@ router.get('/ctrader/login-url', (_req, res) => {
     res.json({ success: true, url: buildAuthorizeUrl() });
   } catch (err: unknown) {
     res.status(503).json({ success: false, errorMessage: err instanceof Error ? err.message : 'cTrader unavailable' });
+  }
+});
+
+const RenameSchema = z.object({
+  connectionId: z.string().min(1).max(200),
+  name: z.string().trim().max(60),
+});
+
+// POST /auth/rename — the user's own name for a connection
+router.post('/rename', validateBody(RenameSchema), (req, res) => {
+  const { connectionId, name } = req.body as z.infer<typeof RenameSchema>;
+  try {
+    renameConnection(userIdOf(req), connectionId, name);
+    res.json({ success: true });
+  } catch (err: unknown) {
+    console.error('[auth/rename]', err instanceof Error ? err.message : 'Unknown error');
+    res.status(500).json({ success: false, errorMessage: 'Could not rename the connection' });
   }
 });
 

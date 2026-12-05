@@ -13,6 +13,8 @@ export interface BrokerSocketOptions {
   path: string;
   /** For brokers with no trade feed: every quote also counts as one tick. */
   ticksFromQuotes?: boolean;
+  /** For brokers with several connections: each account's events come over its own socket. */
+  socketPerAccount?: boolean;
 }
 
 /**
@@ -27,6 +29,7 @@ export class BrokerSocketAdapter implements RealtimeAdapter {
   private wasReconnecting = false;
   private subCounts = new Map<string, number>();
   private userAccounts = new Set<string>();
+  private accountSockets = new Map<string, BrokerSocketAdapter>();
 
   private quoteH = new Set<QuoteHandler>();
   private tickH = new Set<MarketTickHandler>();
@@ -75,6 +78,7 @@ export class BrokerSocketAdapter implements RealtimeAdapter {
   }
 
   async disconnect(): Promise<void> {
+    this.accountSockets.forEach((s) => { s.disconnect().catch(() => {}); });
     this.closedByUs = true;
     if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
     const open = this.ws;
@@ -85,6 +89,7 @@ export class BrokerSocketAdapter implements RealtimeAdapter {
 
   /** Reopens the socket if anything is still waiting on it (the broker was connected again). */
   resume(): void {
+    this.accountSockets.forEach((s) => s.resume());
     if (this.subCounts.size > 0 || this.userAccounts.size > 0) this.connect().catch(() => {});
   }
 
@@ -149,12 +154,45 @@ export class BrokerSocketAdapter implements RealtimeAdapter {
   subscribeDepth(_id: string): void {}
   unsubscribeDepth(_id: string): void {}
   subscribeUserEvents(accountId: string): void {
+    if (this.options.socketPerAccount) { this.accountSocket(accountId).subscribeUserEvents(accountId); return; }
     this.userAccounts.add(accountId);
     this.connect().catch(() => {});
     this.send({ action: 'subscribeUser', accountId });
   }
   /** Forgets the accounts being followed (the broker was disconnected). */
-  clearUserEvents(): void { this.userAccounts.clear(); }
+  clearUserEvents(): void {
+    this.releaseAccounts([...this.accountSockets.keys()]);
+    this.userAccounts.clear();
+  }
+
+  /** Stops following these accounts (their connection was disconnected). */
+  releaseAccounts(accountIds: string[]): void {
+    for (const id of accountIds) {
+      const socket = this.accountSockets.get(id);
+      if (socket) {
+        socket.userHubH = new Set(); // letting one account go is not the broker going offline
+        socket.disconnect().catch(() => {});
+      }
+      this.accountSockets.delete(id);
+      this.userAccounts.delete(id);
+    }
+  }
+
+  private accountSocket(accountId: string): BrokerSocketAdapter {
+    let socket = this.accountSockets.get(accountId);
+    if (!socket) {
+      socket = new BrokerSocketAdapter({ path: `${this.options.path}?account=${encodeURIComponent(accountId)}` });
+      // Account events reach whoever listens here; prices stay on this adapter's own socket
+      socket.orderH = this.orderH;
+      socket.positionH = this.positionH;
+      socket.accountH = this.accountH;
+      socket.tradeH = this.tradeH;
+      socket.userReconH = this.userReconH;
+      socket.userHubH = this.userHubH;
+      this.accountSockets.set(accountId, socket);
+    }
+    return socket;
+  }
 
   // ── Handlers ──
   onQuote(h: QuoteHandler): void { this.quoteH.add(h); }

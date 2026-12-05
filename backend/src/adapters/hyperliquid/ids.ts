@@ -28,11 +28,16 @@ export class HlIds {
     return `${this.state.isTestnet ? TESTNET_PREFIX : CONTRACT_PREFIX}${coin}`;
   }
 
+  /** True for this network's contract ids. */
+  owns(contractId: string): boolean {
+    return contractId === this.contract(coinOf(contractId));
+  }
+
   /** The coin behind a contract id; refuses a symbol saved from the other network. */
   coin(contractId: string): string {
     const coin = coinOf(contractId);
-    if (isHlContractId(contractId) && contractId !== this.contract(coin)) {
-      throw new Error(`${coin} on this chart is from Hyperliquid ${this.state.isTestnet ? 'live' : 'testnet'}. Pick it again from symbol search.`);
+    if (isHlContractId(contractId) && !this.owns(contractId)) {
+      throw new Error(`${coin} on this chart is from Hyperliquid ${this.state.isTestnet ? 'live' : 'testnet'}. Connect it in Settings, or pick the symbol again from symbol search.`);
     }
     return coin;
   }

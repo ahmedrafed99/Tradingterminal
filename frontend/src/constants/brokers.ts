@@ -22,11 +22,37 @@ export interface BrokerInfo {
   reportsLegPrices?: boolean;
   /** Start of this broker's contract ids. The default broker (ProjectX) has none. */
   contractPrefix?: string;
+  /** Several accounts can be connected at once, each with its own key. */
+  multipleConnections?: boolean;
+  /** Path of this broker's own live-data socket. */
+  socketPath?: string;
+  /** The broker's testnet, a connection of its own (by broker id). */
+  testnetId?: string;
+  /** Set on a testnet: the broker it belongs to, under which Settings and symbol search show it. */
+  testnetOf?: string;
 }
 
 export const PROJECTX_ID = 'projectx';
 export const CTRADER_ID = 'ctrader';
 export const HYPERLIQUID_ID = 'hyperliquid';
+export const HYPERLIQUID_TESTNET_ID = 'hyperliquid-testnet';
+
+const HYPERLIQUID: BrokerInfo = {
+  id: HYPERLIQUID_ID,
+  label: 'Hyperliquid',
+  logo: 'https://www.google.com/s2/favicons?domain=hyperliquid.xyz&sz=64',
+  login: 'wallet-key',
+  defaultSymbol: 'BTC',
+  listsOnEmptySearch: true,
+  category: { id: 'hyperliquid', label: 'Hyperliquid' },
+  contractPrefix: 'HL.',
+  socketPath: '/ws/hl',
+  multipleConnections: true,
+  testnetId: HYPERLIQUID_TESTNET_ID,
+  trailingStops: false,
+  multipleTargets: true,
+  reportsLegPrices: true,
+};
 
 export const BROKERS: BrokerInfo[] = [
   {
@@ -48,26 +74,34 @@ export const BROKERS: BrokerInfo[] = [
     category: { id: 'cfd', label: 'CFD' },
     contractPrefix: 'CT.',
   },
+  HYPERLIQUID,
   {
-    id: HYPERLIQUID_ID,
-    label: 'Hyperliquid',
-    logo: 'https://www.google.com/s2/favicons?domain=hyperliquid.xyz&sz=64',
-    login: 'wallet-key',
-    defaultSymbol: 'BTC',
-    listsOnEmptySearch: true,
-    category: { id: 'hyperliquid', label: 'Hyperliquid' },
-    contractPrefix: 'HL.',
-    trailingStops: false,
-    multipleTargets: true,
-    reportsLegPrices: true,
+    ...HYPERLIQUID,
+    id: HYPERLIQUID_TESTNET_ID,
+    label: 'Hyperliquid testnet',
+    contractPrefix: 'HL.TEST.',
+    socketPath: '/ws/hl-testnet',
+    testnetId: undefined,
+    testnetOf: HYPERLIQUID_ID,
   },
 ];
 
-/** Items (accounts) in one group per exchange, in the order the app lists brokers; empty groups are left out. */
+/** Brokers offered by name; their testnets are reached through them. */
+export const MAIN_BROKERS = BROKERS.filter((b) => !b.testnetOf);
+
+/** A broker followed by its testnet, if it has one. */
+export function networksOf(broker: BrokerInfo): BrokerInfo[] {
+  return [broker, ...BROKERS.filter((b) => b.testnetOf === broker.id)];
+}
+
+/**
+ * Items (connections, accounts) in one group per exchange, in the order the app lists brokers;
+ * a testnet's items follow the live ones in its exchange's group. Empty groups are left out.
+ */
 export function groupByBroker<T extends { exchange?: string }>(items: T[]): { broker: BrokerInfo; items: T[] }[] {
-  return BROKERS.map((broker) => ({
+  return MAIN_BROKERS.map((broker) => ({
     broker,
-    items: items.filter((item) => brokerIdOf(item) === broker.id),
+    items: networksOf(broker).flatMap((n) => items.filter((item) => brokerIdOf(item) === n.id)),
   })).filter((g) => g.items.length > 0);
 }
 
@@ -78,7 +112,9 @@ export function getBroker(id: string | undefined): BrokerInfo | undefined {
 /** The broker whose own id format a contract id uses; undefined for ProjectX and view-only ids. */
 export function brokerOfContract(contractId: string | null | undefined): BrokerInfo | undefined {
   if (!contractId) return undefined;
-  return BROKERS.find((b) => b.contractPrefix && contractId.startsWith(b.contractPrefix));
+  // The longest match wins: a testnet's prefix starts with its broker's
+  return BROKERS.filter((b) => b.contractPrefix && contractId.startsWith(b.contractPrefix))
+    .sort((a, b) => b.contractPrefix!.length - a.contractPrefix!.length)[0];
 }
 
 /** Connections saved before there was a choice of broker have none recorded: they are ProjectX. */

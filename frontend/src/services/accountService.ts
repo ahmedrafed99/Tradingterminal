@@ -11,6 +11,8 @@ export interface Account {
   isVisible: boolean;
   /** Broker id the account belongs to (constants/brokers). */
   exchange?: string;
+  /** The connection it came through. */
+  connectionId?: string;
   /** ISO code of the account's money, when the broker reports it (default USD). */
   currency?: string;
   ineligible?: boolean;

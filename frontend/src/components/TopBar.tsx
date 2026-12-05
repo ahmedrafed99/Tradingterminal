@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { groupByBroker } from '../constants/brokers';
+import { getBroker, groupByBroker } from '../constants/brokers';
 import { BrokerHeading } from './shared/BrokerHeading';
 import { SymbolLogo } from './shared/SymbolLogo';
+import { TestnetTag } from './shared/TestnetTag';
 import { LockoutButton } from './LockoutButton';
 import { useShallow } from 'zustand/react/shallow';
 import { ChevronDown } from './icons/ChevronDown';
@@ -157,6 +158,7 @@ export function TopBar() {
   }, [connected, updateAccount]);
 
   const activeAccount = accounts.find((a) => a.id === activeAccountId);
+  // A testnet account shows its exchange's logo
   const activeBroker = activeAccount && groupByBroker([activeAccount])[0]?.broker;
   const privacyOn = hideAccountName;
   const [acctOpen, setAcctOpen] = useState(false);
@@ -290,6 +292,7 @@ export function TopBar() {
                             {id && <span style={{ transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: privacyOn ? 0.4 : 1, filter: privacyOn ? 'blur(5px)' : 'none', userSelect: privacyOn ? 'none' : 'auto' }}> - {id}</span>}
                           </span>
                           <span className="flex items-center gap-2" style={{ marginLeft: 16 }}>
+                            {getBroker(a.exchange)?.testnetOf && <TestnetTag className="-my-1" />}
                             {a.ineligible && (
                               <span className="text-xs font-semibold" style={{ color: 'var(--color-sell)' }}>Blown</span>
                             )}

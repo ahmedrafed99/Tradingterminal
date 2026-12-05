@@ -7,6 +7,7 @@ export interface CredentialProfile {
   baseUrl?: string;
   label?: string;    // display name (optional)
   exchange?: string; // broker id (constants/brokers); missing = projectx
+  disconnected?: boolean; // the user pressed Disconnect (set by the server)
 }
 
 export const credentialService = {

@@ -12,7 +12,7 @@ import { InstrumentLogo } from './shared/InstrumentLogo';
 import { RADIUS, SHADOW, Z } from '../constants/layout';
 import { SearchIcon } from './icons/SearchIcon';
 import { optionState, OPTION_SELECTED_BG, OPTION_HOVER } from '../constants/styles';
-import { PROJECTX_ID, CTRADER_ID, BROKERS, getBroker, brokerOfContract } from '../constants/brokers';
+import { PROJECTX_ID, CTRADER_ID, MAIN_BROKERS, getBroker, brokerOfContract, brokerIdOf, networksOf } from '../constants/brokers';
 
 const WATCHLIST = 'watchlist';
 
@@ -27,7 +27,7 @@ interface Category {
 
 const CATEGORIES: Category[] = [
   { id: WATCHLIST,    label: 'Watchlist',  market: null,        broker: null,        disabled: false },
-  ...BROKERS.map((b) => ({ ...b.category, market: null, broker: b.id, disabled: false })),
+  ...MAIN_BROKERS.map((b) => ({ ...b.category, market: null, broker: b.id, disabled: false })),
   { id: 'perpetuals', label: 'Perpetuals', market: 'perpetual', broker: null,        disabled: false },
   { id: 'spot',       label: 'Spot',       market: 'spot',      broker: null,        disabled: false },
   { id: 'stocks',     label: 'Stocks',     market: null,        broker: null,        disabled: true },
@@ -70,7 +70,8 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
     if (isViewOnlyContract(contract)) return contract?.market === 'spot' ? 'spot' : 'perpetuals';
     return (brokerOfContract(contract?.id) ?? getBroker(PROJECTX_ID)!).category.id;
   });
-  const [activeExchange, setActiveExchange] = useState<string>(ALL_EXCHANGES);
+  // Starts on the chart's own network, so a testnet symbol opens the testnet list
+  const [activeExchange, setActiveExchange] = useState<string>(() => brokerOfContract(contract?.id)?.id ?? ALL_EXCHANGES);
   const [viewOnlyExchanges, setViewOnlyExchanges] = useState<ViewOnlyExchange[]>(
     () => marketDataService.peekViewOnlyExchanges() ?? [],
   );
@@ -81,10 +82,12 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
   const categories = hideWatchlistTab ? CATEGORIES.filter((c) => c.id !== WATCHLIST) : CATEGORIES;
   const currentCategory = CATEGORIES.find((c) => c.id === activeCategory);
   const categoryMarket = currentCategory?.market ?? null;
-  const broker = getBroker(currentCategory?.broker ?? undefined);
-  const brokerConnected = useStore((s) =>
-    s.connections.some((c) => c.status === 'connected' && (c.exchange ?? PROJECTX_ID) === broker?.id),
-  );
+  const mainBroker = getBroker(currentCategory?.broker ?? undefined);
+  const connectedIds = useStore((s) => s.connections.filter((c) => c.status === 'connected').map(brokerIdOf).join(','));
+  // The networks of this tab's broker that can be listed: the connected ones
+  const networks = mainBroker ? networksOf(mainBroker).filter((b) => connectedIds.split(',').includes(b.id)) : [];
+  const broker = networks.find((b) => b.id === activeExchange) ?? networks[0] ?? mainBroker;
+  const brokerConnected = networks.length > 0;
   const isWatchlist = activeCategory === WATCHLIST;
 
   const watchlist = useStore((s) => selectActiveWatchlist(s).symbols);
@@ -137,7 +140,7 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
           .filter((x) => x.markets.includes(categoryMarket))
           .map((x) => ({ id: x.id, label: x.label, logo: exchangeLogoUrl(x.id) })),
       ]
-    : broker ? [{ id: broker.id, label: broker.label, logo: broker.logo }] : [];
+    : (networks.length > 0 ? networks : broker ? [broker] : []).map((b) => ({ id: b.id, label: b.label, logo: b.logo }));
 
   return (
     <div
@@ -208,7 +211,7 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
       {!isWatchlist && (exchangeOptions.length > 1 || broker) ? (
         <div className="flex items-center gap-1 flex-wrap" style={{ padding: '6px 20px 0' }}>
           {exchangeOptions.map((ex) => {
-            const selected = !!broker || ex.id === activeExchange;
+            const selected = broker ? ex.id === broker.id : ex.id === activeExchange;
             return (
               <button
                 key={ex.id || 'all'}
