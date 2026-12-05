@@ -3,7 +3,7 @@ import type { Trade } from '../../services/tradeService';
 import { Z } from '../../constants/layout';
 import { TABLE_ROW_STRIPE } from '../../constants/styles';
 import { formatTime, formatDuration } from '../../utils/formatters';
-import { tradingDurationMs } from '../../utils/marketHours';
+import { heldDurationMs } from '../../utils/tradeMatching';
 import { useStore } from '../../store/useStore';
 import { useCurrencySymbol } from '../../utils/money';
 import { roundSize } from '../../utils/sizing';
@@ -124,7 +124,7 @@ export function TradesTable({
         case 'qty': return g.totalQty;
         case 'entry': return g.entry?.price ?? 0;
         case 'exit': return g.exits.length === 1 ? g.exits[0].price : g.exits.length;
-        case 'duration': return g.entry ? tradingDurationMs(g.entry.creationTimestamp, g.latestTime) : 0;
+        case 'duration': return g.entry ? heldDurationMs(g.entry.contractId, g.entry.creationTimestamp, g.latestTime) : 0;
         case 'pnl': return g.totalPnl;
         case 'fees': return g.totalFees;
         case 'commissions': return g.totalCommissions;
@@ -234,7 +234,7 @@ export function TradesTable({
                 </div>
                 <div className="px-3 text-center text-(--color-text) whitespace-nowrap">{trade.price.toFixed(priceDigits(contractOf(trade.contractId)))}</div>
                 <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">
-                  {group.entry ? formatDuration(tradingDurationMs(group.entry.creationTimestamp, trade.creationTimestamp)) : '—'}
+                  {group.entry ? formatDuration(heldDurationMs(trade.contractId, group.entry.creationTimestamp, trade.creationTimestamp)) : '—'}
                 </div>
                 <div className="px-3 text-center whitespace-nowrap">
                   <span
@@ -303,7 +303,7 @@ export function TradesTable({
                   {group.exits.length} exits {isExpanded ? '▾' : '▸'}
                 </div>
                 <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">
-                  {group.entry ? formatDuration(tradingDurationMs(group.entry.creationTimestamp, group.latestTime)) : '—'}
+                  {group.entry ? formatDuration(heldDurationMs(group.entry.contractId, group.entry.creationTimestamp, group.latestTime)) : '—'}
                 </div>
                 <div className="px-3 text-center whitespace-nowrap">
                   <span
@@ -359,7 +359,7 @@ export function TradesTable({
                     <div className="px-3 text-center" />
                     <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">{trade.price.toFixed(priceDigits(contractOf(trade.contractId)))}</div>
                     <div className="px-3 text-center text-(--color-text-muted)/60 whitespace-nowrap">
-                      {group.entry ? formatDuration(tradingDurationMs(group.entry.creationTimestamp, trade.creationTimestamp)) : '—'}
+                      {group.entry ? formatDuration(heldDurationMs(trade.contractId, group.entry.creationTimestamp, trade.creationTimestamp)) : '—'}
                     </div>
                     <div className="px-3 text-center whitespace-nowrap">
                       <span className={trade.profitAndLoss! > 0 ? 'text-(--color-buy)/70' : trade.profitAndLoss! < 0 ? 'text-(--color-sell)/70' : 'text-(--color-text-muted)'}>

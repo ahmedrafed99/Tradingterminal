@@ -5,7 +5,7 @@ import { tradeService } from '../../services/tradeService';
 import { useStore } from '../../store/useStore';
 import { OrderSide } from '../../types/enums';
 import { getDateRange, type DatePreset, DATE_PRESET_LABELS } from '../../utils/cmeSession';
-import { buildEntryMap } from '../chart/TradeZonePrimitive';
+import { buildEntryMap } from '../../utils/tradeMatching';
 import { Button } from '../shared/Button';
 import { CustomSelect } from '../shared/CustomSelect';
 import { TradesTable, type TradeRowInput } from '../shared/TradesTable';

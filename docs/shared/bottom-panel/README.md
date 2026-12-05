@@ -76,11 +76,11 @@ Symbol cells in Orders, Positions, Trades and Conditions show logo + symbol (`sh
   - **Parent row**: entry time, total qty, entry price, `N exits ▸/▾` toggle, total duration (entry → last exit), summed P&L / Fees / Comm. / Net.
   - **Sub-rows** (when expanded): indented, dimmer text, showing each exit's time, qty, exit price, individual duration (entry → that exit), individual P&L / Fees / Comm. / Net. Side, Symbol, and Entry columns are left blank (inherited from parent).
   - Expand/collapse is local UI state (`useState<Set<number>>`), toggled by clicking the "N exits" cell.
-- **Duration column**: Shows elapsed time from entry to exit, formatted as `Xs`, `Xm Ys`, or `Xh Ym Zs`.
+- **Duration column**: Shows elapsed time from entry to exit, formatted as `Xs`, `Xm Ys`, or `Xh Ym Zs`. Futures leave out the hours their market is closed; Hyperliquid and cTrader count clock time (`heldDurationMs()`).
 - **Click-to-show-on-chart**: Clicking a single-exit row toggles `toggleTradeVisibility(tradeId)`. Clicking a multi-exit parent row toggles all exit IDs at once via `toggleTradeVisibilityBulk(tradeIds)`. Clicking an individual sub-row toggles just that exit. Selected rows get a warm amber highlight: `bg-(--color-warning)/10` background tint with a `border border-(--color-warning)/60` outline. Non-selected rows have `border border-transparent` to preserve layout. Visible trade IDs are consumed by `CandlestickChart.tsx` to render trade zone overlays on the chart via `TradeZonePrimitive`.
 - **Mark all on chart**: A "Mark all on chart" button left of the date preset selector draws every trade in the selected period on the chart (each chart shows its own symbol). Trades without a matched entry can't be drawn. It disappears once all of them are shown.
 - **Clear chart marks**: When any trades are visible on the chart (`visibleTradeIds.length > 0`), a "Clear chart marks" button appears next to it. Clicking it calls `clearVisibleTradeIds()` to dismiss all trade zone overlays at once. The button disappears when no trades are highlighted.
-- Entry prices resolved via `buildEntryMap()` from `TradeZonePrimitive.ts` (FIFO matching with size-aware claiming — a single entry trade can match multiple partial exits).
+- Entries resolved via `buildEntryMap()` from `utils/tradeMatching.ts` (a single entry can match multiple partial exits). Fills of one opening order, or openings closed together, show as one entry: average price, total fees. Futures match within a CME session day; brokers with `ignoresCmeSessions` (`constants/brokers.ts`) carry trades past 6 PM ET.
 - Opening half-turns (`profitAndLoss === null`) and voided trades are filtered out.
 - Trades displayed in reverse chronological order (most recent first) by default.
 
@@ -89,7 +89,7 @@ Symbol cells in Orders, Positions, Trades and Conditions show logo + symbol (`sh
 When a trade ID is in `visibleTradeIds`, `useChartWidgets` renders trade zone overlays via `TradeZonePrimitive`:
 
 - `useChartWidgets` merges `sessionTrades` + `displayTrades` (deduplicated by ID) before calling `matchTrades()`. This ensures clicks from the Trades tab work regardless of which date preset is active — `displayTrades` may contain trades outside the current CME session.
-- `matchTrades()` finds exit trades by ID, then resolves their entry counterpart via `buildEntryMap()` (FIFO). Each matched pair produces a `TradeZone` rendered as an entry/exit rectangle.
+- `matchTrades()` finds exit trades by ID, then resolves their entry counterpart via `buildEntryMap()`. Each matched pair produces a `TradeZone` rendered as an entry/exit rectangle.
 - Profitable zones are green, losing zones are red.
 - When `chartSettings.extendTradeZoneRight` is enabled (via Settings → Trading tab), the trade zone rectangle extends to the right edge of the chart instead of stopping at the exit candle.
 - The subscription reacts to changes in `visibleTradeIds`, `sessionTrades`, `displayTrades`, and `chartSettings.extendTradeZoneRight`.

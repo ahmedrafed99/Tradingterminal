@@ -5,8 +5,7 @@
 
 import type { Trade } from '../services/tradeService';
 import { OrderSide } from '../types/enums';
-import { buildEntryMap } from '../components/chart/TradeZonePrimitive';
-import { tradingDurationMs } from './marketHours';
+import { buildEntryMap, heldDurationMs } from './tradeMatching';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -405,7 +404,7 @@ export function buildDurationComparison(grouped: GroupedTrade[]): DurationCompar
   const avgDur = (trades: GroupedTrade[]) => {
     if (trades.length === 0) return 0;
     const total = trades.reduce(
-      (sum, trade) => sum + tradingDurationMs(trade.entryTime, trade.exitTime),
+      (sum, trade) => sum + heldDurationMs(trade.exits[0].contractId, trade.entryTime, trade.exitTime),
       0,
     );
     return total / trades.length;

@@ -12,6 +12,7 @@ import type { CanvasRenderingTarget2D } from 'fancy-canvas';
 import type { Trade } from '../../services/tradeService';
 import { OrderSide } from '../../types/enums';
 import { floorToCandlePeriod } from './barUtils';
+import { buildEntryMap } from '../../utils/tradeMatching';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -22,75 +23,6 @@ export interface TradeZone {
 }
 
 // ── Trade Matching ─────────────────────────────────────────────────────────
-
-const _nyDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' });
-const _nyHour = new Intl.DateTimeFormat('en-US', { hour: '2-digit', hour12: false, timeZone: 'America/New_York' });
-
-/** CME session day: trades from 6 PM–midnight ET belong to the next calendar day's session. */
-function cmeSessionDay(isoStr: string): string {
-  const date = new Date(isoStr);
-  if (parseInt(_nyHour.format(date), 10) >= 18)
-    return _nyDate.format(new Date(date.getTime() + 86_400_000));
-  return _nyDate.format(date);
-}
-
-/**
- * Build a map of closing-trade-ID → matched opening trade.
- * FIFO matching is scoped per (contractId × CME session day) so entries
- * from one session never absorb exits from a different session.
- */
-export function buildEntryMap(sessionTrades: Trade[]): Map<string, Trade> {
-  const map = new Map<string, Trade>();
-
-  // Group by contractId × session day
-  const byContract = new Map<string, { opens: Trade[]; closes: Trade[] }>();
-  for (const t of sessionTrades) {
-    if (t.voided) continue;
-    const key = `${t.contractId}:${cmeSessionDay(t.creationTimestamp)}`;
-    if (!byContract.has(key)) byContract.set(key, { opens: [], closes: [] });
-    const group = byContract.get(key)!;
-    if (t.profitAndLoss === null) group.opens.push(t);
-    else group.closes.push(t);
-  }
-
-  for (const { opens, closes } of byContract.values()) {
-    // Sort chronologically
-    opens.sort(
-      (a, b) =>
-        new Date(a.creationTimestamp).getTime() -
-        new Date(b.creationTimestamp).getTime(),
-    );
-    closes.sort(
-      (a, b) =>
-        new Date(a.creationTimestamp).getTime() -
-        new Date(b.creationTimestamp).getTime(),
-    );
-
-    // Track remaining unclaimed size per entry trade (supports partial exits)
-    const remaining = new Map<string, number>();
-    for (const o of opens) remaining.set(o.id, o.size);
-
-    for (const exit of closes) {
-      const exitTime = new Date(exit.creationTimestamp).getTime();
-      // Entry has opposite side: if exit is buy (side 0), entry is sell (side !== 0) and vice versa
-      const entryIsBuy = exit.side !== OrderSide.Buy;
-
-      const entry = opens.find(
-        (t) =>
-          (entryIsBuy ? t.side === OrderSide.Buy : t.side !== OrderSide.Buy) &&
-          (remaining.get(t.id) ?? 0) >= exit.size &&
-          new Date(t.creationTimestamp).getTime() <= exitTime,
-      );
-
-      if (entry) {
-        remaining.set(entry.id, (remaining.get(entry.id) ?? 0) - exit.size);
-        map.set(exit.id, entry);
-      }
-    }
-  }
-
-  return map;
-}
 
 /**
  * Match visible closing trades to their opening half-turns.

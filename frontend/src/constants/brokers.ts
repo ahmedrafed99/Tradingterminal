@@ -14,6 +14,8 @@ export interface BrokerInfo {
   listsOnEmptySearch: boolean;
   /** Symbol search tab listing this broker's instruments. */
   category: { id: string; label: string };
+  /** Its markets don't use CME sessions: trades carry past 6 PM ET and time held is clock time. */
+  ignoresCmeSessions?: boolean;
   /** False when the broker can't trail a stop: the chart hides the Trail button. */
   trailingStops?: boolean;
   /** Decimal-sized orders can carry several take profits (otherwise one, for the whole size). */
@@ -52,6 +54,7 @@ const HYPERLIQUID: BrokerInfo = {
   trailingStops: false,
   multipleTargets: true,
   reportsLegPrices: true,
+  ignoresCmeSessions: true,
 };
 
 export const BROKERS: BrokerInfo[] = [
@@ -73,6 +76,7 @@ export const BROKERS: BrokerInfo[] = [
     listsOnEmptySearch: true,
     category: { id: 'cfd', label: 'CFD' },
     contractPrefix: 'CT.',
+    ignoresCmeSessions: true,
   },
   HYPERLIQUID,
   {

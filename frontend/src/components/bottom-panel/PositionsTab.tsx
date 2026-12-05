@@ -12,7 +12,7 @@ import { selectActiveContract, selectVisibleContractIds, visibleContracts } from
 import { OrderSide, OrderStatus, OrderType, PositionType } from '../../types/enums';
 import { formatTime, formatDuration, formatAccountName } from '../../utils/formatters';
 import { calcPnl, roundToTick } from '../../utils/instrument';
-import { tradingDurationMs } from '../../utils/marketHours';
+import { heldDurationMs } from '../../utils/tradeMatching';
 import { markAsManualClose } from '../../services/manualCloseTracker';
 import { showToast, errorMessage } from '../../utils/toast';
 import { CustomSelect } from '../shared/CustomSelect';
@@ -345,7 +345,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
         }
         case 'tp': return r.tpPrice ?? -Infinity;
         case 'sl': return r.slPrice ?? -Infinity;
-        case 'duration': return r.openTime ? tradingDurationMs(r.openTime, new Date().toISOString()) : 0;
+        case 'duration': return r.openTime ? heldDurationMs(r.contractId, r.openTime, new Date().toISOString()) : 0;
       }
     };
     return [...rows].sort((a, b) => {
@@ -599,7 +599,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
                   )}
                 </div>
                 <div className="px-1 text-center text-(--color-text-muted) whitespace-nowrap">
-                  {r.openTime ? formatDuration(tradingDurationMs(r.openTime, new Date().toISOString())) : EMPTY}
+                  {r.openTime ? formatDuration(heldDurationMs(r.contractId, r.openTime, new Date().toISOString())) : EMPTY}
                 </div>
                 {/* TP */}
                 <div className="px-1 text-center whitespace-nowrap overflow-hidden">
