@@ -56,7 +56,8 @@ A chevron button is centered on the `VerticalSeparator` drag bar in `App.tsx`:
 ## Positions Tab
 
 - Filters (account, symbol) and the red **Flatten all** button sit at the right end of the tab bar (portalled into `BottomPanel`'s toolbar slot), so the columns get the full panel width.
-- Columns: Time, Side, Symbol, Qty, Entry, Pts Taken, Unreal P&L, Duration, TP, SL, Close. Header and rows share one width (`COLUMNS_WIDTH`) so they stay aligned: full width on narrow panels, up to 70% on wide ones.
+- Columns: Time, Side, Symbol, Qty, Entry, Pts Taken / P&L Taken, Unreal P&L, Duration, TP, SL, Close. Header and rows share one width (`COLUMNS_WIDTH`) so they stay aligned: full width on narrow panels, up to 70% on wide ones.
+- Pts Taken / P&L Taken shows what partial closes have taken: average price move, or money realized before fees (`utils/positionTaken.ts`). The number in brackets is the size closed so far. It switches with Unreal P&L on click.
 - Unreal P&L toggles between money and points on click; the price move in percent (`shared/PnlPercent`) is always shown beside it.
 
 ## Instrument cells

@@ -747,9 +747,10 @@
     },
     {
       "name": "PositionsTab",
-      "keywords": ["positions", "open positions", "bottom panel", "flatten", "all accounts", "tp", "sl", "unrealized pnl", "pts taken", "filter"],
+      "keywords": ["positions", "open positions", "bottom panel", "flatten", "all accounts", "tp", "sl", "unrealized pnl", "pts taken", "pnl taken", "filter"],
       "files": [
         "frontend/src/components/bottom-panel/PositionsTab.tsx",
+        "frontend/src/utils/positionTaken.ts",
         "frontend/src/components/bottom-panel/BottomPanel.tsx",
         "frontend/src/services/positionService.ts",
         "frontend/src/hooks/useContracts.ts",
@@ -772,7 +773,7 @@
         { "event": "click", "element": "position row", "purpose": "switch active account + chart contract to this position's instrument" },
         { "event": "click", "element": "inline X (flatten) button", "purpose": "close (flatten) that individual position" },
         { "event": "click", "element": "Flatten all button", "purpose": "close all visible positions in current filter scope" },
-        { "event": "click", "element": "PnL value span", "purpose": "toggle pnlMode between $/pts" },
+        { "event": "click", "element": "PnL value span / Pts Taken cell", "purpose": "toggle pnlMode between $/pts" },
         { "event": "onQuote (realtimeService)", "element": "realtime quote stream", "purpose": "update live unrealized P&L for non-active-account contracts; batched via requestAnimationFrame" }
       ]
     },

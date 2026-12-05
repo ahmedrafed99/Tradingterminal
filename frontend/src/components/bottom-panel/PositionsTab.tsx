@@ -21,7 +21,7 @@ import { CustomSelect } from '../shared/CustomSelect';
 import { allTradesCache } from './TradesTab';
 import { getDateRange } from '../../utils/cmeSession';
 import { useCurrencySymbol } from '../../utils/money';
-import { roundSize } from '../../utils/sizing';
+import { calcTaken } from '../../utils/positionTaken';
 import { Button } from '../shared/Button';
 import { useContracts } from '../../hooks/useContracts';
 import { contractSymbol } from '../../utils/contractSymbol';
@@ -43,6 +43,7 @@ interface PositionRow {
   openTime: string | null;       // ISO
   ptsTaken: number | null;       // avg pts captured per closed-contract (null if no partials)
   contractsClosed: number;
+  pnlTaken: number;              // money realized by those partial closes, before fees
   tpPrice: number | null;
   tpCount: number;
   slPrice: number | null;
@@ -95,19 +96,6 @@ function findOpenSegment(allTrades: Trade[], contractId: string, currentSize: nu
     openTime: segmentOpens[0].creationTimestamp,
     closes: segmentCloses,
   };
-}
-
-/** Avg pts captured per closed contract — uses contract price diff if available, else P&L/tickValue fallback. */
-function calcPtsTaken(closes: Trade[], averagePrice: number, isLong: boolean): { pts: number; contracts: number } {
-  const dir = isLong ? 1 : -1;
-  let weightedPts = 0;
-  let contracts = 0;
-  for (const c of closes) {
-    const pts = (c.price - averagePrice) * dir;
-    weightedPts += pts * c.size;
-    contracts += c.size;
-  }
-  return { pts: contracts > 0 ? weightedPts / contracts : 0, contracts: roundSize(contracts) };
 }
 
 export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null }) {
@@ -260,7 +248,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
         const contract = contractsRef.current.get(String(p.contractId)) ?? null;
         const trades = allTradesCache.get(p.accountId) ?? [];
         const seg = findOpenSegment(trades, String(p.contractId), p.size, isLong);
-        const { pts, contracts: contractsClosed } = calcPtsTaken(seg.closes, p.averagePrice, isLong);
+        const { pts, contracts: contractsClosed, pnl: pnlTaken } = calcTaken(seg.closes, p.averagePrice, isLong);
 
         // Match SL/TP orders — opposite side, same contract, suspended/active leg.
         // openOrders is scoped to the active account only; for positions on other
@@ -307,6 +295,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
           openTime: seg.openTime,
           ptsTaken: contractsClosed > 0 ? pts : null,
           contractsClosed,
+          pnlTaken,
           tpPrice: tpLegs[0]?.limitPrice ?? null,
           tpCount: tpLegs.length,
           slPrice: slLegs[0]?.stopPrice ?? null,
@@ -339,7 +328,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
         case 'symbol': return contractSymbol(contractOf(r.contractId), r.contractId);
         case 'qty': return r.size;
         case 'entry': return r.averagePrice;
-        case 'pts': return r.ptsTaken ?? -Infinity;
+        case 'pts': return r.ptsTaken == null ? -Infinity : pnlMode === '$' ? r.pnlTaken : r.ptsTaken;
         case 'pnl': {
           if (r.lastPrice == null || !r.contract) return -Infinity;
           const diff = r.isLong ? r.lastPrice - r.averagePrice : r.averagePrice - r.lastPrice;
@@ -355,7 +344,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
       if (typeof va === 'string' && typeof vb === 'string') return va.localeCompare(vb) * dir;
       return ((va as number) - (vb as number)) * dir;
     });
-  }, [rows, sortCol, sortDir, contractOf]);
+  }, [rows, sortCol, sortDir, contractOf, pnlMode]);
 
   // ── Actions ──
   const [closingKey, setClosingKey] = useState<string | null>(null);
@@ -409,7 +398,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
 
   // ── Layout ──
   // minmax(0,Nfr) prevents content from driving column width — badges never push neighbours
-  const cols = 'gap-x-2 pr-4 grid-cols-[minmax(0,1.2fr)_minmax(0,0.7fr)_minmax(0,1.6fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1.9fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)]';
+  const cols = 'gap-x-2 pr-4 grid-cols-[minmax(0,1.2fr)_minmax(0,0.7fr)_minmax(0,1.6fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.7fr)_minmax(0,1.9fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)]';
   let rowIdx = 0;
 
   const headerCells: [string, SortColumn][] = [
@@ -418,7 +407,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
     ['Symbol', 'symbol'],
     ['Qty', 'qty'],
     ['Entry', 'entry'],
-    ['Pts Taken', 'pts'],
+    [pnlMode === '$' ? 'P&L Taken' : 'Pts Taken', 'pts'],
     ['Unreal P&L', 'pnl'],
     ['Duration', 'duration'],
     ['TP', 'tp'],
@@ -513,6 +502,8 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
           const ptsLive = (r.lastPrice != null && r.contract)
             ? roundToTick((r.isLong ? r.lastPrice - r.averagePrice : r.averagePrice - r.lastPrice), r.contract.tickSize)
             : null;
+          // Taken by partial closes — switches with Unreal P&L
+          const taken = r.ptsTaken == null ? null : pnlMode === '$' ? r.pnlTaken : r.ptsTaken;
           const pnlColor = pnl == null ? 'text-(--color-text-muted)'
             : pnl > 0 ? 'text-(--color-buy)' : pnl < 0 ? 'text-(--color-sell)' : 'text-(--color-text-muted)';
 
@@ -569,12 +560,19 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
                 <div className="px-1 text-center text-(--color-text) whitespace-nowrap">
                   {r.averagePrice.toFixed(priceDigits(r.contract))}
                 </div>
-                <div className="px-1 text-center whitespace-nowrap">
-                  {r.ptsTaken == null ? (
+                <div
+                  className={`px-1 text-center whitespace-nowrap ${taken == null ? '' : RESULT_HOVER_CELL}`}
+                  onClick={taken == null ? undefined : (e) => { e.stopPropagation(); togglePnlMode(); }}
+                  title={taken == null ? undefined : `${r.contractsClosed} closed so far · switch to ${pnlMode === '$' ? 'points' : cur}`}
+                >
+                  {taken == null ? (
                     <span className="text-(--color-text-dim)">{EMPTY}</span>
                   ) : (
-                    <span className={r.ptsTaken >= 0 ? 'text-(--color-buy)' : 'text-(--color-sell)'}>
-                      {r.ptsTaken >= 0 ? '+' : ''}{r.ptsTaken.toFixed(2)}pt
+                    <span className={taken >= 0 ? 'text-(--color-buy)' : 'text-(--color-sell)'}>
+                      <span className={RESULT_HOVER_VALUE}>
+                        {taken >= 0 ? '+' : ''}{taken.toFixed(pnlMode === '$' ? 2 : priceDigits(r.contract))}
+                        {' '}{pnlMode === '$' ? cur : 'pt'}
+                      </span>
                       <span className="text-(--color-text-dim)"> ({r.contractsClosed})</span>
                     </span>
                   )}
