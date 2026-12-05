@@ -10,6 +10,7 @@ import {
   testStrategySignal,
 } from '../../services/liveStrategyService';
 import { IS_DEMO } from '../../adapters/demo/index';
+import { blockNewSetup } from '../../utils/tradingSwitch';
 import { resolveConditionServerUrl } from '../../store/slices/conditionsSlice';
 import { Z } from '../../constants/layout';
 import { TABLE_ROW_STRIPE } from '../../constants/styles';
@@ -326,6 +327,7 @@ function ConfigModal({ strategy, serverUrl, onClose, onStarted }: ConfigModalPro
   const [error, setError] = useState<string | null>(null);
 
   async function handleStart() {
+    if (blockNewSetup()) return;
     setLoading(true);
     setError(null);
     try {

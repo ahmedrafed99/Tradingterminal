@@ -16,6 +16,8 @@ import { createChartSettingsSlice, CHART_SETTINGS_DEFAULTS } from './slices/char
 import { createShortcutsSlice } from './slices/shortcutsSlice';
 import { createBlacklistSlice } from './slices/blacklistSlice';
 import { createLockoutSlice } from './slices/lockoutSlice';
+import { createTradingSwitchSlice } from './slices/tradingSwitchSlice';
+import type { TradingSwitchSlice } from './slices/tradingSwitchSlice';
 import { createBacktestSlice } from './slices/backtestSlice';
 import { createLiveStrategySlice } from './slices/liveStrategySlice';
 import { createRiskGuardSlice } from './slices/riskGuardSlice';
@@ -58,10 +60,10 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 43;
+const STORE_VERSION = 44;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
-  & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice & LayoutTemplatesSlice & AnalysesSlice & WatchlistsSlice;
+  & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice & LayoutTemplatesSlice & AnalysesSlice & WatchlistsSlice & TradingSwitchSlice;
 
 export const useStore = create<Store>()(
   persist(
@@ -79,6 +81,7 @@ export const useStore = create<Store>()(
       ...createShortcutsSlice(set as any),
       ...createBlacklistSlice(set as any, get as any),
       ...createLockoutSlice(set as any, get as any),
+      ...createTradingSwitchSlice(set as any),
       ...createBacktestSlice(set as any),
       ...createLiveStrategySlice(set as any),
       ...createRiskGuardSlice(set as any),
@@ -114,6 +117,7 @@ export const useStore = create<Store>()(
       merge: (persisted: any, current) => ({
         ...current,
         ...migrateWatchlists(migrateLegacyChartSettings(persisted ?? {})),
+        newTradesOff: current.newTradesOff, // always loads with trading disabled
         chartPanes: normalizePanes(persisted?.chartPanes ?? current.chartPanes),
         layoutId: getLayout(persisted?.layoutId ?? current.layoutId).id,
         selectedChart: typeof persisted?.selectedChart === 'number' ? persisted.selectedChart : 0,

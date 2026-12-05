@@ -16,6 +16,7 @@ import { defaultBracketPoints, minPoints } from '../../../utils/instrument';
 import { isDecimalSized } from '../../../utils/sizing';
 import { maxTargets } from '../../../utils/targets';
 import { amountProblem } from '../../../utils/amountSizing';
+import { blockNewTrade } from '../../../utils/tradingSwitch';
 
 /**
  * Build labels for preview lines (entry, SL, TP).
@@ -77,7 +78,10 @@ export function buildPreviewLabels(
           params.limitPrice = store.limitPrice;
         }
 
-        const mergedConfig = resolvePreviewConfig();
+        if (blockNewTrade({ accountId: store.activeAccountId, contractId: contract.id, side, size: store.orderSize })) return;
+
+        // With new trades off this is a closing order, which takes no brackets
+        const mergedConfig = store.newTradesOff ? null : resolvePreviewConfig();
         const bracketsActive = mergedConfig != null
           && (mergedConfig.stopLoss.points >= minPoints(contract) || mergedConfig.takeProfits.length >= 1);
 

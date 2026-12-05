@@ -1,6 +1,18 @@
 {
   "components": [
     {
+      "name": "TradingLock",
+      "keywords": ["disable trading", "enable trading", "accidental trade", "safety lock", "click and hold", "greyed order panel", "plus button hidden", "new trades"],
+      "files": [
+        "frontend/src/components/order-panel/TradingLock.tsx",
+        "frontend/src/components/shared/HoldButton.tsx",
+        "frontend/src/utils/tradingSwitch.ts",
+        "frontend/src/store/slices/tradingSwitchSlice.ts",
+        "frontend/src/__tests__/tradingSwitch.test.ts"
+      ],
+      "notes": "Disabled on every app load (not persisted). Blocks only new trades: check at user entry points with utils/tradingSwitch, never on paths that manage an existing position (bracket engine, stop/target drags, close)."
+    },
+    {
       "name": "Hyperliquid",
       "keywords": [
         "hyperliquid",

@@ -17,6 +17,7 @@ import { buildNativeBracketParams, buildNativeSLOnly } from '../types/bracket';
 import { pointsToPrice, minPoints } from '../utils/instrument';
 import { isDecimalSized } from '../utils/sizing';
 import { fitTpsToOrderSize } from '../components/chart/hooks/resolvePreviewConfig';
+import { isNewTradeRefused, NEW_TRADES_OFF_MESSAGE } from '../utils/tradingSwitch';
 
 export interface PlaceWithBracketsRequest {
   accountId: string;
@@ -39,12 +40,18 @@ export async function placeOrderWithBrackets(
   req: PlaceWithBracketsRequest,
 ): Promise<PlaceWithBracketsResult> {
   const { accountId, contractId, contract, side, size, orderType, limitPrice, stopPrice } = req;
+  if (isNewTradeRefused({ accountId, contractId, side, size })) {
+    throw new Error(NEW_TRADES_OFF_MESSAGE);
+  }
+  // With new trades off only a closing order gets this far: it takes no brackets, which
+  // would be left behind as orders able to open a new position.
+  const requested = useStore.getState().newTradesOff ? null : req.bracketConfig;
   // Decimal-sized brokers (CFD, crypto) get the stop and targets sent with the order; where
   // several targets are possible the server places them. The client-side bracket engine
   // (move-stop rules included) is futures only.
-  const bracketConfig = req.bracketConfig && isDecimalSized(contract)
-    ? { ...req.bracketConfig, takeProfits: fitTpsToOrderSize(req.bracketConfig.takeProfits, size, contract), conditions: [] }
-    : req.bracketConfig;
+  const bracketConfig = requested && isDecimalSized(contract)
+    ? { ...requested, takeProfits: fitTpsToOrderSize(requested.takeProfits, size, contract), conditions: [] }
+    : requested;
 
   const sym = contract.name.replace(/[A-Z]\d+$/i, '');
   if (useStore.getState().isBlacklisted(sym)) {

@@ -27,6 +27,7 @@ import { BracketSummary } from './BracketSummary';
 import { RiskGuardBox } from './RiskGuardBox';
 import { BuySellButtons } from './BuySellButtons';
 import { BlacklistBanner } from './BlacklistBanner';
+import { TradingLock } from './TradingLock';
 import { PositionDisplay } from './PositionDisplay';
 import { Button } from '../shared/Button';
 import { ChevronRight } from '../icons/ChevronRight';
@@ -815,28 +816,31 @@ export function OrderPanel() {
         </div>
 
         <div className="flex flex-col overflow-y-auto scrollbar-thin" style={{ gap: 20, padding: 12, flex: 1, minHeight: 0 }}>
-          {/* Order Type */}
-          <OrderTypeTabs />
+          {/* Order entry: greyed out until trading is enabled */}
+          <TradingLock>
+            {/* Order Type */}
+            <OrderTypeTabs />
 
-          {/* Size */}
-          <OrderSizeInput />
+            {/* Size */}
+            <OrderSizeInput />
 
-          {/* Bracket Settings */}
-          <BracketSummary />
+            {/* Bracket Settings */}
+            <BracketSummary />
 
-          {/* Risk Guard */}
-          <RiskGuardBox />
+            {/* Risk Guard */}
+            <RiskGuardBox />
 
-          {/* Preview toggle */}
-          <PreviewToggle />
+            {/* Preview toggle */}
+            <PreviewToggle />
 
-          {/* Buy / Sell: stays at the bottom edge when the panel is too short to show it in place */}
-          <div className="sticky bottom-0 z-10 flex flex-col bg-(--color-panel)" style={{ gap: 12, margin: '-8px 0', padding: '8px 0' }}>
-            <BlacklistBanner />
-            <BuySellButtons />
-          </div>
+            {/* Buy / Sell: stays at the bottom edge when the panel is too short to show it in place */}
+            <div className="sticky bottom-0 z-10 flex flex-col bg-(--color-panel)" style={{ gap: 12, margin: '-8px 0', padding: '8px 0' }}>
+              <BlacklistBanner />
+              <BuySellButtons />
+            </div>
+          </TradingLock>
 
-          {/* Position */}
+          {/* Position: always usable */}
           <PositionDisplay />
         </div>
       </SidePanelShell>

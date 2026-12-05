@@ -4,6 +4,7 @@ import { useStore, DEFAULT_PINNED, MORE_TIMEFRAMES } from '../../store/useStore'
 import { selectActiveContract, selectActiveTimeframe } from '../../store/chartSelectors';
 import { resolveConditionServerUrl } from '../../store/slices/conditionsSlice';
 import { conditionService } from '../../services/conditionService';
+import { blockNewSetup } from '../../utils/tradingSwitch';
 import type { CreateConditionInput, PatchConditionInput, ConditionBracket } from '../../services/conditionService';
 import type { BracketPreset } from '../../types/bracket';
 import { Modal } from '../shared/Modal';
@@ -141,6 +142,8 @@ export function ConditionModal() {
       expiresAt: undefined,
       label: label || undefined,
     };
+
+    if (!editingConditionId && blockNewSetup()) return;
 
     setError(null);
     setLoading(true);

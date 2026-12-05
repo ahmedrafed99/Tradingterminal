@@ -8,6 +8,7 @@ import type { CreateConditionInput } from '../../../services/conditionService';
 import { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 import type { ChartRefs } from './types';
 import { showToast, errorMessage } from '../../../utils/toast';
+import { blockNewSetup } from '../../../utils/tradingSwitch';
 import {
   formatSlPnl, formatTpPnl,
   BUY_HOVER, SELL_HOVER,
@@ -527,6 +528,7 @@ export function useConditionPreview(
       const st2 = useStore.getState();
       const url = resolveConditionServerUrl(st2.conditionServerUrl);
       if (!st2.activeAccountId || !contract) return;
+      if (blockNewSetup()) return;
 
       const isAbove = preview.isAbove;
       const conditionType = isAbove ? 'closes_above' : 'closes_below';

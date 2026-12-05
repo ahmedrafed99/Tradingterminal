@@ -25,11 +25,14 @@ export function useQuickOrder(
 ): void {
   const showQuickOrder = useStore((s) => s.chartSettings.showQuickOrder);
 
+  const tradingDisabled = useStore((s) => s.newTradesOff);
+
   useEffect(() => {
     const chart = refs.chart.current;
     const series = refs.series.current;
     const container = refs.container.current;
-    if (!chart || !series || !container || !isOrderChart || !contract || !showQuickOrder) return;
+    // No "+" button while trading is disabled
+    if (!chart || !series || !container || !isOrderChart || !contract || !showQuickOrder || tradingDisabled) return;
 
     const primitive = new QuickOrderPrimitive();
     series.attachPrimitive(primitive);
@@ -342,5 +345,5 @@ export function useQuickOrder(
       series.detachPrimitive(primitive);
       refs.qoHovered.current = false;
     };
-  }, [contract, timeframe, isOrderChart, showQuickOrder]);
+  }, [contract, timeframe, isOrderChart, showQuickOrder, tradingDisabled]);
 }

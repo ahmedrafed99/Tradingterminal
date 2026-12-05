@@ -12,6 +12,18 @@ and the preview toggle that overlays ghost lines on the chart.
 
 ---
 
+## Trading lock
+
+Trading is **disabled every time the app loads**, so no trade is placed by accident.
+
+- The order entry part of the panel is greyed out with one **Enable trading** button. Click and hold it for 1 second.
+- The chart's **+** button (quick order) is hidden.
+- Also refused: orders from preview lines and the bot API, arming a new condition, resuming a paused one, and starting a strategy.
+- **Not affected:** open positions and orders, closing, SL to BE, moving or adding stops and targets, cancelling, and conditions or strategies already running.
+- Once enabled, it stays enabled until the app is reloaded.
+
+---
+
 ## UI Layout
 
 ```

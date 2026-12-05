@@ -4,6 +4,7 @@ import { TABLE_ROW_STRIPE } from '../../constants/styles';
 import { useStore } from '../../store/useStore';
 import { resolveConditionServerUrl } from '../../store/slices/conditionsSlice';
 import { conditionService } from '../../services/conditionService';
+import { blockNewSetup } from '../../utils/tradingSwitch';
 import type { Condition } from '../../services/conditionService';
 import { useContracts } from '../../hooks/useContracts';
 import { ContractSymbol } from '../shared/ContractSymbol';
@@ -185,6 +186,8 @@ export function ConditionsTab() {
   }, [serverUrl, setConditions, upsertCondition, addToast]);
 
   async function handlePauseResume(condition: Condition) {
+    // Pausing is always fine; arming again sets up a new trade
+    if (condition.status !== 'armed' && blockNewSetup()) return;
     setActionId(condition.id);
     try {
       const updated =
