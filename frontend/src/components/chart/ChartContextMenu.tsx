@@ -5,6 +5,7 @@ import { SHADOW, Z, RADIUS } from '../../constants/layout';
 import { MenuItem } from '../shared/MenuItem';
 import { AlarmClockIcon } from '../icons/AlarmClockIcon';
 import { CandlesIcon } from '../icons/CandlesIcon';
+import { TradeMarkersMenuItem } from './TradeMarkersMenuItem';
 
 /** "Create alert" row — present only when the chart's instrument supports alerts. */
 export interface ChartMenuAlert {
@@ -21,6 +22,8 @@ interface Props {
   candleSeconds: number | null;
   onSelectTimeframe: (tf: Timeframe) => void;
   alert?: ChartMenuAlert;
+  /** Instrument to offer trade markers for; null when it can't have trades. */
+  tradeContractId: string | null;
   onClose: () => void;
 }
 
@@ -33,7 +36,7 @@ const PANEL_STYLE: React.CSSProperties = {
   boxShadow: SHADOW.MD,
 };
 
-export function ChartContextMenu({ x, y, candleSeconds, onSelectTimeframe, alert, onClose }: Props) {
+export function ChartContextMenu({ x, y, candleSeconds, onSelectTimeframe, alert, tradeContractId, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [drillOpen, setDrillOpen] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -92,7 +95,9 @@ export function ChartContextMenu({ x, y, candleSeconds, onSelectTimeframe, alert
         </MenuItem>
       )}
 
-      {alert && candleSeconds != null && <div className="border-t border-(--color-border) my-1" />}
+      {tradeContractId != null && <TradeMarkersMenuItem contractId={tradeContractId} onDone={onClose} />}
+
+      {(alert || tradeContractId != null) && candleSeconds != null && <div className="border-t border-(--color-border) my-1" />}
 
       {candleSeconds != null && (
         <div className="relative" onMouseEnter={enterDrill} onMouseLeave={leaveDrill}>

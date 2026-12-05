@@ -9,16 +9,7 @@ import { buildEntryMap } from '../../utils/tradeMatching';
 import { Button } from '../shared/Button';
 import { CustomSelect } from '../shared/CustomSelect';
 import { TradesTable, type TradeRowInput } from '../shared/TradesTable';
-
-
-// In-memory cache for all trades, keyed by accountId
-export const allTradesCache = new Map<string, Trade[]>();
-
-function filterByPreset(allTrades: Trade[], preset: DatePreset): Trade[] {
-  if (preset === 'all') return allTrades;
-  const { startTimestamp } = getDateRange(preset);
-  return allTrades.filter((t) => t.creationTimestamp >= startTimestamp);
-}
+import { allTradesCache, filterByPreset } from '../../services/tradeCache';
 
 export function TradesTab() {
   const connected = useStore((s) => s.connected);

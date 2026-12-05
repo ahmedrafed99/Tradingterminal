@@ -451,7 +451,11 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   const showFps = chartSettings.showFpsCounter;
   const fps = useFpsCounter(showFps);
 
-  const { menuState, closeMenu, timeScaleMenuState, closeTimeScaleMenu } = useChartContextMenu(refs, timeframe, alertContract != null);
+  // Instrument the chart menu offers trade markers for (signed in to a broker; not the backtest chart)
+  const hasTradeAccount = useStore((s) => s.connected && s.activeAccountId != null);
+  const markersContractId = hasTradeAccount && chartId !== 'backtest' && tradeContract ? String(tradeContract.id) : null;
+
+  const { menuState, closeMenu, timeScaleMenuState, closeTimeScaleMenu } = useChartContextMenu(refs, timeframe, alertContract != null || markersContractId != null);
 
   // "Create alert" modal, prefilled from the right-clicked price.
   const [alertDraft, setAlertDraft] = useState<{ priceText: string; condition: AlertConditionType } | null>(null);
@@ -672,7 +676,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       </button>
       <BarReplayOverlay chartRef={chartRef} replay={replay} />
       <DrawingEditToolbar contractId={contract ? String(contract.id) : undefined} analysisId={analysisId} containerRef={containerRef} />
-      <ChartSettingsButton chartRef={chartRef} containerRef={containerRef} viewOnly={viewOnly} />
+      <ChartSettingsButton chartRef={chartRef} containerRef={containerRef} viewOnly={viewOnly} tradeContractId={markersContractId} />
       {menuState && (
         <ChartContextMenu
           x={menuState.x}
@@ -680,6 +684,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
           candleSeconds={menuState.candleTime != null ? menuState.candleSeconds : null}
           onSelectTimeframe={(tf) => { if (menuState.candleTime != null) drillIntoCandle(menuState.candleTime, tf); }}
           alert={alertMenuFor(menuState.price)}
+          tradeContractId={markersContractId}
           onClose={closeMenu}
         />
       )}

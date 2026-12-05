@@ -1,6 +1,24 @@
 {
   "components": [
     {
+      "name": "ChartTradeMarkers",
+      "keywords": ["trade markers", "show trades on chart", "right click chart", "chart context menu", "trade zones", "mark all on chart", "hide trade markers"],
+      "files": [
+        "frontend/src/components/chart/ChartContextMenu.tsx",
+        "frontend/src/components/chart/TradeMarkersMenuItem.tsx",
+        "frontend/src/components/chart/ChartSettingsButton.tsx",
+        "frontend/src/components/chart/QuickSettingsCheckRow.tsx",
+        "frontend/src/components/chart/hooks/useTradeMarkersToggle.ts",
+        "frontend/src/utils/tradeMarkers.ts",
+        "frontend/src/services/tradeCache.ts",
+        "frontend/src/components/chart/hooks/useChartWidgets.ts",
+        "frontend/src/components/chart/TradeZonePrimitive.ts",
+        "frontend/src/components/bottom-panel/TradesTab.tsx",
+        "frontend/src/__tests__/tradeMarkers.test.ts"
+      ],
+      "notes": "Marks = store.visibleTradeIds, turned on from the Trades tab rows / 'Mark all on chart' or the 'Trade markers' tick in the chart right-click menu and gear quick menu. Trade history cache lives in services/tradeCache. See docs/shared/bottom-panel/ (Chart Trade Markers)."
+    },
+    {
       "name": "TradingLock",
       "keywords": ["disable trading", "enable trading", "accidental trade", "safety lock", "click and hold", "greyed order panel", "plus button hidden", "new trades"],
       "files": [

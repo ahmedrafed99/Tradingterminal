@@ -18,7 +18,7 @@ import { PnlPercent } from '../shared/PnlPercent';
 import { markAsManualClose } from '../../services/manualCloseTracker';
 import { showToast, errorMessage } from '../../utils/toast';
 import { CustomSelect } from '../shared/CustomSelect';
-import { allTradesCache } from './TradesTab';
+import { allTradesCache } from '../../services/tradeCache';
 import { getDateRange } from '../../utils/cmeSession';
 import { useCurrencySymbol } from '../../utils/money';
 import { calcTaken } from '../../utils/positionTaken';

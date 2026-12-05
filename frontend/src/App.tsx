@@ -25,7 +25,7 @@ import { SharedLayoutPrompt } from './components/layoutTemplates/SharedLayoutPro
 import { FollowWatchlistLink } from './components/watchlist/FollowWatchlistLink';
 import { useRemoteDrawings } from './hooks/useRemoteDrawings';
 import { getCmeSessionStart, getDateRange } from './utils/cmeSession';
-import { allTradesCache } from './components/bottom-panel/TradesTab';
+import { allTradesCache } from './services/tradeCache';
 import { tradeService } from './services/tradeService';
 import { VerticalSeparator } from './components/shared/VerticalSeparator';
 import { IS_DEMO } from './adapters/demo/index';

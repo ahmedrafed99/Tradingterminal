@@ -35,8 +35,8 @@ function findBarByTime(bars: Bar[], utcSeconds: number): Bar | null {
 export function useChartContextMenu(
   refs: ChartRefs,
   timeframe: Timeframe,
-  /** When true the menu opens anywhere on the price pane (for "Create alert"), not only on candles. */
-  alertsEnabled = false,
+  /** When true the menu opens anywhere on the price pane (it has rows that need no candle), not only on candles. */
+  opensAnywhere = false,
 ): {
   menuState: ContextMenuState | null;
   closeMenu: () => void;
@@ -103,7 +103,7 @@ export function useChartContextMenu(
         && isOverCandle(time as number, localY);
       const price = refs.series.current?.coordinateToPrice(localY) ?? null;
 
-      if (!onCandle && !(alertsEnabled && price != null)) return;
+      if (!onCandle && !(opensAnywhere && price != null)) return;
 
       setTimeScaleMenuState(null);
       setMenuState({
@@ -135,7 +135,7 @@ export function useChartContextMenu(
       unsubCrosshair?.();
       setCursorOnCanvases('');
     };
-  }, [refs, timeframe, alertsEnabled]);
+  }, [refs, timeframe, opensAnywhere]);
 
   return { menuState, closeMenu, timeScaleMenuState, closeTimeScaleMenu };
 }

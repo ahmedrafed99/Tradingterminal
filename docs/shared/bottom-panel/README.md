@@ -90,6 +90,8 @@ Symbol cells in Orders, Positions, Trades and Conditions show logo + symbol (`sh
 
 ## Chart Trade Markers
 
+**From the chart:** a **Trade markers** tick row, in both the right-click menu of the price pane (`TradeMarkersMenuItem`) and the gear button's quick menu (`QuickSettingsCheckRow`), sharing `useTradeMarkersToggle`. Ticking marks every trade of that chart's symbol in the period selected in the Trades tab, loading the history if the tab was never opened. It is ticked while any of the symbol's trades are marked; unticking removes them (other symbols stay). Greyed when the period has no trades on the symbol. Offered when a broker account is active; not on view-only or backtest charts.
+
 When a trade ID is in `visibleTradeIds`, `useChartWidgets` renders trade zone overlays via `TradeZonePrimitive`:
 
 - `useChartWidgets` merges `sessionTrades` + `displayTrades` (deduplicated by ID) before calling `matchTrades()`. This ensures clicks from the Trades tab work regardless of which date preset is active — `displayTrades` may contain trades outside the current CME session.

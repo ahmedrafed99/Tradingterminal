@@ -4,13 +4,16 @@ import { ChartSettingsPopover } from './ChartSettingsPopover';
 import { ChartSettingsIcon } from '../icons/ChartSettingsIcon';
 import { OPEN_CHART_SETTINGS_EVENT, type ChartSettingsCategory } from './chartSettingsEvents';
 import { useStore } from '../../store/useStore';
-import { CHART_ICON_SIZE, FONT_FAMILY, FONT_SIZE, RADIUS, SHADOW, Z } from '../../constants/layout';
+import { QUICK_ROW_STYLE, QuickSettingsCheckRow, TradeMarkersCheckRow } from './QuickSettingsCheckRow';
+import { CHART_ICON_SIZE, RADIUS, SHADOW, Z } from '../../constants/layout';
 
 interface Props {
   chartRef: React.RefObject<IChartApi | null>;
   containerRef: React.RefObject<HTMLDivElement | null>;
   /** True when the chart shows a view-only instrument: trading options are greyed out. */
   viewOnly?: boolean;
+  /** Instrument to offer trade markers for; null when it can't have trades. */
+  tradeContractId: string | null;
 }
 
 /**
@@ -23,7 +26,7 @@ type MenuAnchor =
   | { type: 'button' }
   | { type: 'cursor'; top: number; parentHeight: number };
 
-const MENU_ESTIMATED_H = 140;
+const MENU_ESTIMATED_H = 170;
 
 function getMenuStyle(
   anchor: MenuAnchor,
@@ -47,7 +50,7 @@ function getMenuStyle(
   };
 }
 
-export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false }: Props) {
+export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false, tradeContractId }: Props) {
   const [open, setOpen] = useState(false);
   const [inverted, setInverted] = useState(false);
   const showQuickOrder = useStore((s) => s.chartSettings.showQuickOrder);
@@ -238,104 +241,22 @@ export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false }
             animation: 'chartSettingsFadeIn var(--transition-fast) ease-out',
           }}
         >
-          <button
-            onClick={toggleInvert}
-            className="hover:bg-(--color-hover-soft) transition-colors cursor-pointer"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              width: '100%',
-              padding: '6px 12px',
-              border: 'none',
-              color: 'var(--color-text)',
-              fontSize: FONT_SIZE.OVERLAY,
-              fontFamily: FONT_FAMILY,
-              textAlign: 'left',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {/* Checkmark — fades + scales in/out */}
-            <span style={{ width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 12 12"
-                fill="none"
-                style={{
-                  opacity: inverted ? 1 : 0,
-                  transform: inverted ? 'scale(1)' : 'scale(0.5)',
-                  transition: 'opacity var(--transition-fast), transform var(--transition-fast)',
-                }}
-              >
-                <path d="M2 6.5l2.5 2.5L10 3" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
-            <span>Invert scale</span>
-          </button>
-          <button
-            onClick={() => setChartSettings({ showQuickOrder: !showQuickOrder })}
+          <QuickSettingsCheckRow label="Invert scale" checked={inverted} onClick={toggleInvert} />
+          <QuickSettingsCheckRow
+            label="Plus button"
+            checked={showQuickOrder}
             disabled={viewOnly}
-            title={viewOnly ? 'Not available on view-only instruments' : undefined}
-            className={viewOnly ? 'cursor-default' : 'hover:bg-(--color-hover-soft) transition-colors cursor-pointer'}
-            style={{
-              opacity: viewOnly ? 0.4 : 1,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              width: '100%',
-              padding: '6px 12px',
-              border: 'none',
-              color: 'var(--color-text)',
-              fontSize: FONT_SIZE.OVERLAY,
-              fontFamily: FONT_FAMILY,
-              textAlign: 'left',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <span style={{ width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 12 12"
-                fill="none"
-                style={{
-                  opacity: showQuickOrder ? 1 : 0,
-                  transform: showQuickOrder ? 'scale(1)' : 'scale(0.5)',
-                  transition: 'opacity var(--transition-fast), transform var(--transition-fast)',
-                }}
-              >
-                <path d="M2 6.5l2.5 2.5L10 3" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
-            <span style={{ display: 'flex', flexDirection: 'column' }}>
-              <span>Plus button</span>
-              {viewOnly && (
-                <span style={{ fontSize: FONT_SIZE.OVERLAY - 2, color: 'var(--color-text-muted)' }}>
-                  Not available on view-only instruments
-                </span>
-              )}
-            </span>
-          </button>
+            note={viewOnly ? 'Not available on view-only instruments' : undefined}
+            onClick={() => setChartSettings({ showQuickOrder: !showQuickOrder })}
+          />
+          {tradeContractId != null && <TradeMarkersCheckRow contractId={tradeContractId} />}
           {/* Divider */}
           <div style={{ height: 1, background: 'var(--color-border)', margin: '4px 0' }} />
           {/* More settings */}
           <button
             onClick={() => { setOpen(false); setModalCategory(undefined); setModalOpen(true); }}
             className="hover:bg-(--color-hover-soft) transition-colors cursor-pointer"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              width: '100%',
-              padding: '6px 12px',
-              border: 'none',
-              color: 'var(--color-text)',
-              fontSize: FONT_SIZE.OVERLAY,
-              fontFamily: FONT_FAMILY,
-              textAlign: 'left',
-              whiteSpace: 'nowrap',
-            }}
+            style={QUICK_ROW_STYLE}
           >
             <ChartSettingsIcon size={16} className="text-(--color-text)" />
             <span>More settings</span>
