@@ -7,7 +7,11 @@ cd frontend && npm test     # app
 cd backend  && npm test     # server
 ```
 
-Nothing runs them automatically yet.
+They also run by themselves:
+
+- **Before every commit.** A failure blocks the commit. Once per clone: `sh tools/install-git-hooks.sh`.
+  The tests see the files as they are on disk, including edits not part of the commit.
+- **On GitHub after every push** (`.github/workflows/tests.yml`), as a backup.
 
 ## TopstepX protection rules
 
