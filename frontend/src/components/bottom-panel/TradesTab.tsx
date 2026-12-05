@@ -6,6 +6,7 @@ import { useStore } from '../../store/useStore';
 import { OrderSide } from '../../types/enums';
 import { getDateRange, type DatePreset, DATE_PRESET_LABELS } from '../../utils/cmeSession';
 import { buildEntryMap } from '../chart/TradeZonePrimitive';
+import { Button } from '../shared/Button';
 import { CustomSelect } from '../shared/CustomSelect';
 import { TradesTable, type TradeRowInput } from '../shared/TradesTable';
 
@@ -162,6 +163,13 @@ export function TradesTab() {
     return result;
   }, [closingTrades, entryMap]);
 
+  // Every exit in the selected period that has an entry, i.e. can be drawn on the chart
+  const drawableIds = useMemo(() => tradeInputs.flatMap((g) => g.entry ? g.exits.map((t) => t.id) : []), [tradeInputs]);
+  const canShowMore = useMemo(() => {
+    const visible = new Set(visibleTradeIds);
+    return drawableIds.some((id) => !visible.has(id));
+  }, [drawableIds, visibleTradeIds]);
+
   const emptyLabels: Record<string, string> = {
     today: 'No trades today',
     week: 'No trades this week',
@@ -208,13 +216,15 @@ export function TradesTab() {
       selectedIds={visibleTradeIds}
       headerExtra={
         <>
+          {canShowMore && (
+            <Button style={{ padding: '3px 8px', fontSize: 11 }} onClick={() => toggleTradeVisibilityBulk(drawableIds)}>
+              Mark all on chart
+            </Button>
+          )}
           {visibleTradeIds.length > 0 && (
-            <button
-              className="text-xs text-(--color-text) hover:text-(--color-text-bright) transition-colors cursor-pointer select-none"
-              onClick={clearVisibleTradeIds}
-            >
-              Hide drawings
-            </button>
+            <Button style={{ padding: '3px 8px', fontSize: 11 }} onClick={clearVisibleTradeIds}>
+              Clear chart marks
+            </Button>
           )}
           {filterSelect}
         </>
