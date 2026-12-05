@@ -29,3 +29,7 @@ export const INPUT_BASE = 'w-full border rounded-lg text-sm text-white placehold
 export const INPUT_DARK = `${INPUT_BASE} bg-(--color-input) border-(--color-border)`;
 // Dialog inputs: neutral fill (same as the Indicators search) and a grey focus border, never blue
 export const INPUT_SURFACE = 'w-full border rounded-lg focus:outline-none focus:border-(--color-text-dim) disabled:opacity-50 transition-colors bg-(--color-input) border-(--color-border) text-[13px] text-(--color-text) placeholder-(--color-text-muted)';
+
+/** A clickable result (P&L, Net): put CELL on the clickable area and VALUE on the figure, which grows on hover. */
+export const RESULT_HOVER_CELL = 'group/result cursor-pointer';
+export const RESULT_HOVER_VALUE = 'inline-flex items-center gap-1.5 rounded px-1 transition duration-200 ease-out group-hover/result:scale-115 group-hover/result:bg-(--color-hover-soft)';

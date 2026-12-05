@@ -57,6 +57,7 @@ A chevron button is centered on the `VerticalSeparator` drag bar in `App.tsx`:
 
 - Filters (account, symbol) and the red **Flatten all** button sit at the right end of the tab bar (portalled into `BottomPanel`'s toolbar slot), so the columns get the full panel width.
 - Columns: Time, Side, Symbol, Qty, Entry, Pts Taken, Unreal P&L, Duration, TP, SL, Close. Header and rows share one width (`COLUMNS_WIDTH`) so they stay aligned: full width on narrow panels, up to 70% on wide ones.
+- Unreal P&L toggles between money and points on click; the price move in percent (`shared/PnlPercent`) is always shown beside it.
 
 ## Instrument cells
 
@@ -76,6 +77,8 @@ Symbol cells in Orders, Positions, Trades and Conditions show logo + symbol (`sh
   - **Parent row**: entry time, total qty, entry price, `N exits ▸/▾` toggle, total duration (entry → last exit), summed P&L / Fees / Comm. / Net.
   - **Sub-rows** (when expanded): indented, dimmer text, showing each exit's time, qty, exit price, individual duration (entry → that exit), individual P&L / Fees / Comm. / Net. Side, Symbol, and Entry columns are left blank (inherited from parent).
   - Expand/collapse is local UI state (`useState<Set<number>>`), toggled by clicking the "N exits" cell.
+- **P&L column**: click toggles money / points on every row, exit sub-rows included. The price move in percent of the entry price (leverage not counted) is always shown beside it. Points (`utils/priceMove.ts`): futures add up every contract's points; brokers with `pointsPerUnit` (Hyperliquid) show the price move per coin, in the instrument's price decimals.
+- **Net column**: P&L less fees and commissions, shown like P&L: same click switch (money / points) and percent beside it. Net points / percent are the price move that would have made that money without costs (`netResult`). In both columns the unit takes the value's colour. Hovering anywhere in a P&L / Net cell (also Unreal P&L and the order panel's position card) smoothly enlarges the figure (`RESULT_HOVER_*`), and a click there switches.
 - **Duration column**: Shows elapsed time from entry to exit, formatted as `Xs`, `Xm Ys`, or `Xh Ym Zs`. Futures leave out the hours their market is closed; Hyperliquid and cTrader count clock time (`heldDurationMs()`).
 - **Click-to-show-on-chart**: Clicking a single-exit row toggles `toggleTradeVisibility(tradeId)`. Clicking a multi-exit parent row toggles all exit IDs at once via `toggleTradeVisibilityBulk(tradeIds)`. Clicking an individual sub-row toggles just that exit. Selected rows get a warm amber highlight: `bg-(--color-warning)/10` background tint with a `border border-(--color-warning)/60` outline. Non-selected rows have `border border-transparent` to preserve layout. Visible trade IDs are consumed by `CandlestickChart.tsx` to render trade zone overlays on the chart via `TradeZonePrimitive`.
 - **Mark all on chart**: A "Mark all on chart" button left of the date preset selector draws every trade in the selected period on the chart (each chart shows its own symbol). Trades without a matched entry can't be drawn. It disappears once all of them are shown.

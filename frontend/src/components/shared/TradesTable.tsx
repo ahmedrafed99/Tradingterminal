@@ -1,9 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Trade } from '../../services/tradeService';
 import { Z } from '../../constants/layout';
-import { TABLE_ROW_STRIPE } from '../../constants/styles';
+import { RESULT_HOVER_CELL, RESULT_HOVER_VALUE, TABLE_ROW_STRIPE } from '../../constants/styles';
 import { formatTime, formatDuration } from '../../utils/formatters';
 import { heldDurationMs } from '../../utils/tradeMatching';
+import { averageMove, movePercent, netResult, tradePoints } from '../../utils/priceMove';
+import { PnlPercent } from './PnlPercent';
 import { useStore } from '../../store/useStore';
 import { useCurrencySymbol } from '../../utils/money';
 import { roundSize } from '../../utils/sizing';
@@ -26,6 +28,7 @@ interface AugGroup extends TradeRowInput {
   totalQty: number;
   totalPnl: number;
   totalPts: number | null;
+  pnlPercent: number | null;
   totalFees: number;
   totalCommissions: number;
   totalNet: number;
@@ -45,21 +48,47 @@ interface Props {
   headerExtra?: React.ReactNode;
 }
 
-const COLS = 'grid-cols-[1.2fr_0.7fr_1fr_0.5fr_1.2fr_1.2fr_0.9fr_1fr_0.7fr_0.7fr_1fr]';
+const COLS = 'grid-cols-[1.2fr_0.7fr_1fr_0.5fr_1.2fr_1.2fr_0.9fr_1.5fr_0.7fr_0.7fr_1.5fr]';
 const RENDER_LIMIT = 50;
 
 function augment(g: TradeRowInput): AugGroup {
   const { exits, entry } = g;
-  const dir = g.isLong ? 1 : -1;
   const totalQty = roundSize(exits.reduce((s, t) => s + t.size, 0));
   const totalPnl = exits.reduce((s, t) => s + (t.profitAndLoss ?? 0), 0);
-  const totalPts = entry ? exits.reduce((s, t) => s + (t.price - entry.price) * dir * t.size, 0) : null;
+  const totalPts = entry ? tradePoints(entry.contractId, entry.price, exits, g.isLong) : null;
+  const pnlPercent = entry ? movePercent(entry.price, averageMove(entry.price, exits, g.isLong)) : null;
   const totalFees = exits.reduce((s, t) => s + t.fees, 0) + (entry?.fees ?? 0);
   const totalCommissions = exits.reduce((s, t) => s + t.commissions, 0) + (entry?.commissions ?? 0);
   const totalNet = totalPnl - totalFees - totalCommissions;
   const earliestTime = exits[0]?.creationTimestamp ?? '';
   const latestTime = exits[exits.length - 1]?.creationTimestamp ?? '';
-  return { ...g, totalQty, totalPnl, totalPts, totalFees, totalCommissions, totalNet, earliestTime, latestTime };
+  return { ...g, totalQty, totalPnl, totalPts, pnlPercent, totalFees, totalCommissions, totalNet, earliestTime, latestTime };
+}
+
+/** A result in money or points (click switches, everywhere at once), with its percent beside it. */
+function ResultCell({ value, percent, digits, className = '' }: {
+  value: number | null;
+  percent: number | null;
+  digits: number;
+  className?: string;
+}) {
+  const pnlMode = useStore((s) => s.pnlMode);
+  const setPnlMode = useStore((s) => s.setPnlMode);
+  const cur = useCurrencySymbol();
+  const color = value != null && value > 0 ? 'text-(--color-buy)' : value != null && value < 0 ? 'text-(--color-sell)' : 'text-(--color-text-muted)';
+  return (
+    <div
+      className={`${RESULT_HOVER_CELL} px-3 text-center whitespace-nowrap`}
+      onClick={(e) => { e.stopPropagation(); setPnlMode(pnlMode === '$' ? 'points' : '$'); }}
+      title={pnlMode === '$' ? 'Switch to points' : `Switch to ${cur}`}
+    >
+      <span className={`${RESULT_HOVER_VALUE} ${color} ${className}`}>
+        <span>{value == null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(digits)}`}</span>
+        <span className="font-normal">{pnlMode === '$' ? cur : 'pt'}</span>
+      </span>
+      <PnlPercent value={percent} className="ml-2" />
+    </div>
+  );
 }
 
 export function TradesTable({
@@ -74,9 +103,6 @@ export function TradesTable({
   headerExtra,
 }: Props) {
   const pnlMode = useStore((s) => s.pnlMode);
-  const setPnlMode = useStore((s) => s.setPnlMode);
-  const cur = useCurrencySymbol();
-  const togglePnlMode = useCallback(() => setPnlMode(pnlMode === '$' ? 'points' : '$'), [pnlMode, setPnlMode]);
   const [sortCol, setSortCol] = useState<SortCol>('time');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
@@ -112,6 +138,16 @@ export function TradesTable({
   }, []);
 
   const contractOf = useContracts(groups.flatMap((g) => g.exits.map((t) => t.contractId)));
+
+  /** Money always has 2 decimals; points follow the instrument's price decimals. */
+  const pointsDigits = (g: AugGroup) => (pnlMode === '$' ? 2 : priceDigits(contractOf(g.exits[0].contractId)));
+
+  /** The Net cell's figures in the current mode. */
+  const netCell = (g: AugGroup, size: number, net: number) => {
+    const { contractId } = g.exits[0];
+    const result = g.entry ? netResult(contractId, contractOf(contractId), g.entry.price, size, net) : null;
+    return { value: pnlMode === '$' ? net : result?.points ?? null, percent: result?.percent ?? null };
+  };
 
   const sortedGroups = useMemo(() => {
     const arr = [...augmented];
@@ -202,12 +238,10 @@ export function TradesTable({
 
         if (!isMulti) {
           const trade = group.exits[0];
-          const net = group.totalNet;
           const isVisible = selectedIds.includes(trade.id);
           const stripe = rowIdx++ % 2 === 1 ? TABLE_ROW_STRIPE : '';
           const selected = isVisible ? 'bg-(--color-warning)/10 border border-(--color-warning)/60' : 'border border-transparent';
           const pnlVal = pnlMode === 'points' ? group.totalPts : trade.profitAndLoss!;
-          const pnlColor = pnlVal == null ? 'text-(--color-text-muted)' : pnlVal > 0 ? 'text-(--color-buy)' : pnlVal < 0 ? 'text-(--color-sell)' : 'text-(--color-text-muted)';
 
           return (
             <div
@@ -236,32 +270,14 @@ export function TradesTable({
                 <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">
                   {group.entry ? formatDuration(heldDurationMs(trade.contractId, group.entry.creationTimestamp, trade.creationTimestamp)) : '—'}
                 </div>
-                <div className="px-3 text-center whitespace-nowrap">
-                  <span
-                    onClick={(e) => { e.stopPropagation(); togglePnlMode(); }}
-                    title={pnlMode === '$' ? 'Switch to points' : `Switch to ${cur}`}
-                    className="cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) transition-all"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                  >
-                    <span className={pnlColor}>
-                      {pnlVal == null ? '—' : `${pnlVal > 0 ? '+' : ''}${pnlVal.toFixed(2)}`}
-                    </span>
-                    <span className="font-normal text-(--color-text-muted)" style={{ opacity: 0.6 }}>
-                      {pnlMode === '$' ? cur : 'pt'}
-                    </span>
-                  </span>
-                </div>
+                <ResultCell value={pnlVal} percent={group.pnlPercent} digits={pointsDigits(group)} />
                 <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">
                   {group.totalFees.toFixed(2)}
                 </div>
                 <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">
                   {group.totalCommissions.toFixed(2)}
                 </div>
-                <div className="px-3 text-center whitespace-nowrap">
-                  <span className={`font-medium ${net > 0 ? 'text-(--color-buy)' : net < 0 ? 'text-(--color-sell)' : 'text-(--color-text-muted)'}`}>
-                    {net > 0 ? '+' : ''}{net.toFixed(2)}
-                  </span>
-                </div>
+                <ResultCell {...netCell(group, group.totalQty, group.totalNet)} digits={pointsDigits(group)} className="font-medium" />
               </div>
             </div>
           );
@@ -271,7 +287,6 @@ export function TradesTable({
         const parentStripe = rowIdx++ % 2 === 1 ? TABLE_ROW_STRIPE : '';
         const parentSelected = anyVisible ? 'bg-(--color-warning)/10 border border-(--color-warning)/60' : 'border border-transparent';
         const groupPnlVal = pnlMode === 'points' ? group.totalPts : group.totalPnl;
-        const groupPnlColor = groupPnlVal == null ? 'text-(--color-text-muted)' : groupPnlVal > 0 ? 'text-(--color-buy)' : groupPnlVal < 0 ? 'text-(--color-sell)' : 'text-(--color-text-muted)';
 
         return (
           <div key={`group-${group.entryId}`} style={{ contentVisibility: 'auto', containIntrinsicSize: '0 28px' }}>
@@ -305,32 +320,14 @@ export function TradesTable({
                 <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">
                   {group.entry ? formatDuration(heldDurationMs(group.entry.contractId, group.entry.creationTimestamp, group.latestTime)) : '—'}
                 </div>
-                <div className="px-3 text-center whitespace-nowrap">
-                  <span
-                    onClick={(e) => { e.stopPropagation(); togglePnlMode(); }}
-                    title={pnlMode === '$' ? 'Switch to points' : `Switch to ${cur}`}
-                    className="cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) transition-all"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                  >
-                    <span className={groupPnlColor}>
-                      {groupPnlVal == null ? '—' : `${groupPnlVal > 0 ? '+' : ''}${groupPnlVal.toFixed(2)}`}
-                    </span>
-                    <span className="font-normal text-(--color-text-muted)" style={{ opacity: 0.6 }}>
-                      {pnlMode === '$' ? cur : 'pt'}
-                    </span>
-                  </span>
-                </div>
+                <ResultCell value={groupPnlVal} percent={group.pnlPercent} digits={pointsDigits(group)} />
                 <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">
                   {group.totalFees.toFixed(2)}
                 </div>
                 <div className="px-3 text-center text-(--color-text-muted) whitespace-nowrap">
                   {group.totalCommissions.toFixed(2)}
                 </div>
-                <div className="px-3 text-center whitespace-nowrap">
-                  <span className={`font-medium ${group.totalNet > 0 ? 'text-(--color-buy)' : group.totalNet < 0 ? 'text-(--color-sell)' : 'text-(--color-text-muted)'}`}>
-                    {group.totalNet > 0 ? '+' : ''}{group.totalNet.toFixed(2)}
-                  </span>
-                </div>
+                <ResultCell {...netCell(group, group.totalQty, group.totalNet)} digits={pointsDigits(group)} className="font-medium" />
               </div>
             </div>
 
@@ -339,9 +336,14 @@ export function TradesTable({
               const tradeFees = trade.fees;
               const tradeComm = trade.commissions;
               const net = (trade.profitAndLoss ?? 0) - tradeFees - tradeComm;
+              const subNet = netCell(group, trade.size, net);
               const isVisible = selectedIds.includes(trade.id);
               const subStripe = rowIdx++ % 2 === 1 ? TABLE_ROW_STRIPE : '';
               const subSelected = isVisible ? 'bg-(--color-warning)/10 border border-(--color-warning)/60' : 'border border-transparent';
+              const subVal = pnlMode === '$' ? trade.profitAndLoss!
+                : group.entry ? tradePoints(trade.contractId, group.entry.price, [trade], group.isLong) : null;
+              const subPercent = group.entry
+                ? movePercent(group.entry.price, averageMove(group.entry.price, [trade], group.isLong)) : null;
 
               return (
                 <div
@@ -362,9 +364,10 @@ export function TradesTable({
                       {group.entry ? formatDuration(heldDurationMs(trade.contractId, group.entry.creationTimestamp, trade.creationTimestamp)) : '—'}
                     </div>
                     <div className="px-3 text-center whitespace-nowrap">
-                      <span className={trade.profitAndLoss! > 0 ? 'text-(--color-buy)/70' : trade.profitAndLoss! < 0 ? 'text-(--color-sell)/70' : 'text-(--color-text-muted)'}>
-                        {trade.profitAndLoss! > 0 ? '+' : ''}{trade.profitAndLoss!.toFixed(2)}
+                      <span className={subVal != null && subVal > 0 ? 'text-(--color-buy)/70' : subVal != null && subVal < 0 ? 'text-(--color-sell)/70' : 'text-(--color-text-muted)'}>
+                        {subVal == null ? '—' : `${subVal > 0 ? '+' : ''}${subVal.toFixed(pointsDigits(group))}`}
                       </span>
+                      <PnlPercent value={subPercent} className="ml-1 opacity-70" />
                     </div>
                     <div className="px-3 text-center text-(--color-text-muted)/60 whitespace-nowrap">
                       {tradeFees.toFixed(2)}
@@ -373,9 +376,10 @@ export function TradesTable({
                       {tradeComm.toFixed(2)}
                     </div>
                     <div className="px-3 text-center whitespace-nowrap">
-                      <span className={`${net > 0 ? 'text-(--color-buy)/70' : net < 0 ? 'text-(--color-sell)/70' : 'text-(--color-text-muted)'}`}>
-                        {net > 0 ? '+' : ''}{net.toFixed(2)}
+                      <span className={net > 0 ? 'text-(--color-buy)/70' : net < 0 ? 'text-(--color-sell)/70' : 'text-(--color-text-muted)'}>
+                        {subNet.value == null ? '—' : `${subNet.value > 0 ? '+' : ''}${subNet.value.toFixed(pointsDigits(group))}`}
                       </span>
+                      <PnlPercent value={subNet.percent} className="ml-1 opacity-70" />
                     </div>
                   </div>
                 </div>

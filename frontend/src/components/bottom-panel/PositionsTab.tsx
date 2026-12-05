@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { RADIUS, Z } from '../../constants/layout';
-import { TABLE_ROW_STRIPE } from '../../constants/styles';
+import { RESULT_HOVER_CELL, RESULT_HOVER_VALUE, TABLE_ROW_STRIPE } from '../../constants/styles';
 import { marketDataService, type Contract } from '../../services/marketDataService';
 import { positionService } from '../../services/positionService';
 import { realtimeService, type GatewayQuote } from '../../services/realtimeService';
@@ -13,6 +13,8 @@ import { OrderSide, OrderStatus, OrderType, PositionType } from '../../types/enu
 import { formatTime, formatDuration, formatAccountName } from '../../utils/formatters';
 import { calcPnl, roundToTick } from '../../utils/instrument';
 import { heldDurationMs } from '../../utils/tradeMatching';
+import { movePercent } from '../../utils/priceMove';
+import { PnlPercent } from '../shared/PnlPercent';
 import { markAsManualClose } from '../../services/manualCloseTracker';
 import { showToast, errorMessage } from '../../utils/toast';
 import { CustomSelect } from '../shared/CustomSelect';
@@ -407,7 +409,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
 
   // ── Layout ──
   // minmax(0,Nfr) prevents content from driving column width — badges never push neighbours
-  const cols = 'gap-x-2 pr-4 grid-cols-[minmax(0,1.2fr)_minmax(0,0.7fr)_minmax(0,1.6fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)]';
+  const cols = 'gap-x-2 pr-4 grid-cols-[minmax(0,1.2fr)_minmax(0,0.7fr)_minmax(0,1.6fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1.9fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.5fr)]';
   let rowIdx = 0;
 
   const headerCells: [string, SortColumn][] = [
@@ -577,26 +579,26 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
                     </span>
                   )}
                 </div>
-                <div className={`px-1 text-center whitespace-nowrap ${pnlColor} font-medium`}>
+                <div
+                  className={`px-1 text-center whitespace-nowrap ${pnlColor} font-medium ${pnl == null ? '' : RESULT_HOVER_CELL}`}
+                  onClick={pnl == null ? undefined : (e) => { e.stopPropagation(); togglePnlMode(); }}
+                  title={pnl == null ? undefined : pnlMode === '$' ? 'Switch to points' : `Switch to ${cur}`}
+                >
                   {pnl == null || ptsLive == null ? (
                     EMPTY
                   ) : (
-                    <span
-                      onClick={(e) => { e.stopPropagation(); togglePnlMode(); }}
-                      title={pnlMode === '$' ? 'Switch to points' : `Switch to ${cur}`}
-                      className="cursor-pointer rounded px-1 hover:bg-(--color-hover-soft) transition-all"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                    >
+                    <span className={RESULT_HOVER_VALUE}>
                       <span>
                         {pnlMode === '$'
                           ? `${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}`
-                          : `${ptsLive >= 0 ? '+' : ''}${ptsLive.toFixed(2)}`}
+                          : `${ptsLive >= 0 ? '+' : ''}${ptsLive.toFixed(priceDigits(r.contract))}`}
                       </span>
-                      <span className="font-normal text-(--color-text-muted)" style={{ opacity: 0.6 }}>
+                      <span className="font-normal">
                         {pnlMode === '$' ? cur : 'pt'}
                       </span>
                     </span>
                   )}
+                  {ptsLive != null && <PnlPercent value={movePercent(r.averagePrice, ptsLive)} className="ml-2" />}
                 </div>
                 <div className="px-1 text-center text-(--color-text-muted) whitespace-nowrap">
                   {r.openTime ? formatDuration(heldDurationMs(r.contractId, r.openTime, new Date().toISOString())) : EMPTY}

@@ -16,6 +16,8 @@ export interface BrokerInfo {
   category: { id: string; label: string };
   /** Its markets don't use CME sessions: trades carry past 6 PM ET and time held is clock time. */
   ignoresCmeSessions?: boolean;
+  /** Sizes are amounts, not contracts: a trade's points are its price move, not summed over its size. */
+  pointsPerUnit?: boolean;
   /** False when the broker can't trail a stop: the chart hides the Trail button. */
   trailingStops?: boolean;
   /** Decimal-sized orders can carry several take profits (otherwise one, for the whole size). */
@@ -54,6 +56,7 @@ const HYPERLIQUID: BrokerInfo = {
   trailingStops: false,
   multipleTargets: true,
   reportsLegPrices: true,
+  pointsPerUnit: true,
   ignoresCmeSessions: true,
 };
 

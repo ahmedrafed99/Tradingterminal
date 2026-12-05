@@ -614,7 +614,10 @@
       "name": "TradesTable",
       "keywords": ["trades table", "trade list", "sortable", "expandable", "multi-exit", "exits", "sort", "shared", "bottom panel", "stats day detail"],
       "files": [
-        "frontend/src/components/shared/TradesTable.tsx"
+        "frontend/src/components/shared/TradesTable.tsx",
+        "frontend/src/components/shared/PnlPercent.tsx",
+        "frontend/src/utils/priceMove.ts",
+        "frontend/src/__tests__/priceMove.test.ts"
       ],
       "dependencies": [
         "TABLE_ROW_STRIPE (constants/styles)",

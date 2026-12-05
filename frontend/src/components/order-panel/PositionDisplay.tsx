@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
-import { SECTION_LABEL } from '../../constants/styles';
+import { RESULT_HOVER_CELL, RESULT_HOVER_VALUE, SECTION_LABEL } from '../../constants/styles';
 import { orderService } from '../../services/orderService';
 import { positionService } from '../../services/positionService';
 import { bracketEngine } from '../../services/bracketEngine';
@@ -11,6 +11,8 @@ import { showToast, errorMessage } from '../../utils/toast';
 import { calcPnl, roundToTick } from '../../utils/instrument';
 import { formatPrice, priceDigits } from '../../utils/formatters';
 import { useCurrencySymbol } from '../../utils/money';
+import { movePercent } from '../../utils/priceMove';
+import { PnlPercent } from '../shared/PnlPercent';
 
 export function PositionDisplay() {
   const { positions, orderContract, lastPrice, activeAccountId, pnlMode, setPnlMode } = useStore(useShallow((s) => ({
@@ -95,8 +97,8 @@ export function PositionDisplay() {
 
         {/* P&L section — hero element, click to toggle $ / points */}
         <div
-          className="transition-colors"
-          style={{ background: pnlBg, padding: '8px 12px', textAlign: 'center', cursor: 'pointer' }}
+          className={`${RESULT_HOVER_CELL} transition-colors`}
+          style={{ background: pnlBg, padding: '8px 12px', textAlign: 'center' }}
           onClick={togglePnlMode}
           title={pnlMode === '$' ? 'Switch to points' : `Switch to ${cur}`}
         >
@@ -104,9 +106,12 @@ export function PositionDisplay() {
             className="tabular-nums"
             style={{ color: pnlColor, fontSize: 18, lineHeight: 1.1, letterSpacing: '-0.02em' }}
           >
-            {pnlMode === '$'
-              ? `${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} ${cur}`
-              : `${priceDiff >= 0 ? '+' : ''}${priceDiff.toFixed(2)} pts`}
+            <span className={RESULT_HOVER_VALUE}>
+              {pnlMode === '$'
+                ? `${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} ${cur}`
+                : `${priceDiff >= 0 ? '+' : ''}${priceDiff.toFixed(priceDigits(orderContract))} pts`}
+            </span>
+            <PnlPercent value={movePercent(pos.averagePrice, priceDiff)} className="ml-1.5 text-xs" />
           </div>
         </div>
       </div>
