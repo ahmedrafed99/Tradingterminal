@@ -38,6 +38,12 @@ export function mapPositions(data: HlClearinghouseState, accountId: string, ids:
 
 export type AppPosition = ReturnType<typeof mapPositions>[number];
 
+/** Whether a position is worth reporting again. Open P&L is left out: it moves with every price. */
+export function positionChanged(before: AppPosition, after: AppPosition): boolean {
+  return before.size !== after.size || before.type !== after.type
+    || before.averagePrice !== after.averagePrice || before.liquidationPrice !== after.liquidationPrice;
+}
+
 export async function openPositions(client: HlClient, ids: HlIds): Promise<AppPosition[]> {
   const wallet = client.getWalletAddress();
   return mapPositions(await client.info<HlClearinghouseState>({ type: 'clearinghouseState', user: wallet }), client.getAccountId(), ids);

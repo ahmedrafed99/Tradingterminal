@@ -184,7 +184,7 @@ export const createTradingSlice = (set: Set): TradingSlice => ({
       if (idx === -1) return { positions: [...s.positions, pos] };
       const prev = s.positions[idx];
       if (prev.size === pos.size && prev.averagePrice === pos.averagePrice
-        && prev.type === pos.type) return s;
+        && prev.type === pos.type && prev.liquidationPrice === pos.liquidationPrice) return s;
       const updated = [...s.positions];
       updated[idx] = pos;
       return { positions: updated };

@@ -67,6 +67,7 @@
   --color-line-buy-hover: #00a004;
   --color-line-sell: #ff0000;
   --color-line-sell-hover: #cc0000;
+  --color-line-liquidation: #ff3d00; /* fire orange-red: must not read as a stop */
 
   /* ── Heatmap ── */
   --color-heat-green: #1a6b5a;

@@ -6,7 +6,7 @@ import type { NativeWsRealtime } from '../types';
 import type { HlClient, HlState } from './client';
 import { readAccount } from './accounts';
 import { openOrders, STATUS, normalizeOrder, type AppOrder, type HlOpenOrder } from './orders';
-import { openPositions, type AppPosition } from './positions';
+import { openPositions, positionChanged, type AppPosition } from './positions';
 import { mapFill, type HlFill } from './trades';
 import { coinOf, isPerpCoin, type HlIds } from './ids';
 import type { DeferredTargets } from './deferredTargets';
@@ -120,8 +120,7 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
     if (!prev) return;
     for (const [id, position] of next.positions) {
       const before = prev.positions.get(id);
-      // Open P&L moves with every price; the app works it out from quotes
-      if (!before || before.size !== position.size || before.type !== position.type || before.averagePrice !== position.averagePrice) {
+      if (!before || positionChanged(before, position)) {
         toAccount({ event: 'GatewayUserPosition', data: position, action: 1 });
       }
     }

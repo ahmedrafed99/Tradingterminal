@@ -15,6 +15,7 @@ import { resolvePreviewConfig } from '../chart/hooks/resolvePreviewConfig';
 import { pointsToPrice } from '../../utils/instrument';
 import { OrderType, OrderSide, OrderStatus, PositionType } from '../../types/enums';
 import { debugLog } from '../../utils/debugLog';
+import { isLiquidationOnlyUpdate } from '../../utils/liquidation';
 import { isViewOnlyContract } from '../../utils/viewOnly';
 if (import.meta.env.DEV) debugLog.enable();
 import { showToast, errorMessage } from '../../utils/toast';
@@ -682,7 +683,12 @@ export function OrderPanel() {
   // Handle realtime position events
   useEffect(() => {
     const handler = (pos: RealtimePosition, _action: number) => {
+      const prev = useStore.getState().positions.find(
+        (p) => p.accountId === pos.accountId && p.contractId === pos.contractId,
+      );
       upsertPosition(pos);
+      // A moving liquidation price is not a trade: leave presets, brackets and preview alone
+      if (isLiquidationOnlyUpdate(prev, pos)) return;
       if (pos.size === 0) {
         // Position closed → clear bracket session, cancel all orders for this contract, restore preset
         const bracketHandledIds = bracketEngine.clearSession();

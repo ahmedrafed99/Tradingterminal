@@ -54,6 +54,8 @@ export interface PriceLevelPriceLabel {
   visible?: boolean;
   tickSize?: number;
   color?: string;
+  /** Defaults to black or white, whichever reads better on the label. */
+  textColor?: string;
 }
 
 export interface PriceLevelPrimitiveOptions {
@@ -573,6 +575,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
   private _cells: PriceLevelCells;
   private _priceLabelVisible: boolean;
   private _priceLabelColor: string | null;
+  private _priceLabelTextColor: string | null;
   private _decimals: number;
   private _cellOrder: string[];
   private _onDragStart?: (originalPrice: number) => void;
@@ -626,6 +629,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
     this._lineStyle = opts.lineStyle ?? 'solid';
     this._priceLabelVisible = opts.priceLabel?.visible ?? true;
     this._priceLabelColor = opts.priceLabel?.color ?? null;
+    this._priceLabelTextColor = opts.priceLabel?.textColor ?? null;
     this._decimals = decimalsFor(opts.priceLabel?.tickSize ?? 0.01);
     this._onDragStart = opts.onDragStart;
     this._onDrag = opts.onDrag;
@@ -672,8 +676,12 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
       this._price,
       labelBg,
       this._price.toFixed(this._decimals),
-      contrastText(labelBg, COLOR_BG),
+      this._axisTextColor(labelBg),
     );
+  }
+
+  private _axisTextColor(labelBg: string): string {
+    return this._priceLabelTextColor ?? contrastText(labelBg, COLOR_BG);
   }
 
   private _axisColor(): string {
@@ -839,7 +847,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
       yCoord,
       this._price.toFixed(this._decimals),
       labelBg,
-      contrastText(labelBg, COLOR_BG),
+      this._axisTextColor(labelBg),
     )];
   }
 

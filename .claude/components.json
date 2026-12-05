@@ -924,6 +924,17 @@
       "notes": "Global max-loss safeguard: monitors ALL open positions across all instruments and accounts via quote ticks. Triggered set (accountId:contractId) prevents double-fire; added synchronously before await. Re-arms on closePosition failure. Chart line shows guard price for active account + chart contract. Guard price = averagePrice ∓ (maxLoss / size / tickValue * tickSize). Non-dismissible red toast on trigger."
     },
     {
+      "name": "LiquidationLine",
+      "keywords": ["liquidation", "liq price", "liquidation line", "hyperliquid", "leverage", "chart line"],
+      "files": [
+        "frontend/src/components/chart/hooks/useLiquidationLine.ts",
+        "frontend/src/utils/liquidation.ts",
+        "backend/src/adapters/hyperliquid/positions.ts"
+      ],
+      "dependencies": ["useStore (positions, activeAccountId)", "PriceLevelPrimitive", "--color-line-liquidation (tokens.css)"],
+      "notes": "Shown for any broker whose positions carry liquidationPrice (only Hyperliquid today). Not draggable. An update where only liquidationPrice differs skips OrderPanel's position side effects (isLiquidationOnlyUpdate). Docs: docs/exchange-adapters/hyperliquid.md."
+    },
+    {
       "name": "PendingOrderState",
       "keywords": ["pending order", "unconfirmed", "confirmation", "faded order line", "spinner", "slow broker", "order modification delay"],
       "files": [

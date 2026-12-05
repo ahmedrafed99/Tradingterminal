@@ -62,6 +62,7 @@ export const COLOR_LINE_BUY = getCssVar('--color-line-buy');
 export const COLOR_LINE_BUY_HOVER = getCssVar('--color-line-buy-hover');
 export const COLOR_LINE_SELL = getCssVar('--color-line-sell');
 export const COLOR_LINE_SELL_HOVER = getCssVar('--color-line-sell-hover');
+export const COLOR_LINE_LIQUIDATION = getCssVar('--color-line-liquidation');
 
 // ── Label System ──
 export const COLOR_LABEL_BG = getCssVar('--color-label-bg');

@@ -22,6 +22,7 @@ no third-party SDK.
 | Order size | In coins or in money (see below). The box starts at a round size worth at least $10.50 (e.g. 0.001 BTC); smallest step = `szDecimals`. |
 | SL / TP | From the panel, bracket presets and the chart. Distances are in dollars of price. One stop for the whole size. One or several targets; with several, each takes a percent of the order (set in the bracket preset, split equally if not set) and must be worth at least $10. Preset contract quantities and move-stop rules are ignored. |
 | Live updates | Orders, positions, fills, balance and quotes over `/ws/hl` (testnet: `/ws/hl-testnet`). |
+| Liquidation line | A thick dashed orange-red line labelled "⚠ Liq" (white text) at the open position's liquidation price. Can't be dragged. It moves as the exchange recalculates it (checked on account events and every 10 s), and is absent when the exchange reports none. |
 
 Not supported: trailing stops (the chart's Trail button is hidden), changing leverage or margin mode
 (the account's current setting applies), resizing a take profit with the chart's − / + buttons,
@@ -161,7 +162,8 @@ One upstream socket per connected user (`hyperliquid/realtime.ts`); the browser 
 | `orderUpdates` | triggers an account refresh |
 
 An account refresh reads open orders, positions and balance and sends only what changed
-(`GatewayUserOrder` / `GatewayUserPosition` / `GatewayUserAccount`). It also runs every 10 seconds
+(`GatewayUserOrder` / `GatewayUserPosition` / `GatewayUserAccount`). A position is sent again when its
+size, side, entry or liquidation price changes. It also runs every 10 seconds
 in case an event is missed. The upstream socket is pinged every 30 seconds and reconnects with backoff.
 
 ---

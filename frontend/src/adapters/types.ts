@@ -51,6 +51,7 @@ export interface RealtimePosition {
   type: PositionType;
   size: number;          // 0 when closed
   averagePrice: number;
+  liquidationPrice?: number | null; // only from brokers that report one
 }
 
 export interface RealtimeAccount {

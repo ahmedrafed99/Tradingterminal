@@ -54,6 +54,7 @@ import { useNewsEvents } from './hooks/useNewsEvents';
 import { useFpsCounter } from './hooks/useFpsCounter';
 import { usePriceLimitLines } from './hooks/usePriceLimitLines';
 import { useRiskGuardLine } from './hooks/useRiskGuardLine';
+import { useLiquidationLine } from './hooks/useLiquidationLine';
 import { MarketStatusBadge } from './MarketStatusBadge';
 import { isViewOnlyContract } from '../../utils/viewOnly';
 import { exchangeLogoUrl } from '../../constants/viewOnly';
@@ -439,6 +440,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   useConditionLines(refs, tradeContract, timeframe);
   usePriceLimitLines(refs, tradeContract, chartId, loading);
   useRiskGuardLine(refs, tradeContract, chartId);
+  useLiquidationLine(refs, tradeContract, chartId);
 
   // Price alerts (signed-in only; view-only instruments included; not on the backtest chart)
   const alertsAvailable = useAlertsAvailable();
