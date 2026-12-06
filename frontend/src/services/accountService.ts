@@ -20,7 +20,19 @@ export interface Account {
   maximumLoss?: number;
 }
 
+export interface BalanceHistory {
+  /** False for brokers that don't report deposits and withdrawals. */
+  supported: boolean;
+  /** Money moved in (+) or out (−) of the account. */
+  transfers: { t: string; amount: number }[];
+}
+
 export const accountService = {
+  async balanceHistory(accountId: string): Promise<BalanceHistory> {
+    const res = await api.get<BalanceHistory>(`/accounts/balance-history?accountId=${encodeURIComponent(accountId)}`);
+    return { supported: !!res.data.supported, transfers: res.data.transfers ?? [] };
+  },
+
   searchAccounts: dedup(async (): Promise<Account[]> => {
     const [accountsRes, eligibilityRes] = await Promise.allSettled([
       api.get<{ accounts: Account[]; success: boolean }>('/accounts'),

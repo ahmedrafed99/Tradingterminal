@@ -62,6 +62,8 @@ Canvas-rendered chart (240px tall) inside a card with a segmented toggle (Equity
 - Grid lines: `rgba(255,255,255,0.12)`, 1px width.
 - Animation plays only on data/mode changes, not on resize (prevents double-animation glitch when toggling date filters).
 
+**Balance mode** (third tab, only for brokers that report a balance history — currently Hyperliquid): the account balance stepping at every trade close and every deposit/withdrawal of the selected period, worked back from today's balance (so each filter shows its own curve; exchange funding payments aren't included). A **Deposits & withdrawals** toggle sits at the right of the tab bar. **On** (default): the real balance, with a green **D** / red **W** badge on the line at each deposit/withdrawal (hover shows "Deposit +$25.00" beside the value), and a line below with Deposited / Withdrawn / Net. **Off**: your trading only — the curve starts at the period's starting balance and moves only with trades; the line below shows the trading result and its percent of that starting balance. The tab is hidden when the broker has no history. Fetched from `GET /accounts/balance-history?accountId=` (the one stats call that isn't computed from the Trades tab's data).
+
 **Daily Bar Chart mode:**
 - X-axis: calendar date (MM-DD).
 - Y-axis: daily net P&L ($).

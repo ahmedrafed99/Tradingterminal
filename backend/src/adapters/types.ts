@@ -42,6 +42,8 @@ export interface ExchangeAuth {
 export interface ExchangeAccounts {
   list(): Promise<unknown>;
   eligibility?(): Promise<unknown>;
+  /** Brokers that report it: the account's balance over time and the money moved in or out. */
+  balanceHistory?(params: { accountId: string }): Promise<unknown>;
 }
 
 // ---------------------------------------------------------------------------

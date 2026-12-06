@@ -20,6 +20,17 @@ interface Props {
   background?: string;
   /** Money sign in the hover readout. */
   currency?: string;
+  /** Labelled badges on the line (e.g. a deposit): `t` must match a point's time. Replaces the dot markers. */
+  flags?: ChartFlag[];
+}
+
+export interface ChartFlag {
+  t: string;
+  /** One or two letters shown on the badge. */
+  badge: string;
+  /** Shown beside the value when the cursor is on it. */
+  text: string;
+  color: string;
 }
 
 function toRgba(hex: string, alpha: number): string {
@@ -118,9 +129,12 @@ export const EquityCurveChart = memo(function EquityCurveChart({
   markerThreshold = 80,
   background = '#000000',
   currency = '$',
+  flags,
 }: Props) {
   const currencyRef = useRef(currency);
   currencyRef.current = currency;
+  // flag text by second, for the hover readout
+  const flagTextRef = useRef<Map<number, string>>(new Map());
   const containerRef  = useRef<HTMLDivElement>(null);
   const tooltipRef    = useRef<HTMLDivElement>(null);
   const tooltipSpan   = useRef<HTMLSpanElement | null>(null);
@@ -244,7 +258,8 @@ export const EquityCurveChart = memo(function EquityCurveChart({
 
         const value = arr[best].value;
         span.style.color = value >= 0 ? COLOR_BUY : COLOR_SELL;
-        span.textContent = `${value < 0 ? '-' : ''}${currencyRef.current}${Math.abs(value).toFixed(2)}`;
+        const flagText = flagTextRef.current.get(arr[best].time as number);
+        span.textContent = `${value < 0 ? '-' : ''}${currencyRef.current}${Math.abs(value).toFixed(2)}${flagText ? `  ·  ${flagText}` : ''}`;
         tooltip.style.opacity = '1';
       });
     });
@@ -339,6 +354,23 @@ export const EquityCurveChart = memo(function EquityCurveChart({
     renderedShowMarkersRef.current = showMarkers;
     renderedThresholdRef.current   = markerThreshold;
   }, [points, initialEquity, showMarkers, markerThreshold]);
+
+  // Flags (after the data effect, which resets the markers)
+  useEffect(() => {
+    const list = (flags ?? [])
+      .map((f) => ({ ...f, time: Math.floor(new Date(f.t).getTime() / 1000) as UTCTimestamp }))
+      .sort((a, b) => (a.time as number) - (b.time as number));
+    flagTextRef.current = new Map(list.map((f) => [f.time as number, f.text]));
+    if (!markersRef.current || list.length === 0) return;
+    markersRef.current.setMarkers(list.map((f) => ({
+      time: f.time,
+      position: 'inBar',
+      shape: 'circle',
+      color: f.color,
+      size: 2,
+      text: f.badge,
+    })));
+  }, [flags, points]);
 
   return (
     <div style={{ position: 'relative', height }}>

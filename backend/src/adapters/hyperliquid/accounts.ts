@@ -35,10 +35,37 @@ export async function readAccount(client: HlClient, state: HlState) {
   };
 }
 
+interface HlLedgerUpdate {
+  time: number;
+  delta: { type: string; usdc?: string; amount?: string; token?: string; user?: string; destination?: string };
+}
+
+/** Money that came in (+) or left (−) the account, from its ledger. Moves between own spot and perps don't count. */
+export function mapTransfers(updates: HlLedgerUpdate[], wallet: string): { t: string; amount: number }[] {
+  const me = wallet.toLowerCase();
+  const out: { t: string; amount: number }[] = [];
+  for (const u of updates) {
+    const d = u.delta;
+    let amount = 0;
+    if (d.type === 'deposit') amount = parseFloat(d.usdc ?? '0');
+    else if (d.type === 'withdraw') amount = -Math.abs(parseFloat(d.usdc ?? '0'));
+    else if (d.type === 'send' && d.token === 'USDC' && d.user?.toLowerCase() !== d.destination?.toLowerCase()) {
+      amount = d.destination?.toLowerCase() === me ? parseFloat(d.amount ?? '0') : -parseFloat(d.amount ?? '0');
+    }
+    if (amount) out.push({ t: new Date(u.time).toISOString(), amount });
+  }
+  return out.sort((a, b) => a.t.localeCompare(b.t));
+}
+
 export function createAccounts(client: HlClient, state: HlState): ExchangeAccounts {
   return {
     async list() {
       return { success: true, accounts: [await readAccount(client, state)] };
+    },
+    async balanceHistory() {
+      const wallet = client.getWalletAddress();
+      const ledger = await client.info<HlLedgerUpdate[]>({ type: 'userNonFundingLedgerUpdates', user: wallet, startTime: 0 });
+      return { success: true, supported: true, transfers: mapTransfers(ledger, wallet) };
     },
   };
 }

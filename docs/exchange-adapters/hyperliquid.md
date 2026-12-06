@@ -22,6 +22,7 @@ no third-party SDK.
 | Order size | In coins or in money (see below). The box starts at a round size worth at least $10.50 (e.g. 0.001 BTC); smallest step = `szDecimals`. |
 | SL / TP | From the panel, bracket presets and the chart. Distances are in dollars of price. One stop for the whole size. One or several targets; with several, each takes a percent of the order (set in the bracket preset, split equally if not set) and must be worth at least $10. Preset contract quantities and move-stop rules are ignored. |
 | Live updates | Orders, positions, fills, balance and quotes over `/ws/hl` (testnet: `/ws/hl-testnet`). |
+| Balance history | Stats dashboard → chart → Balance tab. Deposits and withdrawals (USDC in or out, incl. sends to/from other wallets) come from the exchange's ledger; the app combines them with the trades. |
 | Liquidation line | A thick dashed orange-red line labelled "⚠ Liq" (white text) at the open position's liquidation price. Can't be dragged. It moves as the exchange recalculates it (checked on account events and every 10 s), and is absent when the exchange reports none. |
 
 Not supported: trailing stops (the chart's Trail button is hidden), changing leverage or margin mode

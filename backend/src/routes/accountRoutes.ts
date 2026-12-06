@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { withConnection } from '../middleware/withConnection';
+import { withConnection, resolveAdapter } from '../middleware/withConnection';
 import { listConnected, getAdapter } from '../adapters/registry';
 import { userIdOf } from '../identity/session';
 
@@ -36,6 +36,17 @@ router.get('/eligibility', withConnection(async (req, res) => {
     r.status === 'fulfilled' ? r.value : [],
   );
   res.json(allEligibility);
+}));
+
+// GET /accounts/balance-history?accountId=... — balance over time and deposits/withdrawals (brokers that report it)
+router.get('/balance-history', withConnection(async (req, res) => {
+  const accountId = String(req.query['accountId'] ?? '');
+  const accounts = resolveAdapter(req).accounts;
+  if (!accountId || !accounts.balanceHistory) {
+    res.json({ success: true, supported: false, transfers: [] });
+    return;
+  }
+  res.json(await accounts.balanceHistory({ accountId }));
 }));
 
 export default router;

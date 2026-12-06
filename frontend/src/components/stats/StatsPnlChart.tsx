@@ -4,8 +4,17 @@ import { COLOR_BUY, COLOR_SELL, COLOR_TEXT_MUTED } from '../../constants/colors'
 import { niceStep } from './statsHelpers';
 import { EquityCurveChart } from '../backtest/EquityCurveChart';
 import { currencySymbol } from '../../utils/money';
+import { useStore } from '../../store/useStore';
+import { Toggle } from '../shared/Toggle';
+import type { ChartFlag } from '../backtest/EquityCurveChart';
+import { accountService, type BalanceHistory } from '../../services/accountService';
 
-type Mode = 'equity' | 'daily';
+type Mode = 'equity' | 'daily' | 'balance';
+
+const MODE_LABEL: Record<Mode, string> = { equity: 'Equity', daily: 'Daily', balance: 'Balance' };
+
+/** "+$12.00" / "−$5.00" / "$0.00". */
+const money = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${currencySymbol()}${Math.abs(n).toFixed(2)}`;
 
 const CHART_HEIGHT = 320;
 const PAD = { top: 44, right: 24, bottom: 44, left: 64 };
@@ -23,7 +32,24 @@ type HitPoint = HoverInfo;
 
 export function StatsPnlChart({ stats, dailyData, exitTimes = [], entryTimes = [], singleDay = false, onDayClick }: { stats: TradeStats; dailyData: DayPnl[]; exitTimes?: string[]; entryTimes?: string[]; singleDay?: boolean; onDayClick?: (date: string) => void }) {
   const [modeChoice, setModeChoice] = useState<Mode>('equity');
-  const mode: Mode = singleDay ? 'equity' : modeChoice;
+  const activeAccountId = useStore((s) => s.activeAccountId);
+  const [history, setHistory] = useState<BalanceHistory | null>(null);
+
+  // Only brokers that report a balance history get the Balance view
+  useEffect(() => {
+    if (!activeAccountId) { setHistory(null); return; }
+    let cancelled = false;
+    accountService.balanceHistory(activeAccountId)
+      .then((h) => { if (!cancelled) setHistory(h.supported ? h : null); })
+      .catch(() => { if (!cancelled) setHistory(null); });
+    return () => { cancelled = true; };
+  }, [activeAccountId]);
+
+  const modes: Mode[] = history ? ['equity', 'daily', 'balance'] : ['equity', 'daily'];
+  const mode: Mode = singleDay ? 'equity' : (modes.includes(modeChoice) ? modeChoice : 'equity');
+
+  const [includeTransfers, setIncludeTransfers] = useState(true);
+  const currentBalance = useStore((s) => s.accounts.find((a) => a.id === activeAccountId)?.balance ?? 0);
 
   // exitTimes and equityCurve are parallel arrays ordered by entry time, but
   // LWC requires strictly ascending x-axis timestamps. Sort by exit time and
@@ -44,6 +70,32 @@ export function StatsPnlChart({ stats, dailyData, exitTimes = [], entryTimes = [
     return points;
   }, [exitTimes, entryTimes, stats.equityCurve]);
 
+  // One step per trade close and per deposit/withdrawal of the period, worked back from today's balance
+  const { balancePoints, flags, netTransfers, deposited, withdrawn, tradingNet, startBalance } = useMemo(() => {
+    const none = { balancePoints: [], flags: [] as ChartFlag[], netTransfers: 0, deposited: 0, withdrawn: 0, tradingNet: 0, startBalance: 0 };
+    if (!history || equityPoints.length < 2) return none;
+    const start = new Date(equityPoints[0].t).getTime();
+    const transfers = history.transfers.filter((x) => new Date(x.t).getTime() >= start);
+    const trades = equityPoints.slice(1).map((p, i) => ({ t: p.t, amount: p.equity - equityPoints[i].equity }));
+    const transfersNet = transfers.reduce((sum, x) => sum + x.amount, 0);
+    const net = trades.reduce((sum, m) => sum + m.amount, 0);
+    const first = currentBalance - net - transfersNet;
+    const moves = [...trades, ...(includeTransfers ? transfers : [])]
+      .sort((a, b) => new Date(a.t).getTime() - new Date(b.t).getTime());
+    let running = first;
+    const points = [{ t: equityPoints[0].t, equity: running }];
+    for (const m of moves) { running += m.amount; points.push({ t: m.t, equity: running }); }
+    const sym = currencySymbol();
+    const marks: ChartFlag[] = includeTransfers ? transfers.map((x) => ({
+      t: x.t,
+      badge: x.amount > 0 ? 'D' : 'W',
+      text: `${x.amount > 0 ? 'Deposit +' : 'Withdrawal −'}${sym}${Math.abs(x.amount).toFixed(2)}`,
+      color: x.amount > 0 ? COLOR_BUY : COLOR_SELL,
+    })) : [];
+    const deposits = transfers.filter((x) => x.amount > 0).reduce((s, x) => s + x.amount, 0);
+    return { balancePoints: points, flags: marks, netTransfers: transfersNet, deposited: deposits, withdrawn: transfersNet - deposits, tradingNet: net, startBalance: first };
+  }, [history, equityPoints, currentBalance, includeTransfers]);
+
   return (
     <div
       style={{
@@ -57,7 +109,7 @@ export function StatsPnlChart({ stats, dailyData, exitTimes = [], entryTimes = [
           className="flex border-b border-(--color-border)"
           style={{ background: 'var(--color-popover)' }}
         >
-          {(['equity', 'daily'] as Mode[]).map((m) => (
+          {modes.map((m) => (
             <button
               key={m}
               onClick={() => setModeChoice(m)}
@@ -72,7 +124,7 @@ export function StatsPnlChart({ stats, dailyData, exitTimes = [], entryTimes = [
                 letterSpacing: '0.02em',
               }}
             >
-              {m === 'equity' ? 'Equity' : 'Daily'}
+              {MODE_LABEL[m]}
               {mode === m && (
                 <span
                   className="absolute bottom-0 left-0 right-0"
@@ -81,6 +133,15 @@ export function StatsPnlChart({ stats, dailyData, exitTimes = [], entryTimes = [
               )}
             </button>
           ))}
+          {mode === 'balance' && (
+            <div className="flex items-center ml-auto" style={{ padding: '0 16px' }}>
+              <Toggle
+                value={includeTransfers}
+                onChange={setIncludeTransfers}
+                label={<span style={{ fontSize: 12 }}>Deposits &amp; withdrawals</span>}
+              />
+            </div>
+          )}
         </div>
       )}
 
@@ -95,6 +156,33 @@ export function StatsPnlChart({ stats, dailyData, exitTimes = [], entryTimes = [
           emptyMessage="No trades"
           isEmpty={stats.equityCurve.length === 0}
         />
+      ) : mode === 'balance' ? (
+        <>
+          <EquityCurveChart
+            currency={currencySymbol()}
+            points={balancePoints}
+            flags={flags}
+            initialEquity={0}
+            height={CHART_HEIGHT}
+            background='var(--color-popover)'
+            emptyMessage="No balance history"
+            isEmpty={balancePoints.length === 0}
+          />
+          <div className="flex" style={{ padding: '8px 16px', gap: 18, fontSize: 12, color: 'var(--color-text-muted)', borderTop: '1px solid var(--color-border)' }}>
+            {includeTransfers ? (
+              <>
+                <span style={{ color: COLOR_BUY }}>▲ Deposited {money(deposited)}</span>
+                <span style={{ color: COLOR_SELL }}>▼ Withdrawn {money(withdrawn)}</span>
+                <span>Net {money(netTransfers)}</span>
+              </>
+            ) : (
+              <span>
+                Trading only · {money(tradingNet)}
+                {startBalance > 0 && ` (${tradingNet >= 0 ? '+' : ''}${((tradingNet / startBalance) * 100).toFixed(1)}%)`}
+              </span>
+            )}
+          </div>
+        </>
       ) : (
         <DailyBarsCanvas
           dailyData={dailyData}
