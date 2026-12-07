@@ -580,6 +580,7 @@ class BackendRealtimeService extends EventEmitter {
         }
       }
       this._sendToUser(owner, { event: 'hubState', hub: 'user', state: 'connected' });
+      this.emit('userReconnected', connectionId); // events may have been missed while down
       debugLog.log('realtimeService:user:reconnected', { connectionId });
     });
 

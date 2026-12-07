@@ -4,6 +4,8 @@ import { OrderType, OrderSide, OrderStatus } from '../types/enums';
 import * as copyTracker from './copyTracker';
 import { metricCollector } from './monitor/metricCollector';
 import { trackOrderChange, trackPlacement } from './pendingOrders';
+import type { BracketConfig } from '../types/bracket';
+import type { ManagedBracket } from './pendingBracket';
 
 export interface Order {
   id: string;
@@ -35,6 +37,14 @@ export interface PlaceOrderParams {
   stopPrice?: number;
   stopLossBracket?: OrderBracket;
   takeProfitBrackets?: (OrderBracket & { size?: number })[];
+  /** See services/pendingBracket. */
+  managedBracket?: ManagedBracket;
+}
+
+export interface PlacedOrder {
+  orderId: string;
+  /** The server took on the bracket sent with this order. */
+  bracketManaged?: boolean;
 }
 
 export interface ModifyOrderParams {
@@ -69,14 +79,16 @@ function assertSuccess(data: GatewayResponse) {
 }
 
 export const orderService = {
-  async placeOrder(params: PlaceOrderParams): Promise<{ orderId: string }> {
+  async placeOrder(params: PlaceOrderParams): Promise<PlacedOrder> {
     const startTime = performance.now();
     let ok = true;
     try {
       const result = await trackPlacement(params, () => retryAsync(async () => {
-        const res = await api.post<GatewayResponse & { orderId: number | string }>('/orders/place', params);
+        const res = await api.post<GatewayResponse & { orderId: number | string; bracketManaged?: boolean }>('/orders/place', params);
         assertSuccess(res.data);
-        return { orderId: String(res.data.orderId) };
+        const placed: PlacedOrder = { orderId: String(res.data.orderId) };
+        if (res.data.bracketManaged) placed.bracketManaged = true;
+        return placed;
       }));
       copyTracker.onPlaceOrder(params.accountId, params, result.orderId);
       return result;
@@ -121,6 +133,11 @@ export const orderService = {
       return { orderId: String(res.data.orderId) };
     } catch (e) { ok = false; throw e; }
     finally { metricCollector.onApiCall('POST', '/orders/trail-toggle', performance.now() - startTime, ok); }
+  },
+
+  /** Tells the server a leg moved before its entry filled. Too late once it has. */
+  async updateBracketPlan(accountId: string, orderId: string, config: BracketConfig): Promise<void> {
+    await api.put('/orders/bracket-plan', { accountId, orderId, config });
   },
 
   async searchOpenOrders(accountId: string): Promise<Order[]> {

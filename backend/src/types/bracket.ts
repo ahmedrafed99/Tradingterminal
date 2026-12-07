@@ -1,98 +1,74 @@
+// Mirrors frontend/src/types/bracket.ts: distances are in points from the entry price.
+import { z } from 'zod';
 import { OrderSide } from './enums';
 
-// ---------------------------------------------------------------------------
-// Stop Loss
-// ---------------------------------------------------------------------------
+const points = z.number().finite();
+const tpIndex = z.number().int().min(0);
 
-export interface StopLossConfig {
-  /** Distance from entry in ticks. 0 = disabled (no SL placed). */
-  ticks: number;
-  /** Omit or 'Stop' for a fixed stop. 'TrailingStop' for a trailing stop. */
-  type?: 'Stop' | 'TrailingStop';
-}
+const ConditionSchema = z.object({
+  id: z.string().max(100),
+  trigger: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('tpFilled'), tpIndex }),
+    z.object({ kind: z.literal('profitReached'), points }),
+  ]),
+  action: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('moveSLToBreakeven') }),
+    z.object({ kind: z.literal('moveSLToPrice'), points }),
+    z.object({ kind: z.literal('moveSLToTP'), tpIndex }),
+    z.object({ kind: z.literal('cancelRemainingTPs') }),
+    z.object({ kind: z.literal('customOffset'), points }),
+  ]),
+});
 
-// ---------------------------------------------------------------------------
-// Take Profit
-// ---------------------------------------------------------------------------
+export const BracketConfigSchema = z.object({
+  stopLoss: z.object({ points: points.min(0), type: z.enum(['Stop', 'TrailingStop']) }),
+  takeProfits: z.array(z.object({ id: z.string().max(100), points: points.min(0), size: z.number().int().min(0) })).max(8),
+  conditions: z.array(ConditionSchema).max(32),
+});
 
-export interface TakeProfitLevel {
-  id: string;
-  /** Distance from entry in ticks. */
-  ticks: number;
-  /** Number of contracts allocated to this TP (whole numbers). */
+/** What the app sends with an entry order for the server to manage after the fill. */
+export const ManagedBracketSchema = z.object({
+  config: BracketConfigSchema,
+  contract: z.object({ tickSize: z.number().positive(), ticksPerPoint: z.number().positive() }),
+  /** Copy trading: the main account's entry order this one copies. */
+  follows: z.string().max(40).optional(),
+});
+
+export type BracketConfig = z.infer<typeof BracketConfigSchema>;
+export type ManagedBracket = z.infer<typeof ManagedBracketSchema>;
+export type BracketContract = ManagedBracket['contract'];
+export type ConditionAction = BracketConfig['conditions'][number]['action'];
+
+export interface BracketTarget {
+  points: number;
   size: number;
+  orderId: string | null;
+  filled: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Conditions
-// ---------------------------------------------------------------------------
-
-export type ConditionTrigger =
-  | { kind: 'tpFilled'; tpIndex: number }       // 0-based
-  | { kind: 'profitReached'; points: number };   // Phase 2 — skipped for now
-
-export type ConditionAction =
-  | { kind: 'moveSLToBreakeven' }
-  | { kind: 'moveSLToTP'; tpIndex: number }
-  | { kind: 'moveSLToPrice'; ticks: number }    // entry ± N ticks
-  | { kind: 'customOffset'; ticks: number }
-  | { kind: 'cancelRemainingTPs' };
-
-export interface BracketCondition {
+/** One entry order being managed. Saved to disk as is. */
+export interface BracketSession {
   id: string;
-  trigger: ConditionTrigger;
-  action: ConditionAction;
-}
-
-// ---------------------------------------------------------------------------
-// Full bracket config
-// ---------------------------------------------------------------------------
-
-export interface BracketConfig {
-  stopLoss: StopLossConfig;
-  takeProfits: TakeProfitLevel[];
-  conditions: BracketCondition[];
-}
-
-// ---------------------------------------------------------------------------
-// Contract info required by the engine
-// ---------------------------------------------------------------------------
-
-export interface BracketContract {
-  tickSize: number;
-  tickValue: number;
-}
-
-// ---------------------------------------------------------------------------
-// Session lifecycle
-// ---------------------------------------------------------------------------
-
-export type SessionEndReason = 'entryTimeout' | 'cancelled' | 'allTpsFilled' | 'slFilled';
-
-export interface BracketSessionCallbacks {
-  onEntryFilled?:       (sessionId: string, fillPrice: number) => void;
-  onTpFilled?:          (sessionId: string, tpIdx: number, fillPrice: number, filledSize: number, remainingSize: number) => void;
-  onSlFilled?:          (sessionId: string, fillPrice: number) => void;
-  onSlPlacementFailed?: (sessionId: string, error: unknown) => void;
-  onSessionEnd?:        (sessionId: string, reason: SessionEndReason) => void;
-}
-
-export interface TrackEntryParams {
-  /** Caller-assigned ID — typically the entry orderId. */
-  sessionId: string;
-  /** App user whose broker connection places the bracket orders. */
+  /** App user whose broker connection this trades through. */
   userId: number;
   accountId: string;
   contractId: string;
-  entryOrderId: string;
-  /** ISO timestamp captured immediately before placing the entry order.
-   *  Used as startTimestamp when querying trades to find fill price. */
-  entryOrderPlacedAt: string;
   entrySide: OrderSide;
   entrySize: number;
   config: BracketConfig;
   contract: BracketContract;
-  callbacks?: BracketSessionCallbacks;
-  /** Max ms to wait for entry fill before timing out. Default: 90_000 */
-  maxEntryWaitMs?: number;
+  /** Stop distance that went to the broker with the entry; 0 = none did. */
+  sentStopPoints: number;
+  follows?: string;
+  createdAt: string;
+  phase: 'placing' | 'waiting' | 'open';
+  entryOrderId: string | null;
+  entryPrice: number;
+  stopOrderId: string | null;
+  /** The broker's own stop has not been seen yet. */
+  awaitingStop: boolean;
+  targets: BracketTarget[];
+  firedConditions: string[];
+  /** Stop moves waiting for the stop order to be known. */
+  pendingActions: ConditionAction[];
 }

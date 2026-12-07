@@ -113,4 +113,3 @@ Native WebSocket at `/ws/ct` (backend `ctrader/realtime.ts`, frontend `adapters/
 ### Before release
 
 - Set the production redirect URL on the Open API application and in `backend/.env`.
-- `services/__tests__/bracketEngine.test.ts` has 2 failing tests and 1 unhandled error; cause not checked.

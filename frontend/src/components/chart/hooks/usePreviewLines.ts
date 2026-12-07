@@ -4,7 +4,7 @@ import { useStore } from '../../../store/useStore';
 import { OrderSide, OrderStatus, OrderType } from '../../../types/enums';
 import { pointsToPrice, priceToPoints, getTicksPerPoint } from '../../../utils/instrument';
 import { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
-import { bracketEngine } from '../../../services/bracketEngine';
+import { pendingBracket } from '../../../services/pendingBracket';
 import { orderService } from '../../../services/orderService';
 import { resolvePreviewConfig } from './resolvePreviewConfig';
 import type { ChartRefs } from './types';
@@ -155,7 +155,7 @@ export function usePreviewLines(
             const snapped = Math.round(newPrice / ts) * ts;
             const st = useStore.getState();
             if (!st.previewHideEntry) return;
-            bracketEngine.updateArmedConfig((cfg) => ({
+            pendingBracket.update((cfg) => ({
               ...cfg,
               stopLoss: st.draftSlPoints != null
                 ? { ...cfg.stopLoss, points: st.draftSlPoints }
@@ -230,7 +230,7 @@ export function usePreviewLines(
             const snapped = Math.round(newPrice / ts) * ts;
             const st = useStore.getState();
             if (!st.previewHideEntry) return;
-            bracketEngine.updateArmedConfig((cfg) => ({
+            pendingBracket.update((cfg) => ({
               ...cfg,
               takeProfits: cfg.takeProfits.map((tpCfg, cfgIdx) => {
                 const draft = st.draftTpPoints[cfgIdx];

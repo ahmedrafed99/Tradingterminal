@@ -1,6 +1,6 @@
 # Account Copier (Copy Trading)
 
-Mirrors trades from a **master account** to a chosen **follower account**. Frontend-only — intercepts `orderService` calls so the bracket engine's SL/TP lifecycle is automatically replicated.
+Mirrors trades from a **master account** to a chosen **follower account**. Intercepts `orderService` calls; brackets with several targets are copied through the server's [bracket engine](../../shared/bracket-engine/README.md).
 
 ---
 
@@ -10,7 +10,7 @@ Mirrors trades from a **master account** to a chosen **follower account**. Front
 User clicks Buy/Sell
     │
     ▼
-placeOrderWithBrackets()        ← bracket engine armed
+placeOrderWithBrackets()        ← adds the bracket plan
     │
     ▼
 orderService.placeOrder(master) ← copyTracker intercepts here
@@ -23,12 +23,12 @@ master orderId                   follower orderId
     │                                │
     └── copyTracker.orderMap tracks the mapping ──┘
 
-... bracket engine places SL (via orderService.placeOrder) → also copied
+... server places the targets for master and follower, each on its own fill
 ... user drags SL (via orderService.modifyOrder) → also copied
 ... user cancels (via orderService.cancelOrder) → also copied
 ```
 
-Every `orderService.placeOrder`, `cancelOrder`, and `modifyOrder` call is intercepted. If the call is for the master account, the same action fires on the follower. Since the bracket engine uses these same functions for SL/TP, all bracket actions replicate automatically — no special bracket handling needed.
+Every `orderService.placeOrder`, `cancelOrder`, and `modifyOrder` call is intercepted. If the call is for the master account, the same action fires on the follower. The follower's order carries the same bracket plan, linked to the master entry; the server repeats master target moves, resizes and cancels on it.
 
 ---
 
@@ -40,13 +40,11 @@ Everything that goes through `orderService`:
 |---|---|---|
 | Market/limit entry order | BuySellButtons → placeOrderWithBrackets | Yes |
 | Native brackets (SL/TP on entry) | Passed as `stopLossBracket`/`takeProfitBracket` params | Yes (gateway creates them on follower) |
-| Engine-placed SL after fill | bracketEngine → orderService.placeOrder | Yes |
-| Engine-placed TPs after fill | bracketEngine → orderService.placeOrder | Yes |
+| Targets placed after fill | Server, from the plan on each order | Yes |
 | SL/TP drag (modify) | useOrderDrag → orderService.modifyOrder | Yes |
 | Order cancel (chart X or tab) | orderService.cancelOrder | Yes |
 | Position close button | PositionDisplay → orderService.placeOrder (market) | Yes |
-| SL size sync on TP fill | bracketEngine → orderService.modifyOrder | Yes |
-| Move SL to breakeven | bracketEngine → orderService.modifyOrder | Yes |
+| Stop resize and move-stop rules | Server, for each account's own bracket | Yes |
 
 ---
 
@@ -146,7 +144,7 @@ When copy trading is enabled, the TopBar account selector shows role tags next t
 | `frontend/src/components/SettingsModal.tsx` | Added "Copy Trading" tab |
 | `frontend/src/components/TopBar.tsx` | Added MASTER/FOLLOWER role tags in account selector |
 
-No backend changes.
+Server side: `bracketEngine.mirror()` in `backend/src/services/bracketEngine.ts`.
 
 ---
 
@@ -159,4 +157,4 @@ No backend changes.
 | Master forces changes | Always replicated — master accountId triggers intercept |
 | Page refresh | `orderMap` lost. Existing follower orders remain. New master actions create new copies |
 | Copy disabled mid-session | `orderMap` cleared. Existing orders on both accounts remain independently |
-| Native brackets (SL/TP) | Kept on follower entry — gateway manages them. Bracket engine's subsequent actions also copied |
+| Native brackets (SL/TP) | Kept on follower entry — gateway manages them. Server-placed targets are kept in step by the server |

@@ -42,7 +42,7 @@ import * as backfillService from './services/backfillService';
 import * as tickAggregator from './services/tickAggregator';
 import * as telegramBot from './services/telegramBot';
 import * as eventsService from './services/eventsService';
-import { connectBroker, resumeHeldTargets } from './services/brokerConnections';
+import { connectBroker, resumeHeldTargets, resumeBrackets } from './services/brokerConnections';
 import { requireUser, requireAdmin, userFromRequest } from './identity/session';
 import { getOwnerUserId } from './identity/admin';
 import { assertSecretKeyConfigured } from './identity/secretBox';
@@ -329,6 +329,7 @@ server.listen(PORT, async () => {
   databaseService.startAutoBackup();
   await autoConnect();
   resumeHeldTargets().catch((err) => console.error('[broker] resume failed:', err instanceof Error ? err.message : err));
+  resumeBrackets().catch((err) => console.error('[broker] bracket resume failed:', err instanceof Error ? err.message : err));
   conditionEngine.start();
   alertEngine.start();
   backfillService.startAutoSync();

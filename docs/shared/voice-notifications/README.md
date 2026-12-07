@@ -56,16 +56,6 @@ audioService.ready()        // Promise that resolves when IDB clips are loaded
 
 ## Trigger Points
 
-### Bracket Engine (`bracketEngine.ts`)
-
-When a bracket session is active, the engine classifies fills precisely and tracks handled order IDs to prevent duplicate sounds on partial fills (multi-contract orders):
-
-| Event | Method | Sound |
-|-------|--------|-------|
-| Entry order filled | `onEntryFilled()` | `order_filled` |
-| TP order filled | `onOrderEvent()` (TP match) | `target_filled` |
-| SL order filled | `onOrderEvent()` (SL match) | `stop_filled` |
-
 ### Manual Close Tracker (`manualCloseTracker.ts`)
 
 Tracks manual close actions by contractId. Called **before** `placeOrder()` to avoid race conditions with SignalR fill events arriving before the REST response.
@@ -75,9 +65,9 @@ Tracks manual close actions by contractId. Called **before** `placeOrder()` to a
 | Close button (`PositionDisplay.tsx`) | `position_closed` |
 | Chart X button (`buildPositionLabel.ts`) | `position_closed` |
 
-### Ad-Hoc Orders (`OrderPanel.tsx`)
+### Order Fills (`OrderPanel.tsx`)
 
-When no bracket session is active and the order wasn't handled by the bracket engine or manual close tracker, classifies by `customTag` with type/position-based fallbacks (covers manually-dragged SL/TP lines placed without a preset).
+For every fill not claimed by the manual close tracker, classifies by `customTag` with type/position-based fallbacks (covers server-placed targets and manually dragged SL/TP lines).
 
 | Custom Tag | Fallback (no tag) | Sound |
 |------------|-------------------|-------|

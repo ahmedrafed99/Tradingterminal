@@ -162,13 +162,9 @@ Price offsets computed via `pointsToPrice(points, contract)` from `utils/instrum
 **<= 1 TP (gateway-native brackets)**:
 1. `buildNativeBracketParams(bc, side)` returns `{ stopLossBracket?, takeProfitBracket? }`
 2. Bracket params are spread into the `placeOrder` call — gateway places SL/TP atomically
-3. No bracket engine involvement (gateway handles OCO auto-cancel)
+3. Nothing left to manage (gateway handles OCO auto-cancel)
 
-**2+ TPs (client-side engine)**:
-1. Arms the bracket engine (buffers early fills)
-2. Places the limit order
-3. Confirms orderId with engine
-4. Engine listens for fill and places SL + TPs as separate orders
+**2+ TPs (server-managed)**: the stop goes with the order, the rest as `managedBracket`; the [server engine](../bracket-engine/README.md) places the TPs after the fill.
 
 Both paths:
 - Set `pendingBracketInfo` in the store (persisted to sessionStorage) with computed prices/sizes, and store the entry order ID via `setPendingEntryOrderId`
@@ -176,19 +172,9 @@ Both paths:
 - Destroy the entry reference line immediately (the live order line replaces it); Suspended bracket lines are rendered by `useOrderLines` with dashed style
 - Subscribe to store for fill/cancel detection to clean up `pendingBracketInfo`
 
-```ts
-// Dual-path decision
-const nativeBrackets = buildNativeBracketParams(bc, side, contract);
-if (!nativeBrackets) {
-  bracketEngine.armForEntry({ ..., contract }); // 2+ TPs only
-}
+**On error** — full cleanup: drops the pending bracket, clears `pendingBracketInfo`, removes hover labels, shows error toast.
 
-orderService.placeOrder({ ...baseParams, ...nativeBrackets });
-```
-
-**On error** — full cleanup: disarms bracket engine if armed (`clearSession()`), clears `pendingBracketInfo`, removes hover labels, shows error toast.
-
-**Market-closed guard** — `placeQuickOrder()` calls `getSchedule(contract?.marketType).isOpen()` before any bracket arming or API call. If closed: shows a warning toast, clears `pendingBracketInfo`, and returns. Crypto markets skip this guard (always open).
+**Market-closed guard** — `placeQuickOrder()` calls `getSchedule(contract?.marketType).isOpen()` before any API call. If closed: shows a warning toast, clears `pendingBracketInfo`, and returns. Crypto markets skip this guard (always open).
 
 **No preset selected** — places a naked limit order with no SL/TP.
 
@@ -346,13 +332,13 @@ Size hover:  [│ +$50.00 ][ − 2 + ][ × ]
 - SL is untouched — always keeps full position size
 - Skipped entirely for 1-contract positions (both buttons would always be disabled)
 
-**Handler**: Calls `orderService.modifyOrder()` for the clicked TP only. Guarded by `tpRedistInFlight` ref to prevent concurrent modifications. After each successful modify, calls `bracketEngine.updateTPSize()` to keep `normalizedTPs` in sync.
+**Handler**: Calls `orderService.modifyOrder()` for the clicked TP only. Guarded by `tpRedistInFlight` ref to prevent concurrent modifications.
 
 **Hit targets**: `−` and `+` sub-elements are registered as priority-0 hit targets (same as cancel-X), only when not disabled. Screenshot support: `data-screenshot-text` attribute on the size cell ensures `paintToCanvas` renders just the count number without `−`/`+` symbols.
 
 ### Preview labels
 - Entry shows "Limit Buy"/"Limit Sell" in grey (`#cac9cb`) with black text (clickable to execute), size cell colored by side (green buy / red sell)
-- **Execute button market-closed guard**: the entry label's execute handler (`onExecute` in `buildPreviewLabels.ts`) calls `getSchedule(contract?.marketType).isOpen()` before arming the bracket engine or placing the order. If closed, shows a warning toast and returns immediately — no bracket engine arming, no API call.
+- **Execute button market-closed guard**: the entry label's execute handler (`onExecute` in `buildPreviewLabels.ts`) calls `getSchedule(contract?.marketType).isOpen()` before placing the order. If closed, shows a warning toast and returns immediately — no API call.
 - SL/TP show projected P&L relative to entry price — respects `pnlMode` (toggles between `$` and `pts` together with position label / order panel)
 - Each TP shows its **individual** contract size from the preset or ad-hoc level (not total orderSize). SL shows total size. TPs are trimmed to fit within `orderSize` — if a preset has 2 TPs (1 ct each) but order size is 1, only the first TP is previewed
 - When no preset is active, entry label includes **+SL** and **+TP** buttons to add ad-hoc bracket lines
@@ -402,7 +388,7 @@ Click label to edit price:
 - **Stop dragged past market price → auto-close**: if a stop order is dragged to the wrong side of the current market price (above market for a long SL, below market for a short SL), rather than rejecting the drag or erroring, the position is **immediately closed with a market order**. The stop line snaps back to its original price, and a "Stop above market — closing position" info toast is shown. This is handled in `useOrderDrag.ts` `onMouseUp` before `modifyOrder` is called.
 
 ### Order drag (Suspended bracket legs)
-- On mouseup, `bracketEngine.updateArmedConfig()` is called with tick-precision points (same rounding as preview drag) so SL/TP are not snapped to whole-point increments
+- On mouseup, `pendingBracket.update()` is called with tick-precision points (same rounding as preview drag) so SL/TP are not snapped to whole-point increments
 
 ### Position drag
 - Drag from position label to create SL/TP orders directly (see Position label above)
@@ -442,9 +428,9 @@ Drag from position label on chart to create real SL/TP orders directly:
 - Position drag uses capture-phase event listeners to ensure events aren't consumed by the chart canvas
 - **Mid-drag position close safety**: If the position closes while dragging (e.g. SL fills mid-drag), the drag is aborted immediately and the preview line/label removed — no order is placed. Three layers enforce this: (1) a Zustand store subscription cancels the drag instantly on position change, (2) `onMouseMove` checks `isPositionAlive()` as a safety net, (3) `onMouseUp` re-checks before calling `placeOrder()`. All three call the same idempotent `abortDrag()` cleanup function.
 
-**Position close -> auto-cancel all orders**: When a position closes (size=0), all open orders for that contract are cancelled automatically. Uses fresh API fetch (`searchOpenOrders`) rather than store state (which may be stale due to SignalR event ordering). Orders already being cancelled by the bracket engine (returned from `clearSession()`) are skipped to avoid double-cancel toasts. `contractId` comparison uses `String()` coercion (API may return number, SignalR sends string).
+**Position close -> auto-cancel all orders**: When a position closes (size=0), all open orders for that contract are cancelled automatically. Uses fresh API fetch (`searchOpenOrders`) rather than store state (which may be stale due to SignalR event ordering). A failed cancel only warns if the order is still open (the server may cancel it first). `contractId` comparison uses `String()` coercion (API may return number, SignalR sends string).
 
-**Position size change -> SL size sync**: When a position's size changes (TP partial fill, manual partial close, or added contracts), the SL order size is automatically synced to match. Runs unconditionally (regardless of whether bracket engine has an active session) as both the primary handler for ad-hoc SL and a safety net for bracket engine failures. Duplicate modifies are harmless. Uses `useStore.getState().activeAccountId` (fresh read) to avoid stale closure issues.
+**Position size change -> SL size sync**: When a position's size changes (TP partial fill, manual partial close, or added contracts), the SL order size is automatically synced to match. Runs unconditionally, as both the primary handler for ad-hoc SL and a safety net for server-managed brackets. Duplicate modifies are harmless. Uses `useStore.getState().activeAccountId` (fresh read) to avoid stale closure issues.
 
 ---
 
@@ -465,7 +451,7 @@ When a user drags SL/TP preview lines after placing a limit order (adjusting bra
 
 **Phase 1 — During drag** (`usePreviewDrag.ts`):
 - `draftSlPoints`/`draftTpPoints` are updated in the Zustand store (same as pre-placement drag)
-- `bracketEngine.updateArmedConfig()` is called for the engine path (2+ TPs)
+- `pendingBracket.update()` passes it to the server (2+ TPs)
 - No `pendingBracketInfo` is set (avoids phantom line duplication and `useOrderLines` re-render flicker)
 
 **Phase 2 — On entry fill** (`OrderPanel.tsx`):
@@ -552,7 +538,7 @@ Ephemeral SL/TP state for orders without a bracket preset:
 - **+SL**: creates SL line at default 10pt distance. Hidden once SL exists.
 - **+TP**: creates TP line (1 contract, staggered distance 20/40/60pt). Hidden when all contracts allocated.
 - SL/TP lines are draggable to reposition. X on each removes it.
-- Clicking entry label executes with ad-hoc brackets via bracket engine.
+- Clicking entry label executes with ad-hoc brackets.
 - For limit orders, SL/TP preview lines persist after submission until the entry order fills.
 
 ### Post-fill mode (position drag-to-create)
@@ -573,7 +559,7 @@ When a limit order is placed with preview enabled (`previewHideEntry: true`), th
 ```
 SignalR GotOrder (status = cancelled)
   --> if previewHideEntry && contractId matches orderContract
-        --> bracketEngine.clearSession()
+        --> pendingBracket.clear()
         --> clearAdHocBrackets()
         --> set previewEnabled = false, previewHideEntry = false
 ```
@@ -619,7 +605,7 @@ interface OrderPanelState {
 | `frontend/src/components/order-panel/OrderPanel.tsx` | SignalR event wiring, limit order cancel cleanup, position close auto-cancel |
 | `frontend/src/components/order-panel/BuySellButtons.tsx` | Bracket arming, draft/ad-hoc merge, order placement |
 | `frontend/src/services/orderService.ts` | placeOrder, cancelOrder, modifyOrder, searchOpenOrders |
-| `frontend/src/services/bracketEngine.ts` | Bracket engine (arm/confirm/fill handling) |
+| `frontend/src/services/pendingBracket.ts` | Bracket plan for the server, edits before the fill |
 | `frontend/src/store/useStore.ts` | Chart trading state, preview state, draft overrides, ad-hoc brackets, pendingBracketInfo (sessionStorage) |
 
 ---

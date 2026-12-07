@@ -37,6 +37,7 @@ import { AnalysesPanel } from './components/analyses/AnalysesPanel';
 import { RightRail } from './components/side-panel/RightRail';
 import { useIdentitySession } from './hooks/useIdentitySession';import { useAlertsSync } from './hooks/useAlertsSync';
 import { DEFAULT_VIEW_ONLY_CONTRACT_ID } from './constants/viewOnly';
+import { showToast } from './utils/toast';
 
 /**
  * Puts an auto-picked default instrument on chart 0 and on every chart that has none.
@@ -168,6 +169,8 @@ export default function App() {
           const s = useStore.getState();
           s.connections.forEach((c) => s.updateConnection(c.id, { status: 'disconnected', errorMessage: undefined }));
           s.setAccounts([]);
+        } else if (event.type === 'bracketNotice') {
+          showToast(event.level, event.title, event.message, event.sticky ? null : undefined);
         }
       } catch { /* ignore malformed */ }
     };

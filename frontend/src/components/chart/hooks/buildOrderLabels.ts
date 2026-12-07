@@ -1,7 +1,7 @@
 import type { Contract } from '../../../services/marketDataService';
 import { useStore } from '../../../store/useStore';
 import { orderService, type Order } from '../../../services/orderService';
-import { bracketEngine } from '../../../services/bracketEngine';
+import { pendingBracket } from '../../../services/pendingBracket';
 import { OrderType, OrderSide, PositionType, OrderStatus } from '../../../types/enums';
 import { calcPnl, roundToTick } from '../../../utils/instrument';
 import { showToast, errorMessage } from '../../../utils/toast';
@@ -283,7 +283,7 @@ export function buildOrderLabels(
         .then(() => useStore.getState().removeOrder(cancelOrder.id))
         .catch((err) => showToast('error', 'Failed to cancel order', errorMessage(err)));
       if (cancelOrder.status === OrderStatus.Suspended) {
-        bracketEngine.handleLegCancel(cls.isSl, cls.tpIndex);
+        pendingBracket.handleLegCancel(cls.isSl, cls.tpIndex);
       } else if (cls.isEntry) {
         const st = useStore.getState();
         const bi = st.pendingBracketInfo;
@@ -307,7 +307,7 @@ export function buildOrderLabels(
           st.setPendingBracketInfo(null);
           st.setPendingEntryOrderId(null);
           useStore.setState({ previewEnabled: false, previewHideEntry: false, draftSlPoints: null, draftTpPoints: [] });
-          bracketEngine.clearSession();
+          pendingBracket.clear();
           cancelLegs(acct, bracketLegs);
         } else if (!isCancellingCurrentEntry) {
           // Cancel only the other bracket's legs (those not matching pendingBracketInfo)
@@ -397,7 +397,6 @@ export function buildOrderLabels(
         if (!acct) { refs.tpRedistInFlight.current = false; return; }
         try {
           await orderService.modifyOrder({ accountId: acct, orderId, size: oSize + delta });
-          bracketEngine.updateTPSize(orderId, oSize + delta);
         } catch (err) {
           showToast('error', 'Failed to modify TP size', errorMessage(err));
         }
@@ -525,7 +524,7 @@ export function buildOrderLabels(
       bg: CLOSE_BG,
       color: LABEL_TEXT,
       onClick: () => {
-        bracketEngine.handleLegCancel(
+        pendingBracket.handleLegCancel(
           phantomMeta.bracketType === 'sl',
           phantomMeta.tpIndex ?? null,
         );

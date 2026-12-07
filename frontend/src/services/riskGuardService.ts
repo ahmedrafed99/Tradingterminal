@@ -1,7 +1,6 @@
 import { useStore } from '../store/useStore';
 import { realtimeService } from './realtimeService';
 import { positionService } from './positionService';
-import { bracketEngine } from './bracketEngine';
 import { marketDataService } from './marketDataService';
 import type { Contract } from './marketDataService';
 import { calcPnl } from '../utils/instrument';
@@ -72,7 +71,6 @@ class RiskGuardService {
     const key = `${pos.accountId}:${pos.contractId}`;
     try {
       await positionService.closePosition(String(pos.accountId), String(pos.contractId));
-      bracketEngine.clearSession();
     } catch {
       this.triggeredSet.delete(key); // re-arm on failure so the guard retries
       return;

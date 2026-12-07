@@ -26,7 +26,7 @@ frontend/src/services/
 │   (lockout calls are made inline in TopBar + LockoutButton via the base api instance)
 ├── newsService.ts          ← economic calendar events (cached)
 ├── audioService.ts         ← voice notification playback on fills
-├── bracketEngine.ts        ← client-side SL/TP management after fill
+├── pendingBracket.ts       ← bracket plan for the server-side bracket engine
 ├── conditionTickForwarder.ts ← WebSocket bridge forwarding quote ticks to condition engine
 └── manualCloseTracker.ts   ← tracks manual position closes (prevents wrong sound alerts)
 

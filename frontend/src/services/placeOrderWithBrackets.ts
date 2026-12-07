@@ -2,13 +2,13 @@
  * Shared order placement function with bracket handling.
  * Used by BuySellButtons, useQuickOrder, and the remote bot API.
  * Single source of truth for: build bracket params, place order,
- * arm engine, store pendingBracketInfo.
+ * hand the bracket to the server, store pendingBracketInfo.
  */
 
 import { useStore } from '../store/useStore';
 import { detectHedge } from '../utils/hedgeDetection';
 import { orderService } from './orderService';
-import { bracketEngine } from './bracketEngine';
+import { pendingBracket, bracketPlan } from './pendingBracket';
 import { OrderType, OrderSide } from '../types/enums';
 import type { PlaceOrderParams } from './orderService';
 import type { BracketConfig } from '../types/bracket';
@@ -47,8 +47,8 @@ export async function placeOrderWithBrackets(
   // would be left behind as orders able to open a new position.
   const requested = useStore.getState().newTradesOff ? null : req.bracketConfig;
   // Decimal-sized brokers (CFD, crypto) get the stop and targets sent with the order; where
-  // several targets are possible the server places them. The client-side bracket engine
-  // (move-stop rules included) is futures only.
+  // several targets are possible the server places them. Managed brackets (move-stop rules
+  // included) are futures only.
   const bracketConfig = requested && isDecimalSized(contract)
     ? { ...requested, takeProfits: fitTpsToOrderSize(requested.takeProfits, size, contract), conditions: [] }
     : requested;
@@ -87,33 +87,18 @@ export async function placeOrderWithBrackets(
     ? buildNativeBracketParams(bracketConfig, side, contract)
     : null;
 
-  const engineNeeded = (bracketsActive && !nativeBrackets) || hasPriceTriggers;
+  const serverManaged = (bracketsActive && !nativeBrackets) || hasPriceTriggers;
 
   if (nativeBrackets) {
     Object.assign(params, nativeBrackets);
   } else if (bracketsActive && bracketConfig) {
     const nativeSL = buildNativeSLOnly(bracketConfig, side, contract);
     if (nativeSL) Object.assign(params, nativeSL);
-
-    bracketEngine.armForEntry({
-      accountId,
-      contractId,
-      entrySide: side,
-      entrySize: size,
-      config: bracketConfig,
-      contract,
-      nativeSL: !!nativeSL,
-    });
-  } else if (hasPriceTriggers && bracketConfig) {
-    bracketEngine.armForEntry({
-      accountId,
-      contractId,
-      entrySide: side,
-      entrySize: size,
-      config: bracketConfig,
-      contract,
-    });
   }
+
+  // Several targets or price rules: the server takes over once the entry fills
+  if (serverManaged && bracketConfig) Object.assign(params, bracketPlan(bracketConfig, contract));
+  if (params.managedBracket) pendingBracket.arm(params.managedBracket.config);
 
   // Compute and store pendingBracketInfo so Suspended bracket legs get prices.
   // Clear pendingEntryOrderId first so the "other bracket" sibling lookup in
@@ -140,11 +125,10 @@ export async function placeOrderWithBrackets(
   }
 
   try {
-    const { orderId } = await orderService.placeOrder(params);
+    const placed = await orderService.placeOrder(params);
+    const { orderId } = placed;
 
-    if (engineNeeded) {
-      bracketEngine.confirmEntryOrderId(orderId);
-    }
+    if (params.managedBracket) pendingBracket.confirm(accountId, placed);
 
     if (bracketsActive || nativeBrackets) {
       useStore.getState().setPendingEntryOrderId(orderId);
@@ -170,9 +154,7 @@ export async function placeOrderWithBrackets(
 
     return { orderId };
   } catch (err) {
-    if (engineNeeded) {
-      bracketEngine.clearSession();
-    }
+    if (params.managedBracket) pendingBracket.clear();
     useStore.getState().setPendingBracketInfo(null);
     useStore.getState().setPendingEntryOrderId(null);
     throw err;

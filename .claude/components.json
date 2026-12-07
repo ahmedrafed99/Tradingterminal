@@ -40,7 +40,20 @@
         "frontend/src/store/slices/tradingSwitchSlice.ts",
         "frontend/src/__tests__/tradingSwitch.test.ts"
       ],
-      "notes": "Disabled on every app load (not persisted). Blocks only new trades: check at user entry points with utils/tradingSwitch, never on paths that manage an existing position (bracket engine, stop/target drags, close)."
+      "notes": "Disabled on every app load (not persisted). Blocks only new trades: check at user entry points with utils/tradingSwitch, never on paths that manage an existing position (stop/target drags, close)."
+    },
+    {
+      "name": "BracketEngine",
+      "keywords": ["bracket engine", "multi take profit", "targets after fill", "move stop", "breakeven rule", "server-managed brackets"],
+      "files": [
+        "frontend/src/services/placeOrderWithBrackets.ts",
+        "frontend/src/services/pendingBracket.ts",
+        "backend/src/services/bracketEngine.ts",
+        "backend/src/services/bracketStore.ts",
+        "backend/src/types/bracket.ts",
+        "docs/shared/bracket-engine/README.md"
+      ],
+      "notes": "TopstepX only. Runs on the server; the app only sends the plan and passes on edits made before the fill. Not yet tried on a live account."
     },
     {
       "name": "RegressionTests",
@@ -947,7 +960,6 @@
         "realtimeService.onQuote (monitors live price ticks for all positions)",
         "realtimeService.onPosition (clears triggered set when position size → 0)",
         "positionService.closePosition (flattens the position when guard fires)",
-        "bracketEngine.clearSession (cancels open bracket orders after flatten)",
         "PriceLevelPrimitive (dashed red horizontal line on chart at guard price level)",
         "calcPnl (computes unrealized P&L from price diff, contract, size)",
         "OrderPanel (mounts RiskGuardBox, starts/stops service on connect/disconnect)"

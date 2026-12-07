@@ -97,7 +97,7 @@ export function slTypeToApiType(type: StopLossType): typeof OrderType.Stop | typ
 /**
  * Build the bracket params sent with the order: up to one TP, or several (with their sizes)
  * for brokers whose server handles them. Returns null when 2+ TPs need the client-side
- * bracket engine.
+ * bracket engine on the server.
  *
  * Gateway expects signed ticks (price direction relative to entry):
  *   Long  → SL ticks negative (below entry), TP ticks positive (above entry)

@@ -2,8 +2,8 @@
  * Copy Tracker — mirrors order actions from a master account to follower accounts.
  *
  * Intercepts orderService.placeOrder/cancelOrder/modifyOrder calls.
- * Since the bracket engine uses these same functions for SL/TP,
- * all bracket actions are automatically replicated.
+ * A bracket the server manages is copied as a plan with each follower's order; the server
+ * then keeps the followers' targets in step with the main account's.
  */
 
 import api from './api';
@@ -80,7 +80,8 @@ export function onPlaceOrder(
   if (followerPlacedIds.has(masterOrderId)) return;
 
   for (const followerId of followerIds) {
-    const followerParams = { ...params, accountId: followerId };
+    const followerParams: PlaceOrderParams = { ...params, accountId: followerId };
+    if (params.managedBracket) followerParams.managedBracket = { ...params.managedBracket, follows: masterOrderId };
     // Fire-and-forget
     api.post<{ orderId?: number | string; success?: boolean; errorMessage?: string }>('/orders/place', followerParams)
       .then((res) => {

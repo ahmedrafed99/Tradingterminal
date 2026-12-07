@@ -192,18 +192,4 @@ Errors shown as red pills, warnings (TP size sum) as yellow pills. Save disabled
 
 ## Runtime Execution
 
-Conditions are evaluated client-side by `BracketEngine` — NOT sent to the API:
-
-**TP-fill triggers** — evaluated on SignalR order fill events:
-```
-SignalR GatewayUserOrder event (status=2, filled)
-  └─► BracketEngine.onOrderEvent()
-        └─► if filled order matches a TP → evaluate matching tpFilled conditions
-```
-
-**Price-based triggers** — evaluated on every lastPrice tick via Zustand store subscription:
-```
-useStore lastPrice change
-  └─► BracketEngine.onPriceUpdate()
-        └─► if profitPoints >= threshold → fire action (one-shot)
-```
+Conditions are sent with the order and evaluated by the server's [bracket engine](../../bracket-engine/README.md), not by the broker.

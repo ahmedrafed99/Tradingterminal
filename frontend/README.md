@@ -56,7 +56,7 @@ frontend/
 │   │   ├── tradeService.ts     ← searchTrades (session fills)
 │   │   ├── realtimeService.ts  ← thin facade delegating to active RealtimeAdapter (re-exports types)
 │   │   ├── persistenceService.ts ← file-based settings load/save (GET/PUT /settings)
-│   │   ├── bracketEngine.ts    ← client-side bracket order management (SL + multi-TP + conditions + retry + toasts)
+│   │   ├── pendingBracket.ts   ← bracket plan sent to the server; edits made before the fill
 │   │   └── newsService.ts     ← fetchEconomicEvents() — GET /news/economic, 4h cache + in-flight dedup
 │   ├── hooks/
 │   │   └── useSettingsSync.ts  ← file-based persistence: hydrate on mount + debounced save on change
@@ -302,9 +302,9 @@ fetchEconomicEvents()  // GET /news/economic → NewsEvent[]
 
 In-memory cache (4h TTL) + in-flight dedup. Uses native `fetch` (not axios) since the response is a plain array, not the `{ success, ... }` envelope. Called once on chart mount; results stored in Zustand.
 
-### `bracketEngine.ts`
+### `pendingBracket.ts`
 
-Client-side singleton that manages SL + multi-TP bracket orders after entry fill. Uses `retryAsync` for SL/TP placement and `showToast` for error notifications. `clearSession()` returns `Set<number>` of order IDs being cancelled. See [bracket-engine/](../bracket-engine/) for full documentation.
+Builds the bracket plan the server manages and passes on legs moved before the entry fills. See [bracket-engine](../docs/shared/bracket-engine/README.md).
 
 ---
 
@@ -466,7 +466,7 @@ Complete drawing system: click-to-place (hline), drag-to-create (oval), multi-cl
 
 ### `chart/hooks/useQuickOrder.ts` (307 lines)
 
-The + button on the price scale: appears on hover, creates `PriceLevelLine` instances with baked-in labels (P&L + size) for bracket preview. Places limit order on click with bracket engine arming. Full cleanup on error (disarm, clear preview, toast).
+The + button on the price scale: appears on hover, creates `PriceLevelLine` instances with baked-in labels (P&L + size) for bracket preview. Places limit order on click, with its bracket. Full cleanup on error (clear preview, toast).
 
 ### `chart/hooks/useOrderLines.ts` (530 lines)
 
@@ -662,8 +662,8 @@ Draft-based editing: clones config on open, saves back on confirm.
 
 Side-by-side BUY (green) / SELL (red) buttons. On click:
 1. Builds bracket config from either preset+draft overrides or ad-hoc state (`adHocSlPoints` + `adHocTpLevels`)
-2. If brackets active (SL >= 1pt **or** TPs exist): arms bracket engine before HTTP call, confirms entry order ID after
-3. If no brackets: naked order (no bracket arming)
+2. If brackets active (SL >= 1pt **or** TPs exist): sends them with the order (`placeOrderWithBrackets`)
+3. If no brackets: naked order
 4. Clears draft overrides after placement. For market orders: also clears ad-hoc state + toggles preview off. For limit orders: keeps ad-hoc SL/TP visible (hides only entry line via `previewHideEntry`)
 
 ### `order-panel/PositionDisplay.tsx`
@@ -697,7 +697,7 @@ Ephemeral SL/TP state for orders without a bracket preset:
 - **+SL**: creates SL line at default 10pt distance. Hidden once SL exists.
 - **+TP**: creates TP line (1 contract, staggered distance 20/40/60pt). Hidden when all contracts allocated.
 - SL/TP lines are draggable to reposition. ✕ on each removes it.
-- Clicking entry label executes with ad-hoc brackets via bracket engine.
+- Clicking entry label executes with ad-hoc brackets.
 - For limit orders, SL/TP preview lines persist after submission until the entry order fills.
 
 **Post-fill mode** (position drag-to-create):
@@ -736,7 +736,7 @@ showToast(kind, title, detail?, duration?)  // writes to Zustand toast store sli
 errorMessage(err: unknown): string          // extracts user-friendly message from unknown error
 ```
 
-Works from non-React code (services, bracket engine). Default durations: error=8s, warning=6s, success=3s, info=4s. Pass `duration: null` for non-dismissible toasts.
+Works from non-React code (services). Default durations: error=8s, warning=6s, success=3s, info=4s. Pass `duration: null` for non-dismissible toasts.
 
 ### `retry.ts`
 
@@ -744,7 +744,7 @@ Works from non-React code (services, bracket engine). Default durations: error=8
 retryAsync<T>(fn, options?): Promise<T>     // exponential backoff with jitter
 ```
 
-Options: `maxAttempts` (3), `baseDelay` (500ms), `maxDelay` (4s), `jitter` (true), `onRetry(err, attempt)`, `onExhausted(err)`. Delay sequence: 500ms → 1000ms → 2000ms with ±25% jitter. Used by bracket engine for SL/TP placement.
+Options: `maxAttempts` (3), `baseDelay` (500ms), `maxDelay` (4s), `jitter` (true), `onRetry(err, attempt)`, `onExhausted(err)`. Delay sequence: 500ms → 1000ms → 2000ms with ±25% jitter. Used by `orderService`.
 
 ### `cmeSession.ts`
 

@@ -1,11 +1,13 @@
 import type { BracketContract } from '../types/bracket';
 
-/**
- * Convert a tick count to a price offset.
- *   e.g. 10 ticks × $0.25/tick = $2.50 price offset
- */
-export function ticksToPrice(ticks: number, contract: BracketContract): number {
-  return ticks * contract.tickSize;
+/** Points to a price offset (same formula as frontend/src/utils/instrument.ts). */
+export function pointsToPrice(points: number, contract: BracketContract): number {
+  return points * contract.tickSize * contract.ticksPerPoint;
+}
+
+/** A price offset back to points. */
+export function priceToPoints(priceOffset: number, contract: BracketContract): number {
+  return priceOffset / (contract.tickSize * contract.ticksPerPoint);
 }
 
 /**

@@ -1,7 +1,7 @@
 /**
  * Rules of the trading switch. While it is off, only orders that shrink an open
  * position go through. Check at the places where the user starts a trade, never on
- * the paths that manage an existing one (bracket engine, stop/target drags, close).
+ * the paths that manage an existing one (stop/target drags, close).
  */
 import { useStore } from '../store/useStore';
 import { OrderSide, PositionType } from '../types/enums';

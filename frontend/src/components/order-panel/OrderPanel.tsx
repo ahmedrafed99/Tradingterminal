@@ -10,7 +10,7 @@ import { positionService } from '../../services/positionService';
 import { tradeService } from '../../services/tradeService';
 import { getCmeSessionStart } from '../../utils/cmeSession';
 import { marketDataService } from '../../services/marketDataService';
-import { bracketEngine } from '../../services/bracketEngine';
+import { pendingBracket } from '../../services/pendingBracket';
 import { resolvePreviewConfig } from '../chart/hooks/resolvePreviewConfig';
 import { pointsToPrice } from '../../utils/instrument';
 import { OrderType, OrderSide, OrderStatus, PositionType } from '../../types/enums';
@@ -18,7 +18,7 @@ import { debugLog } from '../../utils/debugLog';
 import { isLiquidationOnlyUpdate } from '../../utils/liquidation';
 import { isViewOnlyContract } from '../../utils/viewOnly';
 if (import.meta.env.DEV) debugLog.enable();
-import { showToast, errorMessage } from '../../utils/toast';
+import { showToast } from '../../utils/toast';
 import { audioService } from '../../services/audioService';
 import { consumeManualClose } from '../../services/manualCloseTracker';
 import type { GatewayQuote, RealtimeOrder, RealtimePosition } from '../../services/realtimeService';
@@ -559,20 +559,16 @@ export function OrderPanel() {
         }
       }
 
-      // Forward to bracket engine first (may need to place manual TPs or evaluate conditions)
-      bracketEngine.onOrderEvent(order).catch((err) => {
-        showToast('error', 'Bracket engine error', errorMessage(err));
-      });
+      pendingBracket.onOrderEvent(order);
 
       // status 2=filled or cancelled-type statuses → remove from open orders
       if (order.status === OrderStatus.Filled || order.status === OrderStatus.Cancelled || order.status === OrderStatus.Rejected || order.status === OrderStatus.Expired) {
         // Play fill sounds
         if (order.status === OrderStatus.Filled) {
           if (consumeManualClose(order.contractId)) {
-            // Manual close (Close button / chart X) — always plays regardless of bracket state
+            // Manual close (Close button / chart X)
             audioService.play('position_closed');
-          } else if (!bracketEngine.hasActiveSession() && !bracketEngine.wasHandled(order.id)) {
-            // Ad-hoc orders (bracket engine handles its own sounds)
+          } else {
             // Fall back to order type when customTag is absent (e.g. bracket-placed SL after page refresh)
             const isSl = order.customTag?.endsWith('-SL') ??
               (order.type === OrderType.Stop || order.type === OrderType.TrailingStop);
@@ -619,7 +615,7 @@ export function OrderPanel() {
           const st = useStore.getState();
           if (st.previewHideEntry && st.orderContract
               && String(order.contractId) === String(st.orderContract.id)) {
-            bracketEngine.clearSession();
+            pendingBracket.clear();
             useStore.setState({
               previewEnabled: false, previewHideEntry: false,
               draftSlPoints: null, draftTpPoints: [],
@@ -690,17 +686,20 @@ export function OrderPanel() {
       // A moving liquidation price is not a trade: leave presets, brackets and preview alone
       if (isLiquidationOnlyUpdate(prev, pos)) return;
       if (pos.size === 0) {
-        // Position closed → clear bracket session, cancel all orders for this contract, restore preset
-        const bracketHandledIds = bracketEngine.clearSession();
+        // Position closed → cancel all orders for this contract, restore preset
+        pendingBracket.clear();
         const acctId = useStore.getState().activeAccountId;
         if (acctId) {
           // Fetch fresh open orders from API (store may be stale due to event ordering)
           orderService.searchOpenOrders(acctId).then((orders) => {
             const contractOrders = orders.filter(
-              (o) => String(o.contractId) === String(pos.contractId) && !bracketHandledIds.has(o.id),
+              (o) => String(o.contractId) === String(pos.contractId),
             );
             for (const o of contractOrders) {
-              orderService.cancelOrder(acctId, o.id).catch((_err) => {
+              orderService.cancelOrder(acctId, o.id).catch(async (_err) => {
+                // The server or the broker may have cancelled it first
+                const still = await orderService.searchOpenOrders(acctId).catch(() => null);
+                if (still && !still.some((x) => x.id === o.id)) return;
                 showToast('warning', `Failed to cancel order #${o.id}`,
                   'Order may still be open. Check manually.');
               });
@@ -714,8 +713,8 @@ export function OrderPanel() {
       } else {
         // Position still open but size may have changed (TP partial fill, manual partial close,
         // or added contracts) — always sync SL size to match position.
-        // This acts as both the primary handler (ad-hoc SL) and a safety net (bracket engine
-        // session active but its modify failed). Duplicate modifies are harmless.
+        // This acts as both the primary handler (ad-hoc SL) and a safety net (server-managed
+        // bracket whose modify failed). Duplicate modifies are harmless.
         const acctId = useStore.getState().activeAccountId;
         if (acctId) {
           const contractId = String(pos.contractId);

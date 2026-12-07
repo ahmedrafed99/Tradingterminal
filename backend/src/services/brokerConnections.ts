@@ -4,6 +4,7 @@ import {
 } from '../adapters/registry';
 import { createAdapter } from '../adapters/factory';
 import { realtimeService } from './realtimeService';
+import { bracketEngine } from './bracketEngine';
 import { enforceLockouts } from './lockoutService';
 import { findProfile, readProfiles, upsertProfile, usersWithLogins } from './credentialStore';
 import { hasHeldTargets } from '../adapters/hyperliquid/deferredTargets';
@@ -62,6 +63,8 @@ export async function connectBroker(
           console.error('[broker] realtime connect failed:', err instanceof Error ? err.message : err);
         });
       }
+      // Brackets managed before a restart or a disconnect pick up from here
+      bracketEngine.resume(userId);
     } catch (err) {
       console.warn('[broker] account registration failed (non-fatal):', err instanceof Error ? err.message : err);
     }
@@ -131,6 +134,30 @@ export async function resumeHeldTargets(): Promise<void> {
     }
   }
   if (failed) setTimeout(() => { resumeHeldTargets().catch(() => {}); }, RESUME_RETRY_MS).unref();
+}
+
+/**
+ * Same after a restart for TopstepX brackets still being managed: sign those users back in.
+ */
+export async function resumeBrackets(): Promise<void> {
+  let failed = false;
+  for (const userId of bracketEngine.usersWaiting()) {
+    for (const profile of readProfiles(userId)) {
+      if ((profile.exchange ?? 'projectx') !== 'projectx' || profile.disconnected || isConnected(userId, profile.userName)) continue;
+      try {
+        await connectBroker(userId, 'projectx', {
+          username: profile.userName,
+          apiKey: profile.apiKey,
+          ...(profile.baseUrl ? { baseUrl: profile.baseUrl } : {}),
+        });
+        console.log('[broker] reconnected TopstepX for managed brackets');
+      } catch (err) {
+        failed = true;
+        console.warn('[broker] could not reconnect TopstepX, retrying:', err instanceof Error ? err.message : err);
+      }
+    }
+  }
+  if (failed) setTimeout(() => { resumeBrackets().catch(() => {}); }, RESUME_RETRY_MS).unref();
 }
 
 /** Disconnect one of a user's broker connections, or all of them when `connectionId` is omitted. */

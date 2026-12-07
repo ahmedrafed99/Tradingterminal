@@ -1,7 +1,7 @@
 import type { Contract } from '../../../services/marketDataService';
 import { useStore } from '../../../store/useStore';
 import { orderService, type PlaceOrderParams } from '../../../services/orderService';
-import { bracketEngine } from '../../../services/bracketEngine';
+import { pendingBracket, bracketPlan } from '../../../services/pendingBracket';
 import { OrderType, OrderSide } from '../../../types/enums';
 import { calcPnl, roundToTick } from '../../../utils/instrument';
 import { showToast, errorMessage } from '../../../utils/toast';
@@ -85,7 +85,6 @@ export function buildPreviewLabels(
         const bracketsActive = mergedConfig != null
           && (mergedConfig.stopLoss.points >= minPoints(contract) || mergedConfig.takeProfits.length >= 1);
 
-        let engineArmed = false;
         if (bracketsActive && mergedConfig) {
           const nativeBrackets = buildNativeBracketParams(mergedConfig, side, contract);
           if (nativeBrackets) {
@@ -93,23 +92,14 @@ export function buildPreviewLabels(
           } else {
             const nativeSL = buildNativeSLOnly(mergedConfig, side, contract);
             if (nativeSL) Object.assign(params, nativeSL);
-
-            bracketEngine.armForEntry({
-              accountId: store.activeAccountId,
-              contractId: contract.id,
-              entrySide: side,
-              entrySize: store.orderSize,
-              config: mergedConfig,
-              contract: contract,
-              nativeSL: !!nativeSL,
-            });
-            engineArmed = true;
+            Object.assign(params, bracketPlan(mergedConfig, contract));
           }
         }
+        if (params.managedBracket) pendingBracket.arm(params.managedBracket.config);
 
         try {
-          const { orderId } = await orderService.placeOrder(params);
-          if (engineArmed) bracketEngine.confirmEntryOrderId(orderId);
+          const placed = await orderService.placeOrder(params);
+          if (params.managedBracket) pendingBracket.confirm(params.accountId, placed);
           const store = useStore.getState();
           store.clearDraftOverrides();
           if (store.orderType === 'market') {
@@ -120,7 +110,7 @@ export function buildPreviewLabels(
           }
         } catch (err) {
           showToast('error', 'Order placement failed', errorMessage(err));
-          if (engineArmed) bracketEngine.clearSession();
+          if (params.managedBracket) pendingBracket.clear();
         }
       };
 

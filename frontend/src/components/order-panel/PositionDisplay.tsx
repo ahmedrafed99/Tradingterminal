@@ -4,7 +4,6 @@ import { useStore } from '../../store/useStore';
 import { RESULT_HOVER_CELL, RESULT_HOVER_VALUE, SECTION_LABEL } from '../../constants/styles';
 import { orderService } from '../../services/orderService';
 import { positionService } from '../../services/positionService';
-import { bracketEngine } from '../../services/bracketEngine';
 import { OrderType, OrderSide, PositionType } from '../../types/enums';
 import { markAsManualClose } from '../../services/manualCloseTracker';
 import { showToast, errorMessage } from '../../utils/toast';
@@ -160,13 +159,7 @@ function MoveToBEButton({
     if (!accountId) return;
     setBusy(true);
     try {
-      // If bracket engine has an active session with an SL, use it
-      if (bracketEngine.hasActiveSession()) {
-        await bracketEngine.moveSLToBreakeven();
-        return;
-      }
-
-      // Naked position: find existing SL order for this contract to modify, or place a new one
+      // Find existing SL order for this contract to modify, or place a new one
       const existingSL = openOrders.find(
         (o) =>
           String(o.contractId) === String(contractId) &&

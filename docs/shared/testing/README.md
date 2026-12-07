@@ -25,7 +25,7 @@ TopstepX can't be tried live without an account. Its last known-good version is 
 |---|------|-------|
 | 1 | Market, limit, stop, modify and cancel send exactly what they did | `frontend …/topstep/orders`, `backend …/topstep/orders`, `…/conditions` |
 | 2 | Sizes are whole contracts, never coins, lots or money | `frontend …/topstep/orders` |
-| 3 | The stop goes with the entry. Several targets are placed after the fill, the stop shrinks as they fill, leftovers are cancelled | `frontend …/topstep/orders`, `services/__tests__/bracketEngine` |
+| 3 | The stop goes with the entry. Several targets are placed after the fill, the stop shrinks as they fill, leftovers are cancelled | `backend …/topstep/brackets`, `frontend …/topstep/orders`, `…/topstep/pendingBracket` |
 | 4 | Profit and loss, tick values and price rounding give the same numbers | `frontend …/topstep/orders` |
 | 5 | Prices, orders, positions and fills reach the right account and user | `…/topstep/liveUpdates` (both sides) |
 | 6 | Timeframes load the correct candles | `backend …/topstep/history` |

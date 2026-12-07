@@ -35,14 +35,12 @@ vi.mock('../../utils/debugLog', () => ({ debugLog: { log: vi.fn(), enable: vi.fn
 import { useStore } from '../../store/useStore';
 import { placeOrderWithBrackets } from '../../services/placeOrderWithBrackets';
 import { orderService } from '../../services/orderService';
-import { bracketEngine } from '../../services/bracketEngine';
 import { fitTpsToOrderSize } from '../../components/chart/hooks/resolvePreviewConfig';
 import { calcPnl, pointsToPrice, priceToPoints, pointsToTicks, roundToTick } from '../../utils/instrument';
 import { buildNativeBracketParams } from '../../types/bracket';
 import type { BracketConfig } from '../../types/bracket';
 import type { Contract } from '../../services/marketDataService';
-import type { RealtimeOrder } from '../../services/realtimeService';
-import { OrderSide, OrderStatus, OrderType } from '../../types/enums';
+import { OrderSide, OrderType } from '../../types/enums';
 
 function future(code: string, tickSize: number, tickValue: number): Contract {
   return {
@@ -64,12 +62,9 @@ const place = ({ contract = NQ, side = OrderSide.Buy, size = 1, orderType = Orde
 
 const entry = { accountId: '7', contractId: NQ.id, contractName: NQ.name, type: OrderType.Market, side: OrderSide.Buy, size: 1 };
 const bodies = () => server.sent.map(([, , body]) => body);
-const tick = () => new Promise((r) => setTimeout(r, 10));
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {}); // the store can't be saved outside a browser
-  bracketEngine.clearSession();
-  await tick();
   server.reset();
   useStore.setState({
     positions: [], accounts: [], openOrders: [], orderContract: NQ, orderSize: 1, lastPrice: 20000,
@@ -140,51 +135,14 @@ describe('rule 3: the stop goes with the entry', () => {
   });
 });
 
+// What happens after the fill is the server's job: backend/src/__tests__/topstep/brackets.test.ts
 describe('rule 3: several targets are managed after the fill', () => {
-  const event = (o: Partial<RealtimeOrder>): RealtimeOrder => ({
-    id: '1', accountId: '7', contractId: NQ.id, status: OrderStatus.Filled, type: OrderType.Limit, side: OrderSide.Sell, size: 1, filledPrice: 20000, ...o,
-  } as RealtimeOrder);
-
-  /** Buy 5 with a stop and targets of 1, 1 and 3; the entry fills and the broker's stop appears. */
-  async function filledEntry(conditions: BracketConfig['conditions'] = []) {
-    await place({ size: 5, bracketConfig: config(10, targets(1, 1, 3), conditions) });
-    await bracketEngine.onOrderEvent(event({ id: '101', side: OrderSide.Buy, type: OrderType.Market, size: 5 }));
-    await bracketEngine.onOrderEvent(event({ id: '900', status: OrderStatus.Working, type: OrderType.Stop, size: 5 }));
-    await tick();
-  }
-
-  it('sends only the stop with the entry, then places the targets', async () => {
-    await filledEntry();
-    expect(bodies()[0]).toEqual({ ...entry, size: 5, stopLossBracket: { ticks: -40, type: OrderType.Stop } });
-    const target = { accountId: '7', contractId: NQ.id, type: OrderType.Limit, side: OrderSide.Sell };
-    expect(bodies().slice(1)).toEqual([
-      { ...target, size: 1, limitPrice: 20010 },
-      { ...target, size: 1, limitPrice: 20020 },
-      { ...target, size: 3, limitPrice: 20030 },
-    ]);
-  });
-
-  it('shrinks the stop as targets fill, and moves it to breakeven when asked', async () => {
-    await filledEntry([{ id: 'c', trigger: { kind: 'tpFilled', tpIndex: 0 }, action: { kind: 'moveSLToBreakeven' } }]);
-    server.sent.length = 0;
-    await bracketEngine.onOrderEvent(event({ id: '102' }));
-    await tick();
-    expect(bodies()).toEqual([
-      { accountId: '7', orderId: '900', size: 4 },
-      { accountId: '7', orderId: '900', stopPrice: 20000 },
-    ]);
-  });
-
-  it('cancels the leftover targets when the stop fills', async () => {
-    await filledEntry();
-    useStore.setState({
-      openOrders: ['102', '103', '104'].map((id) => ({ id, accountId: '7', contractId: NQ.id, status: OrderStatus.Working, type: OrderType.Limit, side: OrderSide.Sell, size: 1 })),
-    });
-    server.sent.length = 0;
-    await bracketEngine.onOrderEvent(event({ id: '900', type: OrderType.Stop, size: 5 }));
-    await tick();
-    expect(server.sent.map(([, url]) => url)).toEqual(['/orders/cancel', '/orders/cancel', '/orders/cancel']);
-    expect(bodies()).toEqual(['102', '103', '104'].map((orderId) => ({ accountId: '7', orderId })));
+  it('sends only the stop to the broker, and the bracket for the server to manage', async () => {
+    await place({ size: 5, bracketConfig: config(10, targets(1, 1, 3)) });
+    expect(bodies()).toEqual([{
+      ...entry, size: 5, stopLossBracket: { ticks: -40, type: OrderType.Stop },
+      managedBracket: { config: config(10, targets(1, 1, 3)), contract: { tickSize: 0.25, ticksPerPoint: 4 } },
+    }]);
   });
 });
 

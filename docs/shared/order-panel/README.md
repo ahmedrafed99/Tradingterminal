@@ -166,10 +166,9 @@ switch is also hidden for a cTrader symbol whose currency can't be converted (ti
   - **Header row**: centered colored direction badge pill (Long=`--color-buy`, Short=`--color-btn-sell`) + position size/entry in `−3 @ 25,052.75` format
   - **P&L hero**: centered large 18px bold number with directional color (green/red/muted) on a subtle tinted background (`rgba` of buy/sell at 8% opacity). **Clickable** — toggles between dollar P&L (e.g. `+312.50 $`) and raw price-move points (e.g. `+12.50 pts`). State is local (`useState`). Tooltip hints at the next mode. The price move in percent of the entry price sits beside it in both modes.
 - **Close** button: solid red `bg-(--color-btn-sell)` with white text and ✕ icon. Market order to flatten position, always visible when position exists. Shows error toast on failure.
-- **SL to BE** button: amber outline `border-(--color-warning)/40` with amber text and shield icon. Always visible when a position exists, disabled when not in profit. Shows error toast on failure. All paths snap the entry price to the nearest valid tick via `roundToTick()` before sending (average price can have floating-point drift or be genuinely misaligned after scaling in). Three paths:
-  1. **Bracket session active**: delegates to `bracketEngine.moveSLToBreakeven()` (modifies tracked SL order)
-  2. **Existing SL order found** (stop type 4/5 on same contract): modifies it to tick-aligned entry price via `orderService.modifyOrder()`
-  3. **No SL exists** (naked position): places a new stop order at tick-aligned entry price via `orderService.placeOrder()` (sell stop for long, buy stop for short)
+- **SL to BE** button: amber outline `border-(--color-warning)/40` with amber text and shield icon. Always visible when a position exists, disabled when not in profit. Shows error toast on failure. All paths snap the entry price to the nearest valid tick via `roundToTick()` before sending (average price can have floating-point drift or be genuinely misaligned after scaling in). Two paths:
+  1. **Existing SL order found** (stop type 4/5 on same contract): modifies it to tick-aligned entry price via `orderService.modifyOrder()`
+  2. **No SL exists** (naked position): places a new stop order at tick-aligned entry price via `orderService.placeOrder()` (sell stop for long, buy stop for short)
 - Both buttons: `py-2.5 text-[11px] font-bold cursor-pointer`, `disabled:opacity-50 disabled:cursor-not-allowed`
 
 ---
@@ -250,19 +249,18 @@ User clicks BUY
         ├─► <= 1 TP: returns { stopLossBracket?, takeProfitBracket? }
         │     └─► merged into payload (atomic gateway placement)
         └─► 2+ TPs: returns null
-              └─► Arm bracket engine BEFORE HTTP call (buffers early fills)
+              └─► stop only in the payload, plus `managedBracket` for the server
   └─► POST /proxy/orders/place
   └─► response: { orderId }  (assertSuccess checks gateway success field)
-  └─► If 2+ TP path: confirm orderId with bracket engine
   └─► SignalR GotOrder event → updates open orders in store
-  └─► On failure → error toast shown, bracket engine disarmed if armed
+  └─► On failure → error toast shown
 ```
 
 **Native brackets** (0-1 TP): SL and TP are attached atomically to the entry order via gateway-native bracket params. Requires "Auto OCO Brackets" enabled on the account. Gateway handles OCO (SL fill cancels TP, and vice versa).
 
-**Client-side brackets** (2+ TPs): SL + TPs placed as separate orders after entry fill via `BracketEngine`.
+**Server-managed brackets** (2+ TPs): the [server engine](../bracket-engine/README.md) places the TPs after the entry fills.
 
-**Position close cleanup**: `bracketEngine.clearSession()` returns the set of order IDs it's already cancelling. The subsequent `searchOpenOrders` cleanup pass skips those IDs to avoid double-cancel warning toasts.
+**Position close cleanup**: all open orders for the contract are cancelled. The server may get there first, so a failed cancel only warns if the order is still open.
 
 **Reconnect resync**: On user hub reconnect, `OrderPanel` re-fetches open orders via `searchOpenOrders()` and replaces the store, and re-fetches open positions via `searchOpenPositions()` using `setOpenPositions()` which replaces all positions for the account. This removes stale position lines for positions that closed while offline (e.g. SL/TP hit during disconnect). Prior to this, only orders were replaced — positions used `upsertPosition` which never removed closed ones.
 
@@ -316,7 +314,7 @@ When a limit order is placed with preview enabled (`previewHideEntry: true`), th
 ```
 SignalR GotOrder (status = cancelled)
   └─► if previewHideEntry && contractId matches orderContract
-        └─► bracketEngine.clearSession()
+        └─► pendingBracket.clear()
         └─► clearAdHocBrackets()
         └─► set previewEnabled = false, previewHideEntry = false
 ```

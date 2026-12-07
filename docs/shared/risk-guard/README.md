@@ -76,8 +76,9 @@ If the condition is met and the position hasn't already been flagged as triggere
 
 1. Mark the position as guard-triggered (prevents double-fire on the same position)
 2. Call `positionService.closePosition(accountId, contractId)` — sends a market flatten
-3. Call `bracketEngine.clearSession()` — cancels any open SL/TP bracket orders
-4. Show the non-dismissible red toast with the actual loss and the configured limit
+3. Show the non-dismissible red toast with the actual loss and the configured limit
+
+Open SL/TP orders are cancelled when the position reports closed (OrderPanel, and the server bracket engine).
 
 ### Per-position debounce
 
@@ -102,9 +103,8 @@ Settings apply **globally** — same threshold for all instruments and accounts.
 
 | System | How it connects |
 |---|---|
-| `riskGuardService` (new) | Subscribes to store; calls `positionService` + `bracketEngine` on trigger |
+| `riskGuardService` (new) | Subscribes to store; calls `positionService` on trigger |
 | `positionService.closePosition` | Already exists — sends the market flatten |
-| `bracketEngine.clearSession` | Already exists — cancels open bracket orders |
 | `chartSettingsSlice` (or new `riskGuardSlice`) | Stores `riskGuardEnabled` + `riskGuardMaxLoss` |
 | `OrderPanel` | Renders the Risk Guard box; passes config to service |
 | Chart (position line layer) | Draws the dashed guard line when a position is open |

@@ -1,5 +1,7 @@
 # ML Live Strategy
 
+> **Outdated**: the `bracketEngine.trackEntry()` calls described here are not in the code. The server bracket engine now works differently: see [bracket engine](shared/bracket-engine/README.md).
+
 Live trading strategy that feeds **100-tick NQ bars** to a Python ML server and executes market orders based on its signals.
 
 ---

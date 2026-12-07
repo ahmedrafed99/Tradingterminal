@@ -5,6 +5,8 @@ import { withConnection, resolveAdapter } from '../middleware/withConnection';
 import { OrderType, OrderSide } from '../types/enums';
 import { isBlacklisted } from '../services/blacklistService';
 import { userIdOf } from '../identity/session';
+import { bracketEngine } from '../services/bracketEngine';
+import { BracketConfigSchema, ManagedBracketSchema } from '../types/bracket';
 
 function getContractCode(contractId: string): string {
   return contractId.split('.')[3] ?? '';
@@ -99,6 +101,14 @@ const PlaceOrderSchema = z.object({
   trailPrice: z.number().positive().optional(),
   stopLossBracket: BracketSchema.optional(),
   takeProfitBrackets: z.array(BracketSchema).optional(),
+  // TopstepX: targets and rules for the server to handle after the fill. Never sent to the broker.
+  managedBracket: ManagedBracketSchema.optional(),
+});
+
+const BracketPlanSchema = z.object({
+  accountId: z.string().min(1),
+  orderId: z.string().min(1),
+  config: BracketConfigSchema,
 });
 
 const CancelOrderSchema = z.object({
@@ -136,19 +146,52 @@ router.post('/place', validateBody(PlaceOrderSchema), withConnection(async (req,
     return;
   }
 
-  const data = await adapter.orders.place(req.body);
-  res.json(data);
+  const { managedBracket, ...order } = req.body;
+  if (!managedBracket || adapter.name !== 'projectx') {
+    res.json(await adapter.orders.place(order));
+    return;
+  }
+
+  // Armed before the order goes out, so a fill that beats the reply isn't missed
+  const bracketId = bracketEngine.arm({
+    userId: userIdOf(req), accountId, contractId, entrySide: side, entrySize: size,
+    plan: managedBracket, sentStopTicks: order.stopLossBracket?.ticks,
+  });
+  try {
+    const data = await adapter.orders.place(order) as { success?: boolean; orderId?: string | number };
+    if (data.success === false || data.orderId == null) {
+      bracketEngine.abort(bracketId);
+      res.json(data);
+      return;
+    }
+    bracketEngine.confirm(bracketId, String(data.orderId));
+    res.json({ ...data, bracketManaged: true });
+  } catch (err) {
+    bracketEngine.abort(bracketId);
+    throw err;
+  }
 }));
+
+// PUT /orders/bracket-plan — a leg was moved or removed before the entry filled
+router.put('/bracket-plan', validateBody(BracketPlanSchema), (req, res) => {
+  const { accountId, orderId, config } = req.body;
+  res.json({ success: bracketEngine.updatePlan(userIdOf(req), accountId, orderId, config) });
+});
 
 // POST /orders/cancel
 router.post('/cancel', validateBody(CancelOrderSchema), withConnection(async (req, res) => {
-  const data = await resolveAdapter(req).orders.cancel(req.body);
+  const data = await resolveAdapter(req).orders.cancel(req.body) as { success?: boolean };
+  if (data?.success !== false) bracketEngine.mirror(userIdOf(req), req.body.accountId, req.body.orderId, 'cancel');
   res.json(data);
 }));
 
 // PATCH /orders/modify
 router.patch('/modify', validateBody(ModifyOrderSchema), withConnection(async (req, res) => {
-  const data = await resolveAdapter(req).orders.modify(req.body);
+  const data = await resolveAdapter(req).orders.modify(req.body) as { success?: boolean };
+  const { accountId, orderId, limitPrice, size } = req.body;
+  if (data?.success !== false) {
+    bracketEngine.mirror(userIdOf(req), accountId, orderId, { ...(limitPrice != null && { limitPrice }), ...(size != null && { size }) });
+  }
   res.json(data);
 }));
 

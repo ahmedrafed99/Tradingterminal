@@ -10,7 +10,7 @@ import { COLOR_LABEL_BG, COLOR_TEXT_MUTED, COLOR_ACCENT } from '../../../constan
 import { classifyOrderLine, BUY_COLOR, SELL_COLOR, LABEL_TEXT, LABEL_BG, CLOSE_BG } from './labelUtils';
 import { resolvePreviewConfig } from './resolvePreviewConfig';
 import { orderService } from '../../../services/orderService';
-import { bracketEngine } from '../../../services/bracketEngine';
+import { pendingBracket } from '../../../services/pendingBracket';
 import { showToast, errorMessage } from '../../../utils/toast';
 import { isBracketLegPrice } from '../../../utils/bracketUtils';
 import { usePreviewLines } from './usePreviewLines';
@@ -228,9 +228,9 @@ function buildDragCallbacks(
       return;
     }
 
-    // Phantom bracket — delegate to bracketEngine
+    // Phantom bracket — delegate to pendingBracket
     if (meta.kind === 'phantom-bracket') {
-      bracketEngine.handleLegModify(snapped, meta.bracketType === 'sl', meta.tpIndex ?? null, contract);
+      pendingBracket.handleLegModify(snapped, meta.bracketType === 'sl', meta.tpIndex ?? null, contract);
       refs.isDragging.current = false;
       refs.draggingKey.current = null;
       return;
@@ -359,8 +359,8 @@ function buildDragCallbacks(
       useStore.getState().setLimitPrice(snapped);
     }
 
-    // Suspended bracket leg — update bracketEngine only for CURRENT bracket's legs.
-    // Calling bracketEngine.handleLegModify for other-bracket legs corrupts
+    // Suspended bracket leg — update pendingBracket only for CURRENT bracket's legs.
+    // Calling pendingBracket.handleLegModify for other-bracket legs corrupts
     // pendingBracketInfo (it overwrites bracket 2's SL/TP price with bracket 1's).
     if (order.status === OrderStatus.Suspended) {
       const st = useStore.getState();
@@ -383,7 +383,7 @@ function buildDragCallbacks(
           previewHideEntry: st.previewHideEntry,
           previewSide: st.previewSide,
         });
-        bracketEngine.handleLegModify(snapped, cls.isSl, cls.tpIndex, contract);
+        pendingBracket.handleLegModify(snapped, cls.isSl, cls.tpIndex, contract);
 
         // Sync pendingBracketInfo so coveredBracketPrices matches the new price.
         if (bi) {
