@@ -68,7 +68,7 @@ backend/src/
 │   ├── databaseRoutes.ts   ← SQLite backfill, sync, candles, backup (10 endpoints)
 │   ├── drawingRoutes.ts    ← inter-client drawing queue (add/pending/clear)
 │   ├── conditionRoutes.ts  ← condition CRUD + SSE events + pause/resume
-│   └── lockoutRoutes.ts    ← PersonalLockout proxy (ProjectX-specific): add + active check
+│   └── lockoutRoutes.ts    ← Account lockout: add + active check (TopstepX's own, or the server's)
 ├── services/
 │   ├── backfillService.ts  ← bar history fetching with progress tracking + rollover mapping
 │   └── conditionEngine.ts  ← condition evaluation and order placement
@@ -410,14 +410,21 @@ Encryption uses `scrypt(hostname + homedir + 'trading-terminal')` as key. Format
 
 Returns `{ "success": true, "id": "<uuid>" }`. The `id` is auto-generated if not provided and can be used with `DELETE /drawings/remove/:id`.
 
-### Lockout (ProjectX-specific)
+### Lockout
 
-Proxies TopstepX `userapi.topstepx.com/PersonalLockout/*`. Requires an active ProjectX connection. `userId` is extracted from the JWT on login and injected into the add payload server-side (the frontend never needs to supply it).
+Every broker has the same lockout button; who enforces it differs.
+
+| Broker | Kept and enforced by |
+|--------|----------------------|
+| TopstepX (ProjectX) | TopstepX itself (`userapi.topstepx.com/PersonalLockout/*`). `userId` is extracted from the JWT on login and injected into the add payload server-side. |
+| Hyperliquid, cTrader | This server (`services/lockoutService.ts`, saved in `data/lockouts.json` per app user and account). |
 
 | Method | Path | Body / Params | Description |
 |--------|------|---------------|-------------|
-| POST | /lockout/add | `{ tradingAccountId, expiresAt }` | Create a personal lockout on the exchange. `tradingAccountId` is the numeric account ID; `expiresAt` is an ISO 8601 timestamp. Returns exchange response. |
-| GET | /lockout/active/:accountId | — | Fetch active personal lockouts for an account from `PersonalLockout/active/{accountId}`. Returns `{ success, expiryMs: number \| null }` — `expiryMs` is the latest future expiry in milliseconds, or `null` if no active lockout. |
+| POST | /lockout/add | `{ tradingAccountId, expiresAt }` | Lock the account until `expiresAt` (ISO 8601). |
+| GET | /lockout/active/:accountId | — | Returns `{ success, expiryMs: number \| null }` — the latest future expiry in milliseconds, or `null` if not locked. |
+
+**Server-enforced lockouts:** `enforceLockouts` wraps the adapter when it connects, so a locked account gets no new order, change, cancel or close from any source (screen, direct request, conditions, copy trading). A lockout survives a restart and a new one never shortens it. Open positions and orders already at the broker are left as they are. Hyperliquid take profits held back for an entry placed before the lockout are still sent when it fills (they only reduce the position). It does not stop trading on the broker's own site, or someone who can edit files on the server.
 
 **Add payload sent to TopstepX:**
 ```json
@@ -451,7 +458,7 @@ Proxies TopstepX `userapi.topstepx.com/PersonalLockout/*`. Requires an active Pr
 
 **Duration options:** 1 hour, 4 hours, End of session (next 6 PM ET via `getNextSessionStartMs()` in `marketHours.ts`), Custom (hours + minutes via `SpinnerInput`). Two-step UI: pick duration → confirm with exact unlock time shown. Optimistic local update before the API call.
 
-**Irreversibility:** There is no unlock endpoint. Once locked on the exchange, the lockout cannot be removed — only expires at `expiresAt`.
+**Irreversibility:** There is no unlock endpoint. A lockout cannot be removed — it only expires at `expiresAt`.
 
 ---
 

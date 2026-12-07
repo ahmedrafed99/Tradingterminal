@@ -3,11 +3,13 @@ import { z } from 'zod';
 import axios from 'axios';
 import { validateBody } from '../validate';
 import { withConnection, resolveAdapter } from '../middleware/withConnection';
+import { userIdOf } from '../identity/session';
+import { addLockout, hasOwnLockout, lockoutExpiry } from '../services/lockoutService';
 
 const router = Router();
 
 const AddLockoutSchema = z.object({
-  tradingAccountId: z.union([z.string(), z.number()]).transform((v) => Number(v)),
+  tradingAccountId: z.union([z.string(), z.number()]).transform((v) => String(v)),
   expiresAt: z.string().datetime(),
 });
 
@@ -16,10 +18,13 @@ router.get('/active/:accountId', withConnection(async (req, res) => {
   const accountId = req.params['accountId'];
   // Route via accountId so multi-account works correctly
   req.body = { ...(req.body ?? {}), accountId };
-  const auth = resolveAdapter(req).auth;
-  // Personal lockouts are a ProjectX feature: other brokers simply have none
-  if (!auth.getRealtimeCredentials) { res.json({ success: true, expiryMs: null }); return; }
-  const token = auth.getRealtimeCredentials()?.token;
+  const adapter = resolveAdapter(req);
+  if (!hasOwnLockout(adapter)) {
+    res.json({ success: true, expiryMs: lockoutExpiry(userIdOf(req), String(accountId)) });
+    return;
+  }
+  const auth = adapter.auth;
+  const token = auth.getRealtimeCredentials?.()?.token;
   if (!token) { res.status(401).json({ success: false, errorMessage: 'Not connected' }); return; }
 
   const userApiBase = auth.getUserApiBaseUrl?.();
@@ -47,11 +52,15 @@ router.post('/add', withConnection(async (req, res) => {
   }
 
   // tradingAccountId is used to route to the correct connection
-  const body = req.body as { tradingAccountId?: string | number };
-  if (body.tradingAccountId) {
-    req.body = { ...req.body, accountId: String(body.tradingAccountId) };
+  const { tradingAccountId, expiresAt } = parsed.data;
+  req.body = { ...req.body, accountId: tradingAccountId };
+  const adapter = resolveAdapter(req);
+  if (!hasOwnLockout(adapter)) {
+    addLockout(userIdOf(req), tradingAccountId, Date.parse(expiresAt));
+    res.json({ success: true });
+    return;
   }
-  const auth = resolveAdapter(req).auth;
+  const auth = adapter.auth;
   const token = auth.getRealtimeCredentials?.()?.token;
   if (!token) {
     res.status(401).json({ success: false, errorMessage: 'Not connected to ProjectX' });
@@ -64,11 +73,10 @@ router.post('/add', withConnection(async (req, res) => {
     return;
   }
 
-  const { tradingAccountId, expiresAt } = parsed.data;
   const now = new Date().toISOString();
 
   const payload = [{
-    tradingAccountId,
+    tradingAccountId: Number(tradingAccountId),
     userId,
     createdAt: now,
     startsAt: now,

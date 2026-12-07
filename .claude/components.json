@@ -1,6 +1,18 @@
 {
   "components": [
     {
+      "name": "AccountLockout",
+      "keywords": ["lockout", "lock account", "locked-out", "disable account", "protect account", "block orders"],
+      "files": [
+        "frontend/src/components/LockoutButton.tsx",
+        "frontend/src/store/slices/lockoutSlice.ts",
+        "backend/src/routes/lockoutRoutes.ts",
+        "backend/src/services/lockoutService.ts",
+        "backend/src/__tests__/lockout.test.ts"
+      ],
+      "notes": "TopstepX enforces its own lockout. Other brokers: the server refuses place/modify/cancel/close (adapter wrapped in brokerConnections). No unlock. See docs/shared/api-layer/ (Lockout)."
+    },
+    {
       "name": "ChartTradeMarkers",
       "keywords": ["trade markers", "show trades on chart", "right click chart", "chart context menu", "trade zones", "mark all on chart", "hide trade markers"],
       "files": [

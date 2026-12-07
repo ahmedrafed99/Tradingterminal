@@ -55,5 +55,6 @@ export function createHyperliquidAdapter(network: HlNetwork = HL_LIVE): Exchange
     trades: createTrades(client, ids),
     realtime,
     ownsContract: (id: string) => isHlContractId(id) && ids.owns(id),
+    ownAccountId: () => client.getAccountId(),
   };
 }

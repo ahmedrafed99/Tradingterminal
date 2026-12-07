@@ -140,6 +140,7 @@ docs/
 | Stats dashboard (KPI, equity curve, calendar)| `docs/shared/stats-dashboard/` |
 | Instrument selector (categories, exchanges) | `docs/shared/instrument-selector/` |
 | Symbol blacklist (block trading on symbols) | `docs/shared/order-panel/` → BlacklistBanner |
+| Account lockout (block an account for a set time, every broker) | `docs/shared/api-layer/` → Lockout |
 | Trading lock (disabled on load, hold to enable) | `docs/shared/order-panel/` → Trading lock |
 | Hedge detection (prop firm cross-account guard) | `docs/shared/hedge-detection/` |
 | Max loss per trade safeguard (auto-flatten)     | `docs/shared/risk-guard/` |

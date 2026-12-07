@@ -144,4 +144,6 @@ export interface ExchangeAdapter {
   readonly realtime?: ExchangeRealtime;
   /** Brokers with their own contract id format claim their ids, so requests are routed to them. */
   ownsContract?(contractId: string): boolean;
+  /** Brokers whose connection is one account: its id. They trade it whatever id a request names. */
+  ownAccountId?(): string;
 }

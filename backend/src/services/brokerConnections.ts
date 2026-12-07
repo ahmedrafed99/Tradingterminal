@@ -4,6 +4,7 @@ import {
 } from '../adapters/registry';
 import { createAdapter } from '../adapters/factory';
 import { realtimeService } from './realtimeService';
+import { enforceLockouts } from './lockoutService';
 import { findProfile, readProfiles, upsertProfile, usersWithLogins } from './credentialStore';
 import { hasHeldTargets } from '../adapters/hyperliquid/deferredTargets';
 import { HL_NETWORKS, hyperliquidExchangeFor } from '../adapters/hyperliquid/networks';
@@ -23,7 +24,7 @@ export async function connectBroker(
   const reconnecting = Object.keys(credentials).length === 0;
   const loginId = exchange === 'projectx' ? (credentials['username'] ?? savedId ?? exchange) : (savedId ?? exchange);
 
-  const adapter = createAdapter(exchange);
+  const adapter = enforceLockouts(userId, createAdapter(exchange));
   // No credentials given = reconnect with the login the server saved earlier
   const saved = findProfile(userId, loginId);
   let login = reconnecting ? saved?.secrets ?? credentials : credentials;
