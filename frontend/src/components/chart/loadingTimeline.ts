@@ -1,6 +1,6 @@
 import type { LineData, UTCTimestamp, WhitespaceData } from 'lightweight-charts';
 import { floorToCandlePeriod, generateWhitespace } from './barUtils';
-import { isTimestampInCMETradingSession } from '../../utils/marketHours';
+import type { MarketSchedule } from '../../utils/marketHours';
 import type { ChartRefs } from './hooks/types';
 
 /**
@@ -34,7 +34,7 @@ function recentSlots(periodSec: number, filter?: (t: number) => boolean): number
 export function showLoadingTimeline(
   refs: Pick<ChartRefs, 'series' | 'chart' | 'whitespaceSeries'>,
   periodSec: number,
-  marketType: string | undefined,
+  schedule: MarketSchedule,
 ): void {
   const series = refs.series.current;
   const ws = refs.whitespaceSeries.current;
@@ -42,7 +42,7 @@ export function showLoadingTimeline(
   // Tick bars have no fixed period, so there are no times to show.
   if (periodSec <= 0) { ws.setData([]); return; }
 
-  const filter = marketType === 'futures' ? isTimestampInCMETradingSession : undefined;
+  const filter = schedule.isOpenAt;
   const past = recentSlots(periodSec, filter);
   if (past.length === 0) return;
 

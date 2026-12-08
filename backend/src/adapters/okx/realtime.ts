@@ -1,8 +1,8 @@
 import WebSocket, { WebSocketServer } from 'ws';
-import type * as net from 'net';
 import type * as http from 'http';
 import type { Duplex } from 'stream';
 import type { NativeWsRealtime } from '../types';
+import { acceptBrowser } from '../shared/browserSocket';
 import { accountChanges, type AccountSnapshot } from '../shared/accountChanges';
 import type { OkxClient, OkxState } from './client';
 import { instIdOf, orderId, type OkxIds } from './ids';
@@ -245,7 +245,7 @@ export function createRealtime(
     wsPath: network.wsPath,
 
     handleUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer) {
-      wss.handleUpgrade(req, socket as net.Socket, head, (ws) => {
+      acceptBrowser(wss, req, socket, head, (ws) => {
         clients.add(ws);
         if (market.isReady()) send(ws, { event: 'hubState', hub: 'market', state: 'connected' });
 

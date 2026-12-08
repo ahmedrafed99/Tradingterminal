@@ -3,7 +3,7 @@
  * Pure — used by the trades table, the stats and the chart's trade marks.
  */
 
-import { brokerOfContract } from '../constants/brokers';
+import { marketHoursOfContract } from '../constants/brokers';
 import type { Trade } from '../services/tradeService';
 import { OrderSide } from '../types/enums';
 import { tradingDurationMs } from './marketHours';
@@ -23,7 +23,7 @@ function cmeSessionDay(isoStr: string): string {
 }
 
 function followsCmeSessions(contractId: string): boolean {
-  return !brokerOfContract(contractId)?.ignoresCmeSessions;
+  return marketHoursOfContract(contractId) === 'cme';
 }
 
 /** How long a position was held. Futures leave out the hours their market is closed. */

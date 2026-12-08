@@ -22,7 +22,9 @@ export interface Contract {
   tickValue: number;
   activeContract: boolean;
   // Phase 4: instrument generalization (computed during normalization)
-  marketType?: 'futures' | 'crypto'; // drives market hours, currency display, etc.
+  marketType?: 'futures' | 'crypto'; // drives sizing and display
+  /** The instrument's own weekly hours: seconds from Sunday 00:00 in `timeZone` (utils/marketHours). */
+  sessions?: { timeZone: string; intervals: [number, number][] };
   ticksPerPoint?: number;       // Math.round(1 / tickSize) for futures, 1 for crypto
   quantityStep?: number;        // 1 for futures, 0.001 etc. for crypto
   pricePrecision?: number;      // decimal places for prices (derived from tickSize)

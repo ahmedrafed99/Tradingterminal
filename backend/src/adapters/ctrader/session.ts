@@ -25,6 +25,17 @@ export interface CtSymbol {
   minVolume: number;
   stepVolume: number;
   maxVolume: number;
+  /** Weekly trading hours: seconds from Sunday 00:00 in `timeZone`. Absent when the broker sends none. */
+  sessions?: { timeZone: string; intervals: [number, number][] };
+}
+
+export function toSessions(symbol: Record<string, unknown>): CtSymbol['sessions'] {
+  const schedule = (symbol['schedule'] as Record<string, unknown>[] | undefined) ?? [];
+  if (schedule.length === 0) return undefined;
+  return {
+    timeZone: String(symbol['scheduleTimeZone'] || 'UTC'),
+    intervals: schedule.map((i): [number, number] => [Number(i['startSecond']), Number(i['endSecond'])]),
+  };
 }
 
 export interface CtConfig { clientId: string; clientSecret: string; redirectUri: string }
@@ -192,6 +203,7 @@ export class CtSession {
           minVolume: Number(s['minVolume'] ?? 1),
           stepVolume: Number(s['stepVolume'] ?? 1),
           maxVolume: Number(s['maxVolume'] ?? Number.MAX_SAFE_INTEGER),
+          sessions: toSessions(s),
         });
       }
     }

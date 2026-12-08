@@ -13,7 +13,7 @@ import type {
   RealtimeAdapter, Quote, DepthEntry,
   RealtimeOrder, RealtimePosition, RealtimeAccount, RealtimeTrade,
   QuoteHandler, DepthHandler, OrderHandler, PositionHandler,
-  AccountHandler, TradeHandler, MarketTick, MarketTickHandler, HubStateHandler,
+  AccountHandler, TradeHandler, MarketTick, MarketTickHandler, HubStateHandler, HubStates,
 } from '../types';
 
 // ---------------------------------------------------------------------------
@@ -56,6 +56,7 @@ export class ProjectXRealtimeAdapter implements RealtimeAdapter {
   private marketTickHandlers: MarketTickHandler[] = [];
   private marketHubStateHandlers: HubStateHandler[] = [];
   private userHubStateHandlers:   HubStateHandler[] = [];
+  private reported: Partial<HubStates> = {};
   private userReconnectHandlers:   (() => void)[] = [];
   private marketReconnectHandlers: (() => void)[] = [];
 
@@ -117,6 +118,7 @@ export class ProjectXRealtimeAdapter implements RealtimeAdapter {
       this.ws = null;
       if (this.intentionalClose) return;
 
+      this.reported = { market: 'reconnecting', user: 'reconnecting' };
       this.marketHubStateHandlers.forEach((h) => h('reconnecting'));
       this.userHubStateHandlers.forEach((h) => h('reconnecting'));
 
@@ -238,6 +240,7 @@ export class ProjectXRealtimeAdapter implements RealtimeAdapter {
 
       case 'hubState': {
         const state = (msg.state ?? 'disconnected') as 'connected' | 'reconnecting' | 'disconnected';
+        if (msg.hub === 'market' || msg.hub === 'user') this.reported[msg.hub] = state;
         if (msg.hub === 'market') {
           this.marketHubStateHandlers.forEach((h) => h(state));
           if (state === 'connected') this.marketReconnectHandlers.forEach((h) => h());
@@ -338,6 +341,13 @@ export class ProjectXRealtimeAdapter implements RealtimeAdapter {
   offUserHubState(h: HubStateHandler)   { this.userHubStateHandlers = this.userHubStateHandlers.filter((x) => x !== h); }
 
   // ── Latency ping ───────────────────────────────────────────────────────────
+
+  hubStates(): HubStates {
+    const of = (hub: keyof HubStates) => (this.isConnected()
+      ? (this.reported[hub] === 'disconnected' ? 'disconnected' : 'connected')
+      : this.reported[hub] ?? 'disconnected');
+    return { market: of('market'), user: of('user') };
+  }
 
   async ping(): Promise<number> {
     if (!this.isConnected()) return -1;

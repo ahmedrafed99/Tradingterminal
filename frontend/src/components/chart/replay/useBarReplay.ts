@@ -103,7 +103,7 @@ export function useBarReplay(
   const priceScaleRestore = useRef<boolean | null>(null);
 
   const periodSec = getCandlePeriodSeconds(timeframe);
-  const marketType = contract?.marketType;
+  const schedule = getSchedule(contract);
 
   /** Show `bar` as the current one: price label, drawings' last-bar anchor. */
   const showAsLast = useCallback((bar: Bar) => {
@@ -122,9 +122,9 @@ export function useBarReplay(
     if (!series || !ts) return;
     const view = ts.getVisibleLogicalRange();
     series.setData(windowCandles(refs.bars.current, refs.windowStartSec.current, endSec));
-    setFutureWhitespace(refs, endSec, periodSec, marketType);
+    setFutureWhitespace(refs, endSec, periodSec, schedule);
     if (view) ts.setVisibleLogicalRange(view);
-  }, [refs, periodSec, marketType]);
+  }, [refs, periodSec, schedule]);
 
   /** Hide every bar after `sec` and enter replay there. */
   const applyReplay = useCallback((sec: number): boolean => {
@@ -153,8 +153,8 @@ export function useBarReplay(
     series.setData(windowCandles(refs.bars.current, refs.windowStartSec.current));
     const last = refs.lastBar.current;
     if (last) {
-      setFutureWhitespace(refs, last.time as number, periodSec, marketType);
-      const live = periodSec > 0 && getSchedule(marketType).isOpen();
+      setFutureWhitespace(refs, last.time as number, periodSec, schedule);
+      const live = periodSec > 0 && schedule.isOpen();
       refs.countdown.current?.updatePrice(last.close, live);
       refs.countdown.current?.setOpen(last.open);
       refs.drawingsPrimitive.current?.setCountdownPrice(last.close, refs.countdown.current?.getTimerOffset() ?? 0);
@@ -165,7 +165,7 @@ export function useBarReplay(
     // Re-picking keeps the frozen price range (same view while choosing a new start).
     if (scrollToNow) unfreezePriceScale(refs, priceScaleRestore);
     setCursorSec(null);
-  }, [refs, periodSec, marketType]);
+  }, [refs, periodSec, schedule]);
 
   /** Reveal the next bar. False when there is none left (caught up with live). */
   const advance = useCallback((): boolean => {

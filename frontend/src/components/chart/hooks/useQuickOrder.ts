@@ -193,7 +193,7 @@ export function useQuickOrder(
 
     function placeQuickOrder() {
       if (snappedPrice == null) return;
-      if (!getSchedule(contract?.marketType).isOpen()) {
+      if (!getSchedule(contract).isOpen()) {
         showToast('warning', 'Market closed', 'Market is closed. Orders cannot be placed.');
         removePreviewLines();
         return;

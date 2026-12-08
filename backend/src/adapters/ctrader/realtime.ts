@@ -1,8 +1,8 @@
 import WebSocket, { WebSocketServer } from 'ws';
-import type * as net from 'net';
 import type * as http from 'http';
 import type { Duplex } from 'stream';
 import type { NativeWsRealtime } from '../types';
+import { acceptBrowser } from '../shared/browserSocket';
 import { PT, PRICE_SCALE, POSITION_STATUS, ORDER_TYPE } from './protocol';
 import { protectionLegs, openPositions } from './protection';
 import { makeContractId, parseContractId, type CtSession, type CtSymbol } from './session';
@@ -123,7 +123,7 @@ export function createRealtime(session: CtSession): NativeWsRealtime {
     wsPath: '/ws/ct',
 
     handleUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer) {
-      wss.handleUpgrade(req, socket as net.Socket, head, (ws) => {
+      acceptBrowser(wss, req, socket, head, (ws) => {
         clients.add(ws);
         startListening();
         send(ws, { event: 'hubState', hub: 'market', state: 'connected' });
@@ -136,7 +136,6 @@ export function createRealtime(session: CtSession): NativeWsRealtime {
             if (msg.action === 'subscribeQuotes' && msg.contractId) await subscribe(ws, msg.contractId);
             else if (msg.action === 'unsubscribeQuotes' && msg.contractId) await unsubscribe(ws, msg.contractId);
             else if (msg.action === 'subscribeUser' && msg.accountId) await session.ensureAccount(msg.accountId);
-            else if (msg.action === 'ping') send(ws, { event: 'pong' });
           };
           run().catch((err) => send(ws, { event: 'error', message: err instanceof Error ? err.message : String(err) }));
         });

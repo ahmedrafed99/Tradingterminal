@@ -17,7 +17,8 @@ function toContract(account: CtAccount, s: CtSymbol, quoteToDeposit: number) {
     // Value of one tick for one lot, in the account's currency (lotSize is in 1/100 units)
     tickValue: tickSize * (s.lotSize / 100) * quoteToDeposit,
     activeContract: true,
-    marketType: 'crypto' as const,  // no CME session calendar; quantities are decimal lots
+    marketType: 'crypto' as const,  // quantities are decimal lots; hours come from `sessions`
+    sessions: s.sessions,
     ticksPerPoint: 1,
     pipSize: Number((10 ** -s.pipPosition).toFixed(Math.max(0, s.pipPosition))),
     quantityUnit: 'lots' as const,

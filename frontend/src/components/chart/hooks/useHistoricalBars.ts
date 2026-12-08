@@ -182,7 +182,7 @@ export function useHistoricalBars(
   // Declared before the loading effect so it runs first.
   useEffect(() => {
     if (backtestConfig || !contract) return;
-    showLoadingTimeline(refs, getCandlePeriodSeconds(timeframe), contract.marketType);
+    showLoadingTimeline(refs, getCandlePeriodSeconds(timeframe), getSchedule(contract));
   }, [contract, timeframe]);
 
   // -- Historical bars loading --
@@ -510,7 +510,7 @@ export function useHistoricalBars(
 
         const periodSec = getCandlePeriodSeconds(timeframe);
         const lastTime = candles.length > 0 ? (candles[candles.length - 1].time as number) : 0;
-        setFutureWhitespace(refs, lastTime, periodSec, contract?.marketType);
+        setFutureWhitespace(refs, lastTime, periodSec, getSchedule(contract));
 
         debugLog.log('load-bars-setData', {
           tf: `${timeframe.unitNumber}${['','s','m','h','d','w','mo','tick'][timeframe.unit] ?? '?'}`,
@@ -699,7 +699,7 @@ export function useHistoricalBars(
           }
           refs.dataMap.current = dataMap;
 
-          const marketOpen = getSchedule(contract?.marketType).isOpen();
+          const marketOpen = getSchedule(contract).isOpen();
           const sessionStart = (contract?.marketType === 'futures' && marketOpen) ? getCurrentSessionStartSec() : 0;
           const sessionStartMs = sessionStart * 1000;
           tradeAnchorMapRef.current = buildVolumeAtPrice(refs.bars.current, contract?.tickSize ?? 0.01, (bar) =>

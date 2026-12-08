@@ -169,7 +169,8 @@ export function TopBar() {
   // Latency ping (every 5s when connected)
   const [latency, setLatency] = useState<number | null>(null);
   useEffect(() => {
-    if (!connected) { setLatency(null); return; }
+    setLatency(null); // another account may be another broker
+    if (!connected) return;
     let cancelled = false;
     const measure = async () => {
       const ms = await realtimeService.ping();
@@ -177,8 +178,10 @@ export function TopBar() {
     };
     measure();
     const id = setInterval(measure, 5000);
-    return () => { cancelled = true; clearInterval(id); };
-  }, [connected]);
+    // A broker's socket may still be opening: look again shortly
+    const first = setTimeout(measure, 1000);
+    return () => { cancelled = true; clearInterval(id); clearTimeout(first); };
+  }, [connected, activeAccountId]);
 
   // Monitor collector — start when connected, stop on disconnect
   useEffect(() => {
@@ -395,7 +398,7 @@ export function TopBar() {
         </div>
 
         {/* Latency + monitor entry point */}
-        {connected && latency !== null && (
+        {connected && (
           <div
             ref={latencyRef}
             onClick={() => setMonitorOpen((o) => !o)}
@@ -408,9 +411,9 @@ export function TopBar() {
               style={{ backgroundColor: monitorDotColor, transition: 'background-color 0.5s' }}
             />
             <span className="text-xs" style={{
-              color: latency < 50 ? 'var(--color-buy)' : latency < 150 ? 'var(--color-warning)' : 'var(--color-sell)',
+              color: latency === null ? 'var(--color-text)' : latency < 50 ? 'var(--color-buy)' : latency < 150 ? 'var(--color-warning)' : 'var(--color-sell)',
             }}>
-              {latency}ms
+              {latency === null ? '– ms' : `${latency}ms`}
             </span>
             {worstState !== 'normal' && (
               <span style={{ fontSize: 10, color: 'var(--color-warning)', marginLeft: 1 }}>⚠</span>

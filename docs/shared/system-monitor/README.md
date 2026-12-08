@@ -8,9 +8,17 @@ Real-time data-flow monitoring, live event console, and session incident log. Di
 
 ## Entry Point
 
-Top bar "Monitor" button opens the panel as a full-height slide-up overlay. Click backdrop or press `Escape` to dismiss.
+The "ms" reading in the top bar (shown while a broker is connected; "– ms" until measured) opens the panel as a full-height slide-up overlay. Click backdrop or press `Escape` to dismiss.
 
 The top bar also shows a state dot (green / yellow / red) reflecting `worstState` across all nodes.
+
+---
+
+## Which broker it shows
+
+- **Speed ("ms") and feed connections**: the active account's broker (`ping()` / `hubStates()` on its realtime adapter). The ms is the round trip between the app and our server. Broker sockets on the server take browsers in through `adapters/shared/browserSocket.ts`, which answers it.
+- **Market open / closed**: the hours of the instrument on the chart (`getSchedule`, see `utils/marketHours.ts`).
+- **Depth feed**: shown only for brokers with `depth` in `constants/brokers.ts`.
 
 ---
 

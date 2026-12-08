@@ -1,7 +1,7 @@
 import type { CandlestickData, UTCTimestamp } from 'lightweight-charts';
 import type { Bar } from '../../services/marketDataService';
 import { barToCandle, generateWhitespace } from './barUtils';
-import { isTimestampInCMETradingSession } from '../../utils/marketHours';
+import type { MarketSchedule } from '../../utils/marketHours';
 import type { ChartRefs } from './hooks/types';
 
 /**
@@ -110,12 +110,11 @@ export function setFutureWhitespace(
   refs: Pick<ChartRefs, 'whitespaceSeries'>,
   lastTime: number,
   periodSec: number,
-  marketType: string | undefined,
+  schedule: MarketSchedule,
 ): void {
   const ws = refs.whitespaceSeries.current;
   if (!ws || periodSec <= 0 || lastTime <= 0) return;
-  const filter = marketType === 'futures' ? isTimestampInCMETradingSession : undefined;
-  ws.setData(generateWhitespace(lastTime, periodSec, whitespaceCount(periodSec), filter));
+  ws.setData(generateWhitespace(lastTime, periodSec, whitespaceCount(periodSec), schedule.isOpenAt));
 }
 
 /**

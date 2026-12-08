@@ -11,7 +11,6 @@ import { detectHedge } from '../../utils/hedgeDetection';
 import type { BracketConfig } from '../../types/bracket';
 import { placeOrderWithBrackets } from '../../services/placeOrderWithBrackets';
 import { getSchedule, useMarketStatus } from '../../utils/marketHours';
-import type { MarketType } from '../../utils/marketHours';
 import { realtimeService } from '../../services/realtimeService';
 import type { GatewayQuote } from '../../services/realtimeService';
 
@@ -20,7 +19,7 @@ export function BuySellButtons() {
     activeAccountId, orderContract, orderType, limitPrice, orderSize,
     bracketPresets, activePresetId, draftSlPoints, draftTpPoints,
     adHocSlPoints, adHocTpLevels,
-    clearDraftOverrides, clearAdHocBrackets, marketType,
+    clearDraftOverrides, clearAdHocBrackets, marketContract,
     previewEnabled, setPreviewSide, positions, accounts,
   } = useStore(useShallow((s) => ({
     activeAccountId: s.activeAccountId,
@@ -36,7 +35,7 @@ export function BuySellButtons() {
     adHocTpLevels: s.adHocTpLevels,
     clearDraftOverrides: s.clearDraftOverrides,
     clearAdHocBrackets: s.clearAdHocBrackets,
-    marketType: (selectActiveContract(s)?.marketType ?? 'futures') as MarketType,
+    marketContract: selectActiveContract(s),
     previewEnabled: s.previewEnabled,
     setPreviewSide: s.setPreviewSide,
     positions: s.positions,
@@ -77,7 +76,7 @@ export function BuySellButtons() {
     ? detectHedge(positions, orderContract.id, orderBaseSymbol, OrderSide.Sell, orderSize, activeAccountId, accounts)
     : null;
 
-  const { open: marketOpen } = useMarketStatus(marketType);
+  const { open: marketOpen } = useMarketStatus(marketContract);
   const sizeBlocked = useStore(amountProblem) != null;
   const currencySign = useCurrencySymbol();
   const sizeLabel = useStore((s) => orderSizeLabel(s, currencySign));
@@ -103,7 +102,7 @@ export function BuySellButtons() {
       showToast('error', 'Account locked', 'Account is locked. Wait for the lockout to expire.');
       return;
     }
-    if (!getSchedule(marketType).isOpen()) {
+    if (!getSchedule(marketContract).isOpen()) {
       showToast('warning', 'Market closed', 'Market is closed. Orders cannot be placed.');
       return;
     }

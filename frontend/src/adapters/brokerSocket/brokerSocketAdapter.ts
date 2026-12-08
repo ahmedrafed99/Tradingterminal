@@ -1,12 +1,12 @@
 import type {
   RealtimeAdapter, Quote, RealtimeOrder, RealtimePosition, RealtimeAccount, RealtimeTrade, MarketTick,
   QuoteHandler, DepthHandler, OrderHandler, PositionHandler, AccountHandler, TradeHandler,
-  MarketTickHandler, HubStateHandler,
+  MarketTickHandler, HubStateHandler, HubState, HubStates,
 } from '../types';
 
-type HubState = 'connected' | 'reconnecting' | 'disconnected';
 const BACKOFF_START_MS = 1_000;
 const BACKOFF_MAX_MS = 15_000;
+const PING_TIMEOUT_MS = 5_000;
 
 export interface BrokerSocketOptions {
   /** Server path of this broker's socket, e.g. /ws/ct. */
@@ -30,6 +30,10 @@ export class BrokerSocketAdapter implements RealtimeAdapter {
   private subCounts = new Map<string, number>();
   private userAccounts = new Set<string>();
   private accountSockets = new Map<string, BrokerSocketAdapter>();
+  private pings = new Map<string, () => void>();
+  private pingCount = 0;
+  /** What the server last said about its link to the broker. */
+  private reported: Partial<HubStates> = {};
 
   private quoteH = new Set<QuoteHandler>();
   private tickH = new Set<MarketTickHandler>();
@@ -56,6 +60,7 @@ export class BrokerSocketAdapter implements RealtimeAdapter {
     this.ws = ws;
     ws.onopen = () => {
       this.backoff = BACKOFF_START_MS;
+      this.reported = {};
       for (const id of this.subCounts.keys()) this.send({ action: 'subscribeQuotes', contractId: id });
       for (const id of this.userAccounts) this.send({ action: 'subscribeUser', accountId: id });
       if (this.wasReconnecting) {
@@ -104,7 +109,7 @@ export class BrokerSocketAdapter implements RealtimeAdapter {
     this.userHubH.forEach((h) => h(state));
   }
 
-  private dispatch(msg: { event: string; contractId?: string; data?: unknown; action?: number; state?: HubState; hub?: string }): void {
+  private dispatch(msg: { event: string; contractId?: string; data?: unknown; action?: number; state?: HubState; hub?: string; id?: string }): void {
     const action = msg.action ?? 0;
     switch (msg.event) {
       case 'GatewayQuote': {
@@ -131,7 +136,12 @@ export class BrokerSocketAdapter implements RealtimeAdapter {
         this.tradeH.forEach((h) => h(msg.data as RealtimeTrade, action));
         break;
       case 'hubState':
-        if (msg.state) (msg.hub === 'user' ? this.userHubH : this.marketHubH).forEach((h) => h(msg.state!));
+        if (!msg.state) break;
+        this.reported[msg.hub === 'user' ? 'user' : 'market'] = msg.state;
+        (msg.hub === 'user' ? this.userHubH : this.marketHubH).forEach((h) => h(msg.state!));
+        break;
+      case 'pong':
+        this.pings.get(msg.id ?? '')?.();
         break;
     }
   }
@@ -220,6 +230,37 @@ export class BrokerSocketAdapter implements RealtimeAdapter {
   onDepth(_h: DepthHandler): void {}
   offDepth(_h: DepthHandler): void {}
 
-  async ping(): Promise<number> { return -1; }
-  async pingUserHub(): Promise<number> { return -1; }
+  /** Round trip to the server in ms, over whichever of this broker's sockets is open; -1 when none is. */
+  async ping(): Promise<number> {
+    if (!this.isConnected()) {
+      const open = [...this.accountSockets.values()].find((s) => s.isConnected());
+      return open ? open.ping() : -1;
+    }
+    return new Promise((resolve) => {
+      const id = String(++this.pingCount);
+      const start = performance.now();
+      const done = (ms: number) => {
+        clearTimeout(timeout);
+        this.pings.delete(id);
+        resolve(ms);
+      };
+      const timeout = setTimeout(() => done(-1), PING_TIMEOUT_MS);
+      this.pings.set(id, () => done(Math.round(performance.now() - start)));
+      this.send({ action: 'ping', id });
+    });
+  }
+  pingUserHub(): Promise<number> { return this.ping(); }
+
+  private stateOf(hub: keyof HubStates): HubState {
+    if (this.isConnected()) return this.reported[hub] ?? 'connected';
+    return this.wasReconnecting ? 'reconnecting' : 'disconnected';
+  }
+
+  hubStates(): HubStates {
+    const accounts = [...this.accountSockets.values()];
+    // Account events may come over their own sockets; prices may not have been asked for yet
+    const user = accounts.length ? accounts[0].stateOf('user') : this.stateOf('user');
+    const market = this.ws || this.wasReconnecting ? this.stateOf('market') : user;
+    return { market, user };
+  }
 }

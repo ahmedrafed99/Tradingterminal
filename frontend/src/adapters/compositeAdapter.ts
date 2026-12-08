@@ -13,6 +13,8 @@ export interface CompositeParts {
   own: Record<string, RealtimeAdapter>;
   /** Broker id an account belongs to. */
   brokerOfAccount: (accountId: string) => string | undefined;
+  /** The account in use: speed and feed health are reported for its broker. */
+  activeAccountId?: () => string | null;
 }
 
 /**
@@ -20,13 +22,18 @@ export interface CompositeParts {
  * out to all of them. Consumers keep talking to one `realtimeService` and never need to
  * know which is which.
  */
-export function createCompositeAdapter({ broker, viewOnly, own, brokerOfAccount }: CompositeParts): RealtimeAdapter {
+export function createCompositeAdapter({ broker, viewOnly, own, brokerOfAccount, activeAccountId }: CompositeParts): RealtimeAdapter {
   /** Adapters that have accounts (everything except view-only). */
   const trading = [broker, ...Object.values(own)];
   const pick = (contractId: string) =>
     isViewOnlyId(contractId) ? viewOnly : own[brokerOfContract(contractId)?.id ?? ''] ?? broker;
   const all = <T>(fn: (a: RealtimeAdapter) => T): void => { [...trading, viewOnly].forEach(fn); };
   const accounts = <T>(fn: (a: RealtimeAdapter) => T): void => { trading.forEach(fn); };
+  const ofAccount = (accountId: string) => own[brokerOfAccount(accountId) ?? ''] ?? broker;
+  const active = () => {
+    const id = activeAccountId?.();
+    return id ? ofAccount(id) : broker;
+  };
 
   return {
     // Connection state is the default broker's: the other sockets open on first use.
@@ -38,7 +45,7 @@ export function createCompositeAdapter({ broker, viewOnly, own, brokerOfAccount 
     unsubscribeQuotes: (id) => pick(id).unsubscribeQuotes(id),
     subscribeDepth: (id) => pick(id).subscribeDepth(id),
     unsubscribeDepth: (id) => pick(id).unsubscribeDepth(id),
-    subscribeUserEvents: (id) => (own[brokerOfAccount(id) ?? ''] ?? broker).subscribeUserEvents(id),
+    subscribeUserEvents: (id) => ofAccount(id).subscribeUserEvents(id),
 
     onQuote: (h: QuoteHandler) => all((a) => a.onQuote(h)),
     offQuote: (h: QuoteHandler) => all((a) => a.offQuote(h)),
@@ -66,7 +73,8 @@ export function createCompositeAdapter({ broker, viewOnly, own, brokerOfAccount 
     onUserHubState: (h: HubStateHandler) => accounts((a) => a.onUserHubState(h)),
     offUserHubState: (h: HubStateHandler) => accounts((a) => a.offUserHubState(h)),
 
-    ping: () => broker.ping(),
-    pingUserHub: () => broker.pingUserHub(),
+    ping: () => active().ping(),
+    pingUserHub: () => active().pingUserHub(),
+    hubStates: () => active().hubStates(),
   };
 }

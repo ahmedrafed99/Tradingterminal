@@ -262,6 +262,7 @@ export class DemoRealtimeAdapter implements RealtimeAdapter {
   onUserHubState(h: HubStateHandler)    { this.uHubH.add(h); }
   offUserHubState(h: HubStateHandler)   { this.uHubH.remove(h); }
 
+  hubStates()                           { return { market: 'connected' as const, user: 'connected' as const }; }
   async ping(): Promise<number>         { return 1; }
   async pingUserHub(): Promise<number>  { return 1; }
 }

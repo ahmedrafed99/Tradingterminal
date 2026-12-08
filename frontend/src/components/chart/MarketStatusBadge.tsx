@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import type { Contract } from '../../services/marketDataService';
-import { useMarketStatus, isHolidayToday, type MarketType } from '../../utils/marketHours';
+import { useMarketStatus, getSchedule } from '../../utils/marketHours';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { RADIUS, Z } from '../../constants/layout';
 
@@ -22,13 +22,10 @@ if (typeof document !== 'undefined' && !document.getElementById('dot-pulse-style
 }
 
 export function MarketStatusBadge({ contract }: { contract: Contract }) {
-  const marketType = (contract.marketType ?? 'futures') as MarketType;
-
-  const alwaysOpen = marketType === 'crypto';
-
-  const { open, session } = useMarketStatus(marketType);
-  // CME holidays don't apply to 24/7 markets
-  const holidayInfo = alwaysOpen ? { holiday: false, fullClose: false, name: '', closesAt: '' } as ReturnType<typeof isHolidayToday> : isHolidayToday();
+  const schedule = getSchedule(contract);
+  const { alwaysOpen } = schedule;
+  const { open, session } = useMarketStatus(contract);
+  const holidayInfo = schedule.getHoliday();
   const [showTip, setShowTip] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const onClose = useCallback(() => setShowTip(false), []);
@@ -167,7 +164,7 @@ export function MarketStatusBadge({ contract }: { contract: Contract }) {
             className="text-(--color-text-muted)"
             style={{ borderTop: '1px solid var(--color-border)', paddingTop: 6, marginTop: 4 }}
           >
-            Exchange timezone: ET (New York)
+            Exchange timezone: {schedule.timeZoneLabel}
           </div>
           </>)}
         </div>

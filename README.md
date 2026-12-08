@@ -152,6 +152,7 @@ docs/
 | Voice notifications on fills                | `docs/shared/voice-notifications/` |
 | Chart video recording                       | `docs/shared/video-recording/` |
 | Live data-flow monitor + session logs       | `docs/shared/system-monitor/` |
+| Market hours (open / closed per broker)     | `docs/shared/market-hours/` |
 | News / economic calendar markers            | `docs/shared/news-display/` |
 | Trade journal (screenshots, notes)          | `docs/shared/journal/` |
 | AI chat panel                               | `docs/shared/chat-bot/` |

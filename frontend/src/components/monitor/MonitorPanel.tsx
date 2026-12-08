@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, useCallback } from '
 import { metricCollector } from '../../services/monitor/metricCollector';
 import type { ConsoleTab } from '../../services/monitor/types';
 import { useMarketStatus } from '../../utils/marketHours';
+import { useStore } from '../../store/useStore';
+import { selectActiveContract } from '../../store/chartSelectors';
 import { FlowDiagram } from './FlowDiagram';
 import { IncidentLog } from './IncidentLog';
 import { ReportView } from './ReportView';
@@ -28,7 +30,7 @@ export function MonitorPanel({ anchorRef: _anchorRef, onClose }: Props) {
   const [showReport, setShowReport] = useState(false);
   const [showConsole, setShowConsole] = useState(false);
   const [consoleTab, setConsoleTab] = useState<ConsoleTab>('market-hub');
-  const { open: marketOpen, reopenLabel } = useMarketStatus('futures');
+  const { open: marketOpen, reopenLabel } = useMarketStatus(useStore(selectActiveContract));
 
   // Animate in
   useEffect(() => {

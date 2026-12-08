@@ -3,6 +3,10 @@ import type { NodeMetrics, NodeState, HubConnectionState, ApiCategoryMetrics } f
 import { metricCollector } from '../../services/monitor/metricCollector';
 import { COLOR_BUY, COLOR_WARNING, COLOR_SELL, COLOR_BORDER } from '../../constants/colors';
 import { FONT_SIZE, RADIUS } from '../../constants/layout';
+import { useStore } from '../../store/useStore';
+import { selectActiveContract } from '../../store/chartSelectors';
+import { brokerForContract } from '../../constants/brokers';
+import { isViewOnlyId } from '../../utils/viewOnly';
 
 interface Props {
   nodes: NodeMetrics[];
@@ -579,6 +583,8 @@ export function FlowDiagram({ nodes, marketOpen, apiCategories, onHubClick }: Pr
   const userHub   = nodes.find((n) => n.id === 'user-hub');
   const adapter   = nodes.find((n) => n.id === 'adapter');
   const chart     = nodes.find((n) => n.id === 'chart');
+  const contract  = useStore(selectActiveContract);
+  const hasDepth  = !!contract && !isViewOnlyId(contract.id) && !!brokerForContract(contract.id).depth;
 
   // Leaf burst: real quote ticks throttled to ~1 per 350ms
   const [seg1Pulse, setSeg1Pulse] = useState(0);
@@ -631,7 +637,7 @@ export function FlowDiagram({ nodes, marketOpen, apiCategories, onHubClick }: Pr
           </SubLane>
 
           {/* depth → Book (dim — not piped through adapter) */}
-          <SubLane
+          {hasDepth && <SubLane
             label="depth"
             rate={getSubRate(marketHub, 'Depth')}
             state={marketHub.state}
@@ -639,7 +645,7 @@ export function FlowDiagram({ nodes, marketOpen, apiCategories, onHubClick }: Pr
 
           >
             <DestCard label="Book" icon={<BookIcon />} state={marketHub.state} />
-          </SubLane>
+          </SubLane>}
 
           {/* trades → FRVP (dim — not piped through adapter) */}
           <SubLane

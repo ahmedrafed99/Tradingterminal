@@ -1,8 +1,8 @@
 import WebSocket, { WebSocketServer } from 'ws';
-import type * as net from 'net';
 import type * as http from 'http';
 import type { Duplex } from 'stream';
 import type { NativeWsRealtime } from '../types';
+import { acceptBrowser } from '../shared/browserSocket';
 import type { HlClient, HlState } from './client';
 import { readAccount } from './accounts';
 import { openOrders, STATUS, normalizeOrder, type AppOrder, type HlOpenOrder } from './orders';
@@ -305,7 +305,7 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
     wsPath,
 
     handleUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer) {
-      wss.handleUpgrade(req, socket as net.Socket, head, (ws) => {
+      acceptBrowser(wss, req, socket, head, (ws) => {
         clients.add(ws);
         connectUpstream();
         if (upstream?.readyState === WebSocket.OPEN) hubState('connected');

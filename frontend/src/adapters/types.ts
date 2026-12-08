@@ -96,6 +96,9 @@ export type HubStateHandler  = (state: 'connected' | 'reconnecting' | 'disconnec
 
 // ── Adapter interface ─────────────────────────────────────────────────────
 
+export type HubState = 'connected' | 'reconnecting' | 'disconnected';
+export interface HubStates { market: HubState; user: HubState }
+
 export interface RealtimeAdapter {
   // Connection
   connect(): Promise<void>;
@@ -140,4 +143,6 @@ export interface RealtimeAdapter {
   // Utility
   ping(): Promise<number>;
   pingUserHub(): Promise<number>;
+  /** Current state of the price and account feeds (the monitor reads it). */
+  hubStates(): HubStates;
 }

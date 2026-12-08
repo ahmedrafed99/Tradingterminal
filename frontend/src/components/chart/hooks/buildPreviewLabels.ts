@@ -55,7 +55,7 @@ export function buildPreviewLabels(
       }
 
       const onExecute = async () => {
-        if (!getSchedule(contract?.marketType).isOpen()) {
+        if (!getSchedule(contract).isOpen()) {
           showToast('warning', 'Market closed', 'Market is closed. Orders cannot be placed.');
           return;
         }

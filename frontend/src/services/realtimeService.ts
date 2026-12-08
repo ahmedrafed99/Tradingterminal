@@ -53,6 +53,7 @@ setRealtimeAdapter(createCompositeAdapter({
     const account = useStore.getState().accounts.find((a) => a.id === accountId);
     return account && brokerIdOf(account);
   },
+  activeAccountId: () => useStore.getState().activeAccountId,
 }));
 
 /**
@@ -113,4 +114,5 @@ export const realtimeService = {
   offUserHubState:     (h: HSH)        => adapter().offUserHubState(h),
   ping:                ()           => adapter().ping(),
   pingUserHub:         ()           => adapter().pingUserHub(),
+  hubStates:           ()           => adapter().hubStates(),
 };

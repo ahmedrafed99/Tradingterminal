@@ -1,7 +1,9 @@
 import { realtimeService } from '../realtimeService';
 import type { Quote } from '../../adapters/types';
 import type { NodeId, NodeMetrics, NodeState, HubConnectionState, Incident, MonitorSnapshot, ApiCategoryMetrics, ApiEndpointMetrics } from './types';
-import { isFuturesMarketOpen } from '../../utils/marketHours';
+import { getSchedule } from '../../utils/marketHours';
+import { useStore } from '../../store/useStore';
+import { selectActiveContract } from '../../store/chartSelectors';
 import { consoleBuffer } from './consoleBuffer';
 
 const WINDOW_MS = 10_000;
@@ -114,6 +116,7 @@ class MetricCollector {
   private lastSampleAt = 0;
   private lastRafAt = 0;
   private lastPingAt = 0;
+  private watching = '';
   private hubRttMs = 0;
   private userHubRttMs = 0;
   private running = false;
@@ -153,8 +156,6 @@ class MetricCollector {
     realtimeService.onOrder(this.onUserHubEvent);
     realtimeService.onTrade(this.onUserHubTrade);
     realtimeService.onPosition(this.onUserHubPosition);
-    realtimeService.onMarketHubState(this.onMarketHubState);
-    realtimeService.onUserHubState(this.onUserHubState);
 
     this.stopConsole = consoleBuffer.start();
     this.rafId = requestAnimationFrame(this.rafLoop);
@@ -171,8 +172,6 @@ class MetricCollector {
     realtimeService.offOrder(this.onUserHubEvent);
     realtimeService.offTrade(this.onUserHubTrade);
     realtimeService.offPosition(this.onUserHubPosition);
-    realtimeService.offMarketHubState(this.onMarketHubState);
-    realtimeService.offUserHubState(this.onUserHubState);
     cancelAnimationFrame(this.rafId);
   }
 
@@ -262,34 +261,39 @@ class MetricCollector {
     this.recordSubEvent(this.nodes['user-hub'], 'Positions', now);
   };
 
-  private onMarketHubState = (state: HubConnectionState) => {
-    const node = this.nodes['market-hub'];
-    node.hubState = state;
-    // Connection state drives node state directly
-    if (state === 'connected') {
-      node.state = 'normal';
-    } else if (state === 'reconnecting') {
-      node.state = 'degraded';
-    } else {
-      node.state = 'frozen';
-    }
-    this.rebuildSnapshot(performance.now(), isFuturesMarketOpen());
-    this.notify();
-  };
+  /** Whether the instrument on the chart is trading now. */
+  private marketIsOpen(): boolean {
+    return getSchedule(selectActiveContract(useStore.getState())).isOpen();
+  }
 
-  private onUserHubState = (state: HubConnectionState) => {
-    const node = this.nodes['user-hub'];
-    node.hubState = state;
-    if (state === 'connected') {
-      node.state = 'normal';
-    } else if (state === 'reconnecting') {
-      node.state = 'degraded';
-    } else {
-      node.state = 'frozen';
+  /** Switching account or instrument starts the readings over: they belonged to something else. */
+  private followSelection() {
+    const state = useStore.getState();
+    const watching = `${state.activeAccountId}|${selectActiveContract(state)?.id}`;
+    if (watching === this.watching) return;
+    this.watching = watching;
+    this.hubRttMs = 0;
+    this.userHubRttMs = 0;
+    this.lastPingAt = 0;
+    const feed = this.nodes.adapter;
+    feed.state = 'normal';
+    feed.lastTickAt = 0;
+    feed.tickTimestamps = [];
+    feed.baselineSamples = [];
+    feed.baselineRate = 0;
+    feed.baselineLocked = false;
+    this.openIncidents.delete('adapter');
+  }
+
+  /** Feed connections of the active account's broker. Their state follows the connection, not tick rate. */
+  private readHubs() {
+    const states = realtimeService.hubStates();
+    for (const [id, state] of [['market-hub', states.market], ['user-hub', states.user]] as const) {
+      const node = this.nodes[id];
+      node.hubState = state;
+      node.state = state === 'connected' ? 'normal' : state === 'reconnecting' ? 'degraded' : 'frozen';
     }
-    this.rebuildSnapshot(performance.now(), isFuturesMarketOpen());
-    this.notify();
-  };
+  }
 
   private recordTick(node: NodeCounters, now: number) {
     node.lastTickAt = now;
@@ -329,6 +333,9 @@ class MetricCollector {
     if (now - this.lastSampleAt < SAMPLE_INTERVAL_MS) return;
     this.lastSampleAt = now;
 
+    this.followSelection();
+    this.readHubs();
+
     // Periodic WebSocket RTT ping every 5s
     if (now - this.lastPingAt > 5_000) {
       this.lastPingAt = now;
@@ -336,17 +343,12 @@ class MetricCollector {
       realtimeService.pingUserHub().then((rtt) => { if (rtt >= 0) this.userHubRttMs = rtt; });
     }
 
-    const marketOpen = isFuturesMarketOpen();
+    const marketOpen = this.marketIsOpen();
 
     if (!marketOpen) {
-      for (const node of Object.values(this.nodes)) {
-        // Keep hub state-driven frozen if hub is actually disconnected
-        if (node.id === 'market-hub' || node.id === 'user-hub') {
-          if (node.hubState === 'connected') node.state = 'normal';
-        } else {
-          node.state = 'normal';
-        }
-      }
+      // Hubs keep showing a lost connection; a quiet feed or chart is expected
+      this.nodes.adapter.state = 'normal';
+      this.nodes.chart.state = 'normal';
       if (this.incidents.length > 0) {
         this.incidents = [];
         this.openIncidents.clear();
@@ -356,8 +358,7 @@ class MetricCollector {
       return;
     }
 
-    // Hub nodes: state is driven by connection state callbacks, not tick rate
-    // Only run tick-rate evaluation for adapter and chart
+    // Only the adapter and chart are judged by their rate
     this.evaluateNode(this.nodes.adapter, now, 0);
 
     const avgRaf = chartNode.rafFrameTimes.length

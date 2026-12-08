@@ -169,7 +169,7 @@ export function useRealtimeQuotes(
       if (periodSec === 0) return;
 
       // Skip quotes while market is closed (e.g. CME maintenance/weekend)
-      if (!getSchedule(contract?.marketType).isOpen()) return;
+      if (!getSchedule(contract).isOpen()) return;
 
       const lastBar = refs.lastBar.current;
       // Don't process quotes until historical data has loaded
@@ -362,7 +362,7 @@ export function useRealtimeQuotes(
     // Tick bars skip this — they don't have time-aligned periods to backfill.
     function handleVisibilityChange() {
       if (periodSec === 0) return;
-      if (document.hidden || !refs.series.current || cancelled || !getSchedule(contract?.marketType).isOpen()) return;
+      if (document.hidden || !refs.series.current || cancelled || !getSchedule(contract).isOpen()) return;
 
       if (pendingBar) {
         drawLiveBar(pendingBar);

@@ -2,6 +2,9 @@
  * Brokers a user can connect. Settings, symbol search and the chart legend read this list,
  * so adding a broker to the app starts here.
  */
+/** The sets of opening hours the app knows (utils/marketHours). */
+export type MarketHoursId = 'cme' | 'always';
+
 export interface BrokerInfo {
   id: string;
   label: string;
@@ -21,10 +24,15 @@ export interface BrokerInfo {
   listsOnEmptySearch: boolean;
   /** Symbol search tab listing this broker's instruments. */
   category: { id: string; label: string };
-  /** Its markets don't use CME sessions: trades carry past 6 PM ET and time held is clock time. */
-  ignoresCmeSessions?: boolean;
+  /**
+   * When its markets are open (utils/marketHours). Instruments that carry their own weekly
+   * sessions use those instead. With 'cme', trades also end at 6 PM ET and time held skips closed hours.
+   */
+  marketHours: MarketHoursId;
   /** Sizes are amounts, not contracts: a trade's points are its price move, not summed over its size. */
   pointsPerUnit?: boolean;
+  /** Sends order book depth (the monitor shows that feed only then). */
+  depth?: boolean;
   /** False when the broker can't trail a stop: the chart hides the Trail button. */
   trailingStops?: boolean;
   /** Decimal-sized orders can carry several take profits (otherwise one, for the whole size). */
@@ -68,7 +76,7 @@ const HYPERLIQUID: BrokerInfo = {
   multipleTargets: true,
   reportsLegPrices: true,
   pointsPerUnit: true,
-  ignoresCmeSessions: true,
+  marketHours: 'always',
 };
 
 const OKX: BrokerInfo = {
@@ -94,7 +102,7 @@ const OKX: BrokerInfo = {
   multipleTargets: true,
   reportsLegPrices: true,
   pointsPerUnit: true,
-  ignoresCmeSessions: true,
+  marketHours: 'always',
 };
 
 export const BROKERS: BrokerInfo[] = [
@@ -106,6 +114,8 @@ export const BROKERS: BrokerInfo[] = [
     defaultSymbol: 'NQ',
     listsOnEmptySearch: false,
     category: { id: 'futures', label: 'Futures' },
+    marketHours: 'cme',
+    depth: true,
   },
   {
     id: CTRADER_ID,
@@ -116,7 +126,7 @@ export const BROKERS: BrokerInfo[] = [
     listsOnEmptySearch: true,
     category: { id: 'cfd', label: 'CFD' },
     contractPrefix: 'CT.',
-    ignoresCmeSessions: true,
+    marketHours: 'always', // each instrument brings its own sessions; this covers one that has none
   },
   HYPERLIQUID,
   {
@@ -174,4 +184,14 @@ export function brokerOfContract(contractId: string | null | undefined): BrokerI
 /** Connections saved before there was a choice of broker have none recorded: they are ProjectX. */
 export function brokerIdOf(connection: { exchange?: string }): string {
   return connection.exchange ?? PROJECTX_ID;
+}
+
+/** The broker serving a tradable contract: ids without a prefix are ProjectX. */
+export function brokerForContract(contractId: string): BrokerInfo {
+  return brokerOfContract(contractId) ?? getBroker(PROJECTX_ID)!;
+}
+
+/** The hours of the broker a contract belongs to. */
+export function marketHoursOfContract(contractId: string): MarketHoursId {
+  return brokerForContract(contractId).marketHours;
 }

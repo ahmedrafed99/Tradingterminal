@@ -143,6 +143,7 @@ export class PublicRealtimeAdapter implements RealtimeAdapter {
   onUserHubState(_h: HubStateHandler): void {}
   offUserHubState(_h: HubStateHandler): void {}
 
+  hubStates() { return { market: 'disconnected' as const, user: 'disconnected' as const }; }
   async ping(): Promise<number> { return -1; }
   async pingUserHub(): Promise<number> { return -1; }
 }
