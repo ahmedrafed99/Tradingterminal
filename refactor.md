@@ -14,7 +14,7 @@ For every failure: what happened, why (if known), what to do next (retry, reconn
 - [ ] Bottom panel (orders, positions, trades, stats): failed or unavailable is not shown as "empty"
 - [ ] Watchlist, symbol search and view-only data failures: message with retry
 - [ ] Settings, database, backtest, news and alerts screens: same treatment
-- [ ] One shared way to turn server and broker errors into plain messages
+- [ ] One shared way to turn server and broker errors into plain messages (started for connections: `utils/connectionError.ts`)
 
 ---
 

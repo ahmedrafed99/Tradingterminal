@@ -1142,6 +1142,7 @@
         "frontend/src/components/chart/ChartStatusOverlay.tsx",
         "frontend/src/components/shared/BrokerDownNotice.tsx",
         "frontend/src/utils/openConnectionSettings.ts",
+        "frontend/src/utils/connectionError.ts",
         "frontend/src/__tests__/brokerLink.test.ts",
         "backend/src/__tests__/contractRouting.test.ts",
         "frontend/src/components/InstrumentSearchModal.tsx",

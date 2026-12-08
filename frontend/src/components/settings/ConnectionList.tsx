@@ -8,6 +8,7 @@ import { Button } from '../shared/Button';
 import { TrashIcon } from '../icons/TrashIcon';
 import { PencilIcon } from '../icons/PencilIcon';
 import { ConnectionNameInput } from './ConnectionNameInput';
+import { explainConnectionError } from '../../utils/connectionError';
 
 interface RowActions {
   onConnect: (conn: ConnectionProfile) => void;
@@ -60,6 +61,7 @@ function ConnectionRow({ conn, broker, busy, onConnect, onDisconnect, onRename, 
   const wallet = broker.login === 'wallet-key' ? conn.id.split(':')[1] : undefined;
   const shortWallet = wallet && `${wallet.slice(0, 6)}…${wallet.slice(-4)}`;
   const name = conn.label ?? accountName ?? (usesApiKey ? conn.userName : shortWallet ?? broker.label);
+  const failure = conn.status === 'error' && conn.errorMessage ? explainConnectionError(conn.errorMessage, broker.label) : null;
 
   return (
     <div className="flex items-center gap-3" style={{ padding: '10px 14px' }}>
@@ -85,8 +87,15 @@ function ConnectionRow({ conn, broker, busy, onConnect, onDisconnect, onRename, 
         {conn.status === 'disconnected' && (
           <span className="text-xs text-(--color-text-medium) ml-3">Not connected</span>
         )}
-        {conn.errorMessage && (
+        {/* A failed rename or disconnect leaves the connection as it was */}
+        {conn.errorMessage && !failure && (
           <span className="text-xs text-(--color-error) ml-3">{conn.errorMessage}</span>
+        )}
+        {failure && (
+          <p className="text-xs leading-relaxed" style={{ marginTop: 2 }}>
+            <span className="text-(--color-error) font-medium">{failure.title}.</span>{' '}
+            <span className="text-(--color-text-medium)">{failure.detail}</span>
+          </p>
         )}
         {warnings.map((warning) => (
           <p key={warning} className="text-xs text-(--color-warning)" style={{ marginTop: 4 }}>{warning}</p>
@@ -99,7 +108,7 @@ function ConnectionRow({ conn, broker, busy, onConnect, onDisconnect, onRename, 
           </Button>
         ) : (
           <Button variant="ghost" onClick={() => onConnect(conn)} disabled={busy}>
-            {busy ? '…' : 'Connect'}
+            {busy ? '…' : conn.status === 'error' ? 'Reconnect' : 'Connect'}
           </Button>
         )}
         <Button variant="ghost" onClick={() => setRenaming(true)} disabled={busy || conn.status === 'connecting'} style={{ padding: '4px 8px' }} title="Rename">

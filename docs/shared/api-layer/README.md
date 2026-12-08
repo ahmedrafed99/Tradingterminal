@@ -541,6 +541,7 @@ All REST endpoints use:
 - Symbol search keeps every broker network (live and demo) listed. One that isn't connected is greyed out, and picking it explains why with the same ways out.
 - The order panel's entry section is locked with the same explanation. The position section stays usable.
 - The top bar shows the status of the selected account's broker (the chart's broker when no account is selected). Other brokers' failures show in symbol search and Settings.
+- Failure reasons are worded in one place (`utils/connectionError.ts`): a short title and what to do.
 - Failed connections are retried automatically (15 s, then longer, up to every 5 min) and when the network comes back. Connections you disconnected stay off.
 - A chart whose history request fails shows **Try again**, with the raw error under "Technical details".
 - The server refuses an instrument whose broker is not connected instead of sending it to another broker.
