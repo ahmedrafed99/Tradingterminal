@@ -9,6 +9,7 @@ import { showToast, errorMessage } from '../../../utils/toast';
 import { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 import type { ChartRefs } from './types';
 import { BUY_COLOR, SELL_COLOR, SELL_TEXT, LABEL_TEXT, CLOSE_BG } from './labelUtils';
+import { sizeCell } from './sizeCell';
 import { CROSSHAIR_CURSOR } from './drawingInteraction';
 import { currencySymbol } from '../../../utils/money';
 import { isDecimalSized, roundSize } from '../../../utils/sizing';
@@ -124,7 +125,7 @@ export function usePositionDrag(
           cellOrder: ['pnl', 'size', 'lbl'],
           cells: {
             pnl: { text: pnlText, bg: color, color: textColor },
-            size: { text: String(orderSz), bg: color, color: textColor },
+            size: { ...sizeCell(contract, orderSz), text: String(orderSz), bg: color, color: textColor },
             lbl: { text: labelText, bg: CLOSE_BG, color: LABEL_TEXT },
           },
           priceLabel: { visible: true, tickSize },
@@ -136,7 +137,7 @@ export function usePositionDrag(
         refs.posDragLine.current.setPrice(snapped);
         refs.posDragLine.current.setLineColor(color);
         refs.posDragLine.current.setCell('pnl', { text: pnlText, bg: color, color: textColor });
-        refs.posDragLine.current.setCell('size', { text: String(orderSz), bg: color, color: textColor });
+        refs.posDragLine.current.setCell('size', { ...sizeCell(contract, orderSz), bg: color, color: textColor });
         refs.posDragLine.current.setCell('lbl', { text: labelText });
       }
     }

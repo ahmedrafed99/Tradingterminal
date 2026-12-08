@@ -16,6 +16,7 @@ import { FONT_FAMILY } from '../../../constants/layout';
 import { COLOR_LABEL_TEXT, COLOR_BG } from '../../../constants/colors';
 import { contrastText } from '../hooks/labelUtils';
 import type { IAxisCoordinator } from '../drawings/DrawingsPrimitive';
+import { useStore } from '../../../store/useStore';
 import { debugLog } from '../../../utils/debugLog';
 import { TRASH_PATH } from '../../icons/TrashIcon';
 
@@ -44,6 +45,10 @@ export interface PriceLevelCell {
   minWidthText?: string;
   /** Draws a canvas icon to the left of the text. Hidden when hoverText is showing. */
   icon?: PriceLevelIcon;
+  /** Recomputes `text` on every draw, from the line's current price. */
+  liveText?: (linePrice: number) => string;
+  /** No hover highlight while the cell has nothing to click. */
+  hoverOnlyIfClickable?: boolean;
 }
 
 export type PriceLevelIcon = 'arrow-up' | 'arrow-down' | 'clock' | 'trash';
@@ -371,7 +376,8 @@ class PriceLevelCellsRenderer implements IPrimitivePaneRenderer {
       for (let i = 0; i < this._cellRects.length; i++) {
         const cr = this._cellRects[i];
         const cell = this._cells[cr.key];
-        const isHover = !this._pending && cr.key === this._hoveredKey;
+        const idle = cell.hoverOnlyIfClickable && !(cell.onClick || cell.leftClick || cell.rightClick);
+        const isHover = !this._pending && !idle && cr.key === this._hoveredKey;
         if (this._pending) {
           // Opaque backing, so the line doesn't show through the faded cell
           ctx.fillStyle = COLOR_BG;
@@ -595,6 +601,7 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
   private _hoveredKey: CellKey | null = null;
   private _hoveredZone: 'left' | 'right' | null = null;
   private _cursorActive = false;
+  private _unsubscribeDisplay?: () => void;
   private _dragArmed = false;
   private _dragActive = false;
   private _dragDownX = 0;
@@ -645,9 +652,13 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
     this._series = param.series;
     this._requestUpdate = param.requestUpdate;
     this._chart = (param as unknown as { chart: IChartApi }).chart ?? null;
+    this._unsubscribeDisplay = useStore.subscribe((s, prev) => {
+      if (s.sizeDisplay !== prev.sizeDisplay) this._requestUpdate?.();
+    });
   }
 
   detached(): void {
+    this._unsubscribeDisplay?.();
     this._coordinator?.unregisterAxisLabel(this._coordinatorId);
     this._coordinator = null;
     this._removeListeners();
@@ -830,6 +841,9 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
     const tsWidth = this._chart.timeScale().width();
     const plotWidth = tsWidth || (this._chartEl?.clientWidth ?? 0) - psWidth;
 
+    for (const cell of Object.values(this._cells)) {
+      if (cell.liveText) cell.text = cell.liveText(this._price);
+    }
     this._cellRects = (yCoord === null) ? [] : this._computeCellRects(yCoord, plotWidth);
 
     this._lineView.update(yCoord, plotWidth, this._lineColor, this._lineWidth, this._lineStyle, this._pendingShown);

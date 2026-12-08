@@ -6,6 +6,7 @@ import { OrderType, OrderSide, OrderStatus } from '../../../types/enums';
 import { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 import { isBracketLegPrice } from '../../../utils/bracketUtils';
 import { BUY_COLOR, SELL_COLOR, LABEL_BG, CLOSE_BG, LABEL_TEXT, contrastText } from './labelUtils';
+import { sizeCell } from './sizeCell';
 import type { ChartRefs } from './types';
 
 /**
@@ -69,7 +70,7 @@ export function usePendingOrderLines(refs: ChartRefs, contract: Contract | null,
         cellOrder: ['pnl', 'size', 'close'],
         cells: {
           pnl: { text: `${isBuy ? 'Buy' : 'Sell'} ${isStop ? 'Stop' : 'Limit'}`, bg: labelBg, color: contrastText(labelBg) },
-          size: { text: String(p.size), bg: sideColor, color: contrastText(sideColor) },
+          size: { ...sizeCell(contract, p.size), text: String(p.size), bg: sideColor, color: contrastText(sideColor) },
           close: { text: '✕', bg: CLOSE_BG, color: LABEL_TEXT },
         },
         labelPosition: 'right',

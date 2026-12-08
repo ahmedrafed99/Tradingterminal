@@ -302,6 +302,7 @@ Fix: `onHandleHover` in `useChartDrawings` sets a shared `refs.labelHovered` fla
 - Real-time P&L (green/red), contract size, X to close position (market order)
 - **P&L text color** uses `contrastText(bg)` — white on red (loss), dark on green (profit)
 - **Click P&L cell** to toggle between `$` and `pts` display (`pnlMode` store state, shared with order panel position section). In `pts` mode the value is rounded to the nearest tick via `roundToTick()` — no floating-point drift on multi-contract positions
+- **Click the quantity cell** (coins and lots) to switch every chart label between quantity and its value in the account's currency (`sizeDisplay`, remembered). The position is valued at the last price, order / bracket lines at their own price. Futures contracts have no switch and no hover highlight (`hooks/sizeCell.ts`)
 - Drag-to-create: mousedown on position label starts a drag — dragging in the loss direction creates a stop order (full position size), dragging in the profit direction creates a limit TP order (1 contract per drag)
 
 ### Order labels

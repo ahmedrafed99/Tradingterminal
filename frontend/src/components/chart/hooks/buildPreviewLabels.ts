@@ -9,6 +9,7 @@ import { resolvePreviewConfig, fitTpsToOrderSize } from './resolvePreviewConfig'
 import { buildNativeBracketParams, buildNativeSLOnly } from '../../../types/bracket';
 import type { ChartRefs } from './types';
 import { LABEL_TEXT, LABEL_BG, BUY_COLOR, SELL_COLOR, SELL_TEXT, BUY_TEXT, CLOSE_BG } from './labelUtils';
+import { sizeCell } from './sizeCell';
 import { COLOR_LINE_BUY, COLOR_LINE_SELL } from '../../../constants/colors';
 import { getSchedule } from '../../../utils/marketHours';
 import { currencySymbol } from '../../../utils/money';
@@ -125,7 +126,7 @@ export function buildPreviewLabels(
         onClick: onExecute,
       });
       primitive.setCell('size', {
-        text: String(previewTotalSize),
+        ...sizeCell(contract, previewTotalSize),
         bg: entrySideBg,
         color: entrySideText,
       });
@@ -192,7 +193,7 @@ export function buildPreviewLabels(
         : () => useStore.getState().setAdHocSlPoints(null);
 
       primitive.setCell('pnl', { text: pnlText, bg: SELL_COLOR, color: SELL_TEXT });
-      primitive.setCell('size', { text: String(displaySize), bg: SELL_COLOR, color: SELL_TEXT });
+      primitive.setCell('size', { ...sizeCell(contract, displaySize), bg: SELL_COLOR, color: SELL_TEXT });
       primitive.setCell('close', { text: '✕', bg: CLOSE_BG, color: LABEL_TEXT, onClick: onCancel });
       primitive.setCellOrder(['pnl', 'size', 'close']);
 
@@ -230,7 +231,7 @@ export function buildPreviewLabels(
         : () => useStore.getState().removeAdHocTp(role.index);
 
       primitive.setCell('pnl', { text: pnlText, bg: BUY_COLOR, color: BUY_TEXT });
-      primitive.setCell('size', { text: String(displaySize), bg: BUY_COLOR, color: BUY_TEXT });
+      primitive.setCell('size', { ...sizeCell(contract, displaySize), bg: BUY_COLOR, color: BUY_TEXT });
       primitive.setCell('close', { text: '✕', bg: CLOSE_BG, color: LABEL_TEXT, onClick: onCancel });
       primitive.setCellOrder(['pnl', 'size', 'close']);
 

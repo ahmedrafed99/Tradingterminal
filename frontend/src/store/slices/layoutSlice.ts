@@ -20,12 +20,15 @@ export interface UiState {
   /** When true, MLL pill shows distance-to-MLL (`balance - maximumLoss`) instead of the absolute floor. */
   mllShowDistance: boolean;
   pnlMode: '$' | 'points';
+  /** What chart labels show for a size: the quantity, or what it is worth. */
+  sizeDisplay: 'quantity' | 'value';
   setHideAccountName: (v: boolean) => void;
   setHideBalance: (v: boolean) => void;
   setHideRpnl: (v: boolean) => void;
   setHideUpnl: (v: boolean) => void;
   setMllShowDistance: (v: boolean) => void;
   setPnlMode: (v: '$' | 'points') => void;
+  setSizeDisplay: (v: 'quantity' | 'value') => void;
   copyEnabled: boolean;
   copyMasterAccountId: string | null;
   copyFollowerIds: string[];
@@ -164,12 +167,14 @@ export const createLayoutSlice = (set: Set): LayoutSlice => ({
   hideUpnl: false,
   mllShowDistance: false,
   pnlMode: '$' as '$' | 'points',
+  sizeDisplay: 'quantity' as 'quantity' | 'value',
   setHideAccountName: (hideAccountName) => set({ hideAccountName }),
   setHideBalance: (hideBalance) => set({ hideBalance }),
   setHideRpnl: (hideRpnl) => set({ hideRpnl }),
   setHideUpnl: (hideUpnl) => set({ hideUpnl }),
   setMllShowDistance: (mllShowDistance) => set({ mllShowDistance }),
   setPnlMode: (pnlMode) => set({ pnlMode }),
+  setSizeDisplay: (sizeDisplay) => set({ sizeDisplay }),
   copyEnabled: false,
   copyMasterAccountId: null as string | null,
   copyFollowerIds: [] as string[],

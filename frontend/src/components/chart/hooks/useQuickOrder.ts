@@ -14,6 +14,7 @@ import { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 import { QuickOrderPrimitive } from '../primitives/QuickOrderPrimitive';
 import type { ChartRefs } from './types';
 import { BUY_COLOR, SELL_COLOR, SELL_TEXT, BUY_TEXT } from './labelUtils';
+import { sizeCell } from './sizeCell';
 import { currencySymbol } from '../../../utils/money';
 import { AMOUNT_STEP, amountForSize, amountProblem, atLimitPrice, isAmountSized } from '../../../utils/amountSizing';
 
@@ -123,7 +124,7 @@ export function useQuickOrder(
           cellOrder: ['pnl', 'size'],
           cells: {
             pnl:  { text: `-${currencySymbol()}${Math.abs(slPnl).toFixed(2)}`, bg: SELL_COLOR, color: SELL_TEXT },
-            size: { text: String(st.orderSize), bg: SELL_COLOR, color: SELL_TEXT },
+            size: { ...sizeCell(contract, st.orderSize), text: String(st.orderSize), bg: SELL_COLOR, color: SELL_TEXT },
           },
         });
         series!.attachPrimitive(slLine);
@@ -142,7 +143,7 @@ export function useQuickOrder(
           cellOrder: ['pnl', 'size'],
           cells: {
             pnl:  { text: `+${currencySymbol()}${Math.abs(tpPnl).toFixed(2)}`, bg: BUY_COLOR, color: BUY_TEXT },
-            size: { text: String(tp.size), bg: BUY_COLOR, color: BUY_TEXT },
+            size: { ...sizeCell(contract, tp.size), text: String(tp.size), bg: BUY_COLOR, color: BUY_TEXT },
           },
         });
         series!.attachPrimitive(tpLine);

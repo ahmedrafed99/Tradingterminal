@@ -8,6 +8,7 @@ import { markAsManualClose } from '../../../services/manualCloseTracker';
 import { showToast, errorMessage } from '../../../utils/toast';
 import type { ChartRefs } from './types';
 import { LABEL_TEXT, BUY_COLOR, SELL_COLOR, CLOSE_BG, contrastText } from './labelUtils';
+import { sizeCell } from './sizeCell';
 import { currencySymbol } from '../../../utils/money';
 
 interface Position {
@@ -90,7 +91,7 @@ export function buildPositionLabel(
   }
 
   posPrimitive.setCell('pnl', { text: initText, bg: initBg, color: contrastText(initBg), onClick: togglePnlMode, minWidthText: initMinWidthText });
-  posPrimitive.setCell('size', { text: String(pos.size), bg: sideBg, color: contrastText(sideBg) });
+  posPrimitive.setCell('size', { ...sizeCell(contract, pos.size, () => useStore.getState().lastPrice), bg: sideBg, color: contrastText(sideBg) });
   posPrimitive.setCell('close', { text: '✕', bg: CLOSE_BG, color: LABEL_TEXT, onClick: handleClose });
   posPrimitive.setCellOrder(['pnl', 'size', 'close']);
 

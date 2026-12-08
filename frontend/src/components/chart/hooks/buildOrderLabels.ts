@@ -7,6 +7,7 @@ import { calcPnl, roundToTick } from '../../../utils/instrument';
 import { showToast, errorMessage } from '../../../utils/toast';
 import type { ChartRefs } from './types';
 import { LABEL_TEXT, LABEL_BG, CLOSE_BG, BUY_COLOR, SELL_COLOR, SELL_TEXT, BUY_TEXT, contrastText, classifyOrderLine } from './labelUtils';
+import { sizeCell } from './sizeCell';
 import { COLOR_ACCENT, COLOR_TEXT_BRIGHT, COLOR_TRAIL_HOVER } from '../../../constants/colors';
 import { isBracketLegPrice } from '../../../utils/bracketUtils';
 import { currencySymbol } from '../../../utils/money';
@@ -405,7 +406,7 @@ export function buildOrderLabels(
 
       const sizeTextColor = contrastText(cls.sizeBg);
       primitive.setCell('size', {
-        text: String(oSize),
+        ...sizeCell(contract, oSize),
         bg: cls.sizeBg,
         color: sizeTextColor,
         leftText: showZones ? '−' : undefined,
@@ -417,7 +418,7 @@ export function buildOrderLabels(
       });
     } else {
       primitive.setCell('size', {
-        text: String(oSize),
+        ...sizeCell(contract, oSize),
         bg: cls.sizeBg,
         color: contrastText(cls.sizeBg),
         leftText: undefined,
@@ -518,7 +519,7 @@ export function buildOrderLabels(
     const phantomMeta = meta;
     const pnlTextColor = isSl ? SELL_TEXT : BUY_TEXT;
     primitive.setCell('pnl', { text: pnlText, bg: pnlBg, color: pnlTextColor });
-    primitive.setCell('size', { text: String(phantomSize), bg: pnlBg, color: pnlTextColor });
+    primitive.setCell('size', { ...sizeCell(contract, phantomSize), bg: pnlBg, color: pnlTextColor });
     primitive.setCell('close', {
       text: '✕',
       bg: CLOSE_BG,

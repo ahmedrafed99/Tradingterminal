@@ -8,6 +8,7 @@ import { conditionService } from '../../../services/conditionService';
 import type { CreateConditionInput } from '../../../services/conditionService';
 import { PriceLevelPrimitive } from '../primitives/PriceLevelPrimitive';
 import type { ChartRefs } from './types';
+import { sizeCell } from './sizeCell';
 import { showToast, errorMessage } from '../../../utils/toast';
 import { blockNewSetup } from '../../../utils/tradingSwitch';
 import {
@@ -162,7 +163,7 @@ export function useConditionPreview(
         cells: {
           side:  { text: sideLabel, bg: LABEL_BG, color: LABEL_TEXT,
                    ...(preview.isMarket ? { hoverBg: '#b0afb1', onClick: () => flipDirection() } : {}) },
-          size:  { text: String(preview.size), bg: sideBg, color: LABEL_TEXT,
+          size:  { ...sizeCell(contract, preview.size), text: String(preview.size), bg: sideBg, color: LABEL_TEXT,
                    leftText: '−', leftColor: minusDisabled ? 'transparent' : LABEL_TEXT,
                    leftClick: () => decrementSize(),
                    rightText: '+', rightColor: plusDisabled ? 'transparent' : LABEL_TEXT,
@@ -228,7 +229,7 @@ export function useConditionPreview(
         cellOrder: ['pnl', 'size', 'close'],
         cells: {
           pnl:   { text: pnlTxt, bg: CLR_SL, color: LABEL_TEXT },
-          size:  { text: String(preview.size), bg: CLR_SL, color: LABEL_TEXT,
+          size:  { ...sizeCell(contract, preview.size), text: String(preview.size), bg: CLR_SL, color: LABEL_TEXT,
                    leftText: '−', leftColor: minusDisabled ? 'transparent' : LABEL_TEXT,
                    leftClick: () => decrementSize(),
                    rightText: '+', rightColor: LABEL_TEXT,
@@ -289,7 +290,7 @@ export function useConditionPreview(
         cellOrder: ['pnl', 'size', 'close'],
         cells: {
           pnl:   { text: pnlTxt, bg: CLR_TP, color: LABEL_TEXT },
-          size:  { text: String(tpSize), bg: CLR_TP, color: LABEL_TEXT,
+          size:  { ...sizeCell(contract, tpSize), text: String(tpSize), bg: CLR_TP, color: LABEL_TEXT,
                    ...(tpShowZones ? {
                      leftText: '−', leftColor: tpMinusDisabled ? 'transparent' : LABEL_TEXT,
                      leftClick: () => decrementTpSize(entry),
@@ -372,7 +373,7 @@ export function useConditionPreview(
       const pnl = formatTpPnl(preview.orderPrice, entry.price, entry.size, preview.isAbove, contract!);
       entry.line.setCell('pnl', { text: pnl });
       entry.line.setCell('size', {
-        text: String(entry.size),
+        ...sizeCell(contract, entry.size),
         leftColor: entry.size <= 1 ? 'transparent' : LABEL_TEXT,
       });
       syncTpZones(preview);
@@ -388,7 +389,7 @@ export function useConditionPreview(
       const pnl = formatTpPnl(preview.orderPrice, entry.price, entry.size, preview.isAbove, contract!);
       entry.line.setCell('pnl', { text: pnl });
       entry.line.setCell('size', {
-        text: String(entry.size),
+        ...sizeCell(contract, entry.size),
         leftColor: entry.size <= 1 ? 'transparent' : LABEL_TEXT,
       });
       syncTpZones(preview);
@@ -402,7 +403,7 @@ export function useConditionPreview(
         const minusDisabled = preview.size <= 1 || preview.size <= totalTpSize;
         preview.slLine.setCell('pnl', { text: pnl });
         preview.slLine.setCell('size', {
-          text: String(preview.size),
+          ...sizeCell(contract, preview.size),
           leftColor: minusDisabled ? 'transparent' : LABEL_TEXT,
         });
       }

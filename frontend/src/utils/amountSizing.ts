@@ -32,7 +32,7 @@ export const isAmountSized = (s: Pick<SizeState, 'sizeUnit' | 'orderContract'>) 
 const orderPrice = (s: SizeState) => (s.orderType === 'limit' ? s.limitPrice : s.lastPrice);
 
 /** Value of one coin / one lot at a price, in the account's currency. */
-const valueOfOne = (contract: Contract, price: number) => (price * contract.tickValue) / contract.tickSize;
+export const valueOfOne = (contract: Contract, price: number) => (price * contract.tickValue) / contract.tickSize;
 
 /** What a size is worth now (2 decimals), or null without a price. */
 export function amountForSize(s: SizeState, size: number): number | null {

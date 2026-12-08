@@ -10,6 +10,7 @@ import { showToast, errorMessage } from '../../../utils/toast';
 import type { ArmedDragState } from './conditionLineTypes';
 import { CLR_ABOVE, CLR_BELOW, CLR_BUY, CLR_SELL, CLR_ARM_ABOVE, CLR_ARM_BELOW, CLR_SL, CLR_TP } from './conditionLineTypes';
 import { LABEL_BG, LABEL_TEXT, CLOSE_BG, formatSlPnl, formatTpPnl } from './labelUtils';
+import { sizeCell } from './sizeCell';
 import { snapToTickSize } from '../barUtils';
 
 const CLOSE_BG_HOVER = '#c0392b';
@@ -122,7 +123,7 @@ export function useArmedConditionLines(
           cellOrder: ['side', 'size', 'close'],
           cells: {
             side:  { text: sideLabel, bg: LABEL_BG, color: LABEL_TEXT },
-            size:  { text: String(cond.orderSize), bg: sideBg, color: LABEL_TEXT },
+            size:  { ...sizeCell(contract, cond.orderSize), text: String(cond.orderSize), bg: sideBg, color: LABEL_TEXT },
             close: { text: '✕', bg: CLOSE_BG, color: LABEL_TEXT,
                      hoverBg: CLOSE_BG_HOVER,
                      onClick: () => {
@@ -154,8 +155,9 @@ export function useArmedConditionLines(
           cells: {
             side:  { text: sideLabel, bg: LABEL_BG, color: LABEL_TEXT,
                      onClick: () => useStore.getState().openConditionModal(condId) },
-            size:  { text: String(cond.orderSize), bg: sideBg, color: LABEL_TEXT,
-                     onClick: () => useStore.getState().openConditionModal(condId) },
+            size:  { bg: sideBg, color: LABEL_TEXT,
+                     onClick: () => useStore.getState().openConditionModal(condId),
+                     ...sizeCell(contract, cond.orderSize) },
             close: { text: '✕', bg: CLOSE_BG, color: LABEL_TEXT,
                      hoverBg: CLOSE_BG_HOVER,
                      onClick: () => {
@@ -210,7 +212,7 @@ export function useArmedConditionLines(
             cellOrder: ['pnl', 'size', 'close'],
             cells: {
               pnl:   { text: pnlText, bg: CLR_SL, color: LABEL_TEXT },
-              size:  { text: String(cond.orderSize), bg: CLR_SL, color: LABEL_TEXT },
+              size:  { ...sizeCell(contract, cond.orderSize), text: String(cond.orderSize), bg: CLR_SL, color: LABEL_TEXT },
               close: { text: '✕', bg: CLOSE_BG, color: LABEL_TEXT,
                        hoverBg: CLOSE_BG_HOVER,
                        onClick: () => {
@@ -279,7 +281,7 @@ export function useArmedConditionLines(
             cellOrder: ['pnl', 'size', 'close'],
             cells: {
               pnl:   { text: pnlText, bg: CLR_TP, color: LABEL_TEXT },
-              size:  { text: String(tpSize), bg: CLR_TP, color: LABEL_TEXT },
+              size:  { ...sizeCell(contract, tpSize), text: String(tpSize), bg: CLR_TP, color: LABEL_TEXT },
               close: { text: '✕', bg: CLOSE_BG, color: LABEL_TEXT,
                        hoverBg: CLOSE_BG_HOVER,
                        onClick: () => {

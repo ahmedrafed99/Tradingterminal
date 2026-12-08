@@ -63,6 +63,7 @@ function getPersistedState() {
     hideRpnl: store.hideRpnl,
     hideUpnl: store.hideUpnl,
     pnlMode: store.pnlMode,
+    sizeDisplay: store.sizeDisplay,
   };
 }
 
