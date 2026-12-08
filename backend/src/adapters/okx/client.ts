@@ -83,6 +83,7 @@ export function createClient(state: OkxState) {
   }
 
   return {
+    hasKey: () => !!state.apiKey,
     /** Public data, no key needed. */
     public: <T>(path: string, query?: Record<string, string | undefined>) =>
       request<T>('GET', path, { query, signed: false }),

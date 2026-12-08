@@ -1,5 +1,7 @@
 import type { Request, Response, RequestHandler } from 'express';
-import { isConnected, getAdapter, getAdapterForAccount, getAdapterByExchange, getAdapterForContract } from '../adapters/registry';
+import { isConnected, getAdapter, getAdapterForAccount, getAdapterByExchange, getAdapterForContract, findConnection } from '../adapters/registry';
+import { publicAdapter, publicAdapterForContract } from '../adapters/publicData';
+import type { ExchangeAdapter } from '../adapters/types';
 import { userIdOf } from '../identity/session';
 
 /**
@@ -24,6 +26,34 @@ export function resolveAdapter(req: Request) {
   return getAdapter(userId);
 }
 
+function sendFailure(res: Response, err: unknown): void {
+  const msg = err instanceof Error ? err.message : 'Unknown error';
+  console.error('[withConnection]', msg);
+  res.status(502).json({ success: false, errorMessage: msg });
+}
+
+/**
+ * For market data routes: an exchange that publishes its prices answers with or without a login
+ * (the user's own connection first). Other brokers need one, as in `withConnection`.
+ */
+export function withMarketData(
+  handler: (adapter: ExchangeAdapter, req: Request, res: Response) => Promise<void>,
+): RequestHandler {
+  const needsLogin = withConnection((req, res) => handler(resolveAdapter(req), req, res));
+  return async (req, res, next) => {
+    const exchange = (req.query['exchange'] ?? req.body?.exchange) as string | undefined;
+    const contractId = (req.body?.contractId ?? req.params?.['id']) as string | undefined;
+    const open = exchange ? publicAdapter(exchange)
+      : contractId ? publicAdapterForContract(String(contractId)) : null;
+    if (!open) { needsLogin(req, res, next); return; }
+    try {
+      await handler(findConnection(userIdOf(req), open.name) ?? open, req, res);
+    } catch (err) {
+      sendFailure(res, err);
+    }
+  };
+}
+
 /**
  * Middleware wrapper that checks the signed-in user has a broker connection and
  * provides consistent error handling for route handlers. Must run behind `requireUser`.
@@ -39,9 +69,7 @@ export function withConnection(
     try {
       await handler(req, res);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Unknown error';
-      console.error('[withConnection]', msg);
-      res.status(502).json({ success: false, errorMessage: msg });
+      sendFailure(res, err);
     }
   };
 }

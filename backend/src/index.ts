@@ -36,6 +36,7 @@ import liveStrategyRoutes from './routes/liveStrategyRoutes';
 import * as liveStrategyManager from './services/liveStrategyManager';
 import WebSocket from 'ws';
 import { realtimeService } from './services/realtimeService';
+import { publicAdapter } from './adapters/publicData';
 import * as conditionEngine from './services/conditionEngine';
 import * as alertEngine from './services/alertEngine';
 import * as databaseService from './services/databaseService';
@@ -258,7 +259,9 @@ server.on('upgrade', (req, socket, head) => {
   const { pathname, searchParams } = new URL(url, 'http://localhost');
   const broker = BROKER_SOCKETS.get(pathname);
   if (broker) {
-    const connection = findConnection(userId, broker, searchParams.get('account') ?? undefined);
+    const account = searchParams.get('account') ?? undefined;
+    // Prices of a public exchange need no login; account events always do
+    const connection = findConnection(userId, broker, account) ?? (account ? null : publicAdapter(broker));
     if (!connection) return reject(socket, '401 Unauthorized');
     const { realtime } = connection;
     if (realtime?.handleUpgrade) {

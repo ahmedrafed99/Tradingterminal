@@ -2,7 +2,7 @@
  * A chart follows its own broker's connection, and failed connections are retried.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { brokerLink, selectedLink, isDown, whileLoading } from '../utils/brokerLink';
+import { brokerLink, selectedLink, isDown, blocksChart, canBrowse, whileLoading } from '../utils/brokerLink';
 import { startAutoReconnect, RETRY_DELAYS_MS } from '../hooks/useAutoReconnect';
 import { reconnect } from '../services/reconnect';
 import { useStore } from '../store/useStore';
@@ -38,6 +38,19 @@ describe('broker link', () => {
     const missing = brokerLink([], contract('OKX.DEMO.ETH'))!;
     expect(isDown(whileLoading(missing, false))).toBe(false);
     expect(isDown(whileLoading(missing, true))).toBe(true);
+  });
+
+  it('keeps the chart of an exchange with public prices when its broker is down', () => {
+    expect(blocksChart(brokerLink([], contract('OKX.DEMO.ETH')))).toBe(false);
+    expect(blocksChart(brokerLink([], contract('HL.TEST.BTC')))).toBe(false);
+    expect(blocksChart(brokerLink([], contract('CT.1.EURUSD')))).toBe(true);
+    expect(blocksChart(brokerLink([], contract('CON.F.US.ENQ.U26')))).toBe(true);
+  });
+
+  it('lists the symbols of a public exchange without a login', () => {
+    expect(canBrowse(brokerLink([], contract('OKX.ETH'))!.broker, false)).toBe(true);
+    expect(canBrowse(brokerLink([], contract('CT.1.EURUSD'))!.broker, false)).toBe(false);
+    expect(canBrowse(brokerLink([], contract('CT.1.EURUSD'))!.broker, true)).toBe(true);
   });
 
   it('shows the top bar the selected broker, not another one that failed', () => {

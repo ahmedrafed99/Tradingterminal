@@ -43,6 +43,8 @@ export interface BrokerInfo {
   contractPrefix?: string;
   /** Several accounts can be connected at once, each with its own key. */
   multipleConnections?: boolean;
+  /** Prices can be viewed without a login (server: adapters/publicData). */
+  publicData?: boolean;
   /** Path of this broker's own live-data socket. */
   socketPath?: string;
   /** The broker's testnet, a connection of its own (by broker id). */
@@ -70,6 +72,7 @@ const HYPERLIQUID: BrokerInfo = {
   category: { id: 'hyperliquid', label: 'Hyperliquid' },
   contractPrefix: 'HL.',
   socketPath: '/ws/hl',
+  publicData: true,
   multipleConnections: true,
   testnetId: HYPERLIQUID_TESTNET_ID,
   trailingStops: false,
@@ -95,6 +98,7 @@ const OKX: BrokerInfo = {
   category: { id: 'okx', label: 'OKX' },
   contractPrefix: 'OKX.',
   socketPath: '/ws/okx',
+  publicData: true,
   multipleConnections: true,
   testnetId: OKX_DEMO_ID,
   testnetName: 'Demo',

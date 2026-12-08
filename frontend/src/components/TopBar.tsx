@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import { brokerForContract, brokerIdOf, getBroker, groupByBroker } from '../constants/brokers';
 import { selectActiveContract } from '../store/chartSelectors';
 import { followedContract } from '../utils/accountFollow';
+import { isComingBack } from '../utils/brokerLink';
 import { selectAccount } from '../services/selectAccount';
 import { useOpenElsewhere } from '../hooks/useOpenElsewhere';
 import { Toggle } from './shared/Toggle';
@@ -10,6 +11,10 @@ import { BrokerHeading } from './shared/BrokerHeading';
 import { SymbolLogo } from './shared/SymbolLogo';
 import { TestnetTag } from './shared/TestnetTag';
 import { ConnectionStatus } from './ConnectionStatus';
+import { Button } from './shared/Button';
+import { useMissingBroker } from '../hooks/useMissingBroker';
+import { reconnect } from '../services/reconnect';
+import { openConnectionSettings } from '../utils/openConnectionSettings';
 import { LockoutButton } from './LockoutButton';
 import { useShallow } from 'zustand/react/shallow';
 import { ChevronDown } from './icons/ChevronDown';
@@ -139,9 +144,11 @@ export function TopBar() {
 
   // Clear accounts on disconnect (accounts are loaded by SettingsModal on connect
   // and by App on page refresh via getStatus + searchAccounts)
+  // A failing broker keeps its accounts, so the selected one is still there when it returns
+  const comingBack = useStore((s) => s.connections.some((c) => isComingBack(c.status)));
   useEffect(() => {
-    if (!connected) useStore.getState().setAccounts([]);
-  }, [connected]);
+    if (!connected && !comingBack) useStore.getState().setAccounts([]);
+  }, [connected, comingBack]);
 
 
   // Live balance updates via SignalR
@@ -158,6 +165,7 @@ export function TopBar() {
   // A testnet account shows its exchange's logo
   const activeBroker = activeAccount && groupByBroker([activeAccount])[0]?.broker;
   const privacyOn = hideAccountName;
+  const missingBroker = useMissingBroker();
   // No account on the chart's broker: the selector says which one is missing
   const chartContract = useStore((s) => followedContract(selectActiveContract(s), s.orderContract));
   const accountSwitches = useStore((s) => s.accountSwitches);
@@ -361,6 +369,15 @@ export function TopBar() {
           </div>
         ) : (
           <span className="text-xs text-(--color-text-dim)">No accounts</span>
+        )}
+        {missingBroker && (
+          <Button
+            variant="toolbar"
+            disabled={missingBroker.status === 'connecting'}
+            onClick={() => (missingBroker.connection ? reconnect(missingBroker.connection) : openConnectionSettings())}
+          >
+            {missingBroker.status === 'connecting' ? 'Connecting…' : `${missingBroker.connection ? 'Reconnect' : 'Connect'} ${missingBroker.broker.label}`}
+          </Button>
         )}
         {activeAccount && (
           <>

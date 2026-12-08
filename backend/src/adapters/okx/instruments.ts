@@ -53,7 +53,10 @@ export function createInstruments(client: OkxClient) {
   let cache: { at: number; list: Promise<Map<string, OkxInstrument>> } | null = null;
 
   async function load(): Promise<Map<string, OkxInstrument>> {
-    const all = await client.get<OkxInstrument[]>('/api/v5/account/instruments', { instType: 'SWAP' });
+    // Signed in: what this account may trade. Otherwise: everything listed, for viewing.
+    const all = client.hasKey()
+      ? await client.get<OkxInstrument[]>('/api/v5/account/instruments', { instType: 'SWAP' })
+      : await client.public<OkxInstrument[]>('/api/v5/public/instruments', { instType: 'SWAP' });
     // Linear contracts only: one contract is an amount of coin, so P&L = price move × size
     return new Map(all.filter((i) => i.ctType === 'linear' && i.state === 'live').map((i) => [i.instId, i]));
   }

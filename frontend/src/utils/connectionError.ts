@@ -19,7 +19,7 @@ const KNOWN: { match: RegExp; title: string; detail: (broker: string) => string 
     detail: (b) => `Check that your ${b} login is still valid.`,
   },
   {
-    match: /Network Error|ECONN|ETIMEDOUT|status code 50\d/i,
+    match: /Network Error|ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|could not be reached|timed out|socket hang up|status code 50\d/i,
     title: "Couldn't reach the server",
     detail: () => 'Check your internet connection and try again.',
   },

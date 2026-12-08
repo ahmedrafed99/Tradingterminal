@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../../store/useStore';
-import { connectedBrokers, isDown, type BrokerLink } from '../../utils/brokerLink';
+import { connectedBrokers, blocksChart, type BrokerLink } from '../../utils/brokerLink';
 import type { Contract } from '../../services/marketDataService';
 import { Button } from '../shared/Button';
 import { BrokerDownNotice } from '../shared/BrokerDownNotice';
@@ -60,7 +60,7 @@ export function ChartStatusOverlay({ chartIndex, contract, link, error, loading,
     document.body,
   );
 
-  if (isDown(link)) {
+  if (blocksChart(link)) {
     return (
       <>
         <Cover>

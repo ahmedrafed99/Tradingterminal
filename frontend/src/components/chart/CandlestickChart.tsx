@@ -26,7 +26,7 @@ import { useChartWidgets } from './hooks/useChartWidgets';
 import { useBacktestTradeMarkers } from './hooks/useBacktestTradeMarkers';
 import { useChartBars } from './hooks/useChartBars';
 import { ChartStatusOverlay } from './ChartStatusOverlay';
-import { isDown } from '../../utils/brokerLink';
+import { blocksChart } from '../../utils/brokerLink';
 import { useBarReplay } from './replay/useBarReplay';
 import { BarReplayOverlay } from './replay/BarReplayOverlay';
 import { useChartDrawings } from './hooks/useChartDrawings';
@@ -556,7 +556,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
           <div
             ref={ohlcRef}
             className="text-xs font-medium leading-tight overflow-hidden whitespace-nowrap min-w-0"
-            style={{ background: '#00000080', borderRadius: RADIUS.SM, padding: '1px 3px', visibility: isDown(link) ? 'hidden' : undefined }}
+            style={{ background: '#00000080', borderRadius: RADIUS.SM, padding: '1px 3px', visibility: blocksChart(link) ? 'hidden' : undefined }}
           />
           {loading && (
             <span className="flex items-center gap-[3px]">

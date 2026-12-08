@@ -6,6 +6,7 @@ import { listExchanges } from '../adapters/factory';
 import { buildAuthorizeUrl } from '../adapters/ctrader';
 import { connectBroker, disconnectBroker, renameConnection } from '../services/brokerConnections';
 import { userIdOf } from '../identity/session';
+import { connectionHealth } from '../services/connectionHealth';
 import { LoginError } from '../adapters/types';
 
 /**
@@ -105,6 +106,11 @@ router.get('/status', (req, res) => {
     // Legacy compat: include top-level fields from default adapter
     ...(defaultId ? getAdapter(userId, defaultId).auth.getStatus() : {}),
   });
+});
+
+// GET /auth/health — whether each live connection still answers
+router.get('/health', async (req, res) => {
+  res.json({ success: true, connections: await connectionHealth(userIdOf(req)) });
 });
 
 // GET /auth/exchanges — list available exchange types

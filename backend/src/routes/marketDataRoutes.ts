@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import axios from 'axios';
 import { validateBody, validateQuery } from '../validate';
-import { withConnection, resolveAdapter } from '../middleware/withConnection';
+import { withConnection, withMarketData, resolveAdapter } from '../middleware/withConnection';
 import { getBarsCached } from '../services/barCache';
 
 const router = Router();
@@ -53,8 +53,7 @@ type RetrieveBarsBody = z.infer<typeof RetrieveBarsSchema>;
 
 // POST /market/bars — served through the shared history cache (services/barCache).
 // On a cache miss the bars come from fetchStitchedBars below.
-router.post('/bars', validateBody(RetrieveBarsSchema), withConnection(async (req, res) => {
-  const adapter = resolveAdapter(req);
+router.post('/bars', validateBody(RetrieveBarsSchema), withMarketData(async (adapter, req, res) => {
   const body = req.body as RetrieveBarsBody;
   const bars = await getBarsCached({
     key: `broker:${adapter.name}:${body.live ? 'live' : 'sim'}:${body.contractId}|${body.unit}|${body.unitNumber}`,
@@ -141,9 +140,9 @@ const ContractSearchQuery = z.object({
   live: z.enum(['true', 'false']).optional().default('false'),
 });
 
-router.get('/contracts/search', validateQuery(ContractSearchQuery), withConnection(async (req, res) => {
+router.get('/contracts/search', validateQuery(ContractSearchQuery), withMarketData(async (adapter, req, res) => {
   const live = req.query['live'] === 'true';
-  const data = await resolveAdapter(req).marketData.searchContracts(
+  const data = await adapter.marketData.searchContracts(
     (req.query['q'] as string) ?? '',
     live,
     req.query['accountId'] as string | undefined,
@@ -159,9 +158,9 @@ router.get('/contracts/available', withConnection(async (req, res) => {
 }));
 
 // GET /market/contracts/:id?live=false
-router.get('/contracts/:id', withConnection(async (req, res) => {
+router.get('/contracts/:id', withMarketData(async (adapter, req, res) => {
   const live = req.query['live'] === 'true';
-  const data = await resolveAdapter(req).marketData.searchContractById(req.params.id, live);
+  const data = await adapter.marketData.searchContractById(String(req.params.id), live);
   res.json(data);
 }));
 

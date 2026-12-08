@@ -14,7 +14,9 @@ import { accountService } from './services/accountService';
 import { credentialService, type CredentialProfile } from './services/credentialService';
 import { connectSavedProfile } from './services/savedLogin';
 import { useAutoReconnect } from './hooks/useAutoReconnect';
-import { BROKERS, brokerIdOf, getBroker } from './constants/brokers';
+import { useConnectionHealth } from './hooks/useConnectionHealth';
+import { brokerLink, isComingBack } from './utils/brokerLink';
+import { BROKERS, brokerIdOf, getBroker, brokerOfContract } from './constants/brokers';
 import { marketDataService } from './services/marketDataService';
 import { realtimeService } from './services/realtimeService';
 import { useStore } from './store/useStore';
@@ -97,6 +99,9 @@ export default function App() {
 
   // Failed broker connections come back by themselves
   useAutoReconnect();
+
+  // A connection that stops working mid-session is marked as down
+  useConnectionHealth();
 
   // The selected account stays on the chart's broker
   useAccountFollowsChart();
@@ -230,6 +235,10 @@ export default function App() {
     const current = selectPane(useStore.getState(), 0).contract;
     // A remembered futures chart can't load without the broker — swap in the placeholder.
     if (current && isViewOnlyContract(current)) return;
+    // A signed-in user can still view exchanges that publish their prices
+    if (current && userId != null && brokerOfContract(String(current.id))?.publicData) return;
+    // A broker that is only failing keeps its chart, which says what is wrong
+    if (isComingBack(brokerLink(useStore.getState().connections, current)?.status)) return;
     marketDataService.getViewOnlyContract(DEFAULT_VIEW_ONLY_CONTRACT_ID).then((c) => {
       const state = useStore.getState();
       if (c && !state.connected) {
@@ -237,7 +246,7 @@ export default function App() {
         setDefaultChartContract(c, true);
       }
     });
-  }, [connected, connecting, settingsHydrated, startupDone]);
+  }, [connected, connecting, settingsHydrated, startupDone, userId]);
 
   // Without trading (guest, or a view-only chart) the chart gets the full width.
   const tradingVisible = useTradingAvailable();

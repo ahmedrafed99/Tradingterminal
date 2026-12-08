@@ -2,6 +2,7 @@ import { useState, useLayoutEffect, useRef, useCallback } from 'react';
 import { marketDataService, type Contract } from '../services/marketDataService';
 import { useStore } from '../store/useStore';
 import { PROJECTX_ID, brokerIdOf, getBroker } from '../constants/brokers';
+import { canBrowse } from '../utils/brokerLink';
 
 export interface InstrumentSearchResult {
   query: string;
@@ -16,7 +17,7 @@ export interface InstrumentSearchResult {
 }
 
 /**
- * Where to search. A broker's own symbols need a connection to it;
+ * Where to search. A broker's own symbols need a connection to it, unless it publishes them;
  * view-only searches public exchange listings and works for everyone.
  */
 export type InstrumentSearchScope =
@@ -44,6 +45,7 @@ export function useInstrumentSearch(scope: InstrumentSearchScope = FUTURES_SCOPE
   const connected = useStore((s) =>
     s.connections.some((c) => c.status === 'connected' && brokerIdOf(c) === broker),
   );
+  const browsable = canBrowse(getBroker(broker), connected);
   // Pins are futures symbols
   const pins = broker === PROJECTX_ID;
   const listOnEmpty = scope.kind === 'view-only' || !!getBroker(broker)?.listsOnEmptySearch;
@@ -83,7 +85,7 @@ export function useInstrumentSearch(scope: InstrumentSearchScope = FUTURES_SCOPE
   // (picks up new listings and delistings). View-only lists popular instruments even with an empty query.
   useLayoutEffect(() => {
     const trimmed = query.trim();
-    if (idle || (!viewOnly && (!connected || (!trimmed && !listOnEmpty)))) {
+    if (idle || (!viewOnly && (!browsable || (!trimmed && !listOnEmpty)))) {
       setResults([]);
       setSearching(false);
       return;
@@ -111,7 +113,7 @@ export function useInstrumentSearch(scope: InstrumentSearchScope = FUTURES_SCOPE
       }
     }, trimmed ? 300 : 0);
     return () => { cancelled = true; clearTimeout(debounceRef.current); };
-  }, [idle, viewOnly, broker, accountId, listOnEmpty, scopeMarket, scopeExchange, connected, query]);
+  }, [idle, viewOnly, broker, accountId, listOnEmpty, scopeMarket, scopeExchange, browsable, connected, query]);
 
   const isBookmarked = useCallback(
     (c: Contract) => pinnedInstruments.some((sym) => c.name.toUpperCase().startsWith(sym.toUpperCase())),

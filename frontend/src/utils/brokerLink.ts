@@ -30,6 +30,21 @@ export function isDown(link: BrokerLink | null): link is BrokerLink {
   return !!link && link.status !== 'connected' && link.status !== 'checking';
 }
 
+/** Symbols can be listed with a connection, or without one when the exchange publishes them. */
+export function canBrowse(broker: BrokerInfo | undefined, connected: boolean): boolean {
+  return connected || !!broker?.publicData;
+}
+
+/** A broker that is down hides the chart only when its prices need a login. */
+export function blocksChart(link: BrokerLink | null): link is BrokerLink {
+  return isDown(link) && !link.broker.publicData;
+}
+
+/** A saved login that is failing or signing in: what the user had on screen stays there. */
+export function isComingBack(status: LinkStatus | undefined): boolean {
+  return status === 'error' || status === 'connecting';
+}
+
 /** Until the logins are read, a broker not yet connected is unknown rather than missing. */
 export function whileLoading(link: BrokerLink, loaded: boolean): BrokerLink {
   return loaded || link.status === 'connected' ? link : { ...link, status: 'checking' };

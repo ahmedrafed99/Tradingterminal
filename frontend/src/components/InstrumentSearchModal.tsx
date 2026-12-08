@@ -13,7 +13,7 @@ import { RADIUS, SHADOW, Z } from '../constants/layout';
 import { SearchIcon } from './icons/SearchIcon';
 import { optionState, OPTION_SELECTED_BG, OPTION_HOVER } from '../constants/styles';
 import { PROJECTX_ID, CTRADER_ID, MAIN_BROKERS, getBroker, brokerOfContract, networksOf } from '../constants/brokers';
-import { linkOf } from '../utils/brokerLink';
+import { linkOf, canBrowse } from '../utils/brokerLink';
 import { BrokerDownNotice } from './shared/BrokerDownNotice';
 import { IS_DEMO } from '../adapters/demo/index';
 
@@ -91,11 +91,12 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
   const categoryMarket = currentCategory?.market ?? null;
   const mainBroker = getBroker(currentCategory?.broker ?? undefined);
   const connections = useStore((s) => s.connections);
-  // Every network of this tab's broker is offered; the ones not connected are greyed out
+  // Every network of this tab's broker is offered; ones that can't be listed are greyed out
   const networks = mainBroker ? networksOf(mainBroker) : [];
   const isUp = (b: { id: string }) => IS_DEMO || linkOf(connections, getBroker(b.id)!).status === 'connected';
   const broker = networks.find((b) => b.id === activeExchange) ?? networks.find(isUp) ?? mainBroker;
-  const brokerConnected = !!broker && isUp(broker);
+  // Public exchanges list their symbols without a login
+  const brokerConnected = !!broker && canBrowse(broker, isUp(broker));
   const isWatchlist = activeCategory === WATCHLIST;
 
   const watchlist = useStore((s) => selectActiveWatchlist(s).symbols);
@@ -220,7 +221,7 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
         <div className="flex items-center gap-1 flex-wrap" style={{ padding: '6px 20px 0' }}>
           {exchangeOptions.map((ex) => {
             const selected = broker ? ex.id === broker.id : ex.id === activeExchange;
-            const down = !categoryMarket && !isUp(ex);
+            const down = !categoryMarket && !canBrowse(getBroker(ex.id), isUp(ex));
             return (
               <button
                 key={ex.id || 'all'}

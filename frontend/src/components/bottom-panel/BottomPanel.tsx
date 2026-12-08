@@ -8,6 +8,8 @@ import { ConditionsTab } from './ConditionsTab';
 import { StrategiesTab } from './StrategiesTab';
 import { StatsPopover } from '../stats/StatsPopover';
 import { useIsAdmin } from '../../hooks/useIsAdmin';
+import { useMissingBroker } from '../../hooks/useMissingBroker';
+import { BrokerDownNotice } from '../shared/BrokerDownNotice';
 
 export function BottomPanel() {
   const savedTab = useStore((s) => s.bottomPanelTab);
@@ -18,10 +20,15 @@ export function BottomPanel() {
   const sessionTrades = useStore((s) => s.sessionTrades);
   const conditions = useStore((s) => s.conditions);
   const isAdmin = useIsAdmin();
+  const missingBroker = useMissingBroker();
+  const allAccounts = useStore((s) => s.positionsAccountFilter === 'all');
   // Right end of the tab bar, where the open tab puts its filters and actions
   const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
   // Strategies is admin-only; anyone else lands on Orders
   const tab = savedTab === 'strategies' && !isAdmin ? 'orders' : savedTab;
+
+  // Tabs about the selected account; "all accounts" positions don't depend on it
+  const needsLogin = !!missingBroker && (tab === 'orders' || tab === 'trades' || tab === 'stats' || (tab === 'positions' && !allAccounts));
 
   const positionsCount = positions.filter(
     (p) => p.size > 0 && p.accountId === activeAccountId,
@@ -56,9 +63,12 @@ export function BottomPanel() {
 
       {/* Content */}
       <div className="flex-1 min-h-0 overflow-auto border-t border-(--color-border) scrollbar-thin">
-        {tab === 'orders' && <OrdersTab />}
-        {tab === 'positions' && <PositionsTab toolbarSlot={toolbarSlot} />}
-        {(tab === 'trades' || tab === 'stats') && <TradesTab />}
+        {needsLogin && (
+          <BrokerDownNotice link={missingBroker!} hint={`Add your ${missingBroker!.broker.label} login to see your orders, positions and trades.`} />
+        )}
+        {!needsLogin && tab === 'orders' && <OrdersTab />}
+        {!needsLogin && tab === 'positions' && <PositionsTab toolbarSlot={toolbarSlot} />}
+        {!needsLogin && (tab === 'trades' || tab === 'stats') && <TradesTab />}
         {/* Keep ConditionsTab mounted (SSE connection alive) but hidden when inactive */}
         <div className={tab === 'conditions' ? undefined : 'hidden'}>
           <ConditionsTab />

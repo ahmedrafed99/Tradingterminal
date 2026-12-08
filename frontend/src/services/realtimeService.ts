@@ -70,7 +70,7 @@ export function releaseBrokerFeed(connectionId: string, brokerId: string): void 
   socket.disconnect().catch(() => {});
 }
 
-/** Reopens a broker's socket after it is connected again. */
+/** Reopens a broker's socket after it is connected again, or to keep viewing its prices. */
 export function resumeBrokerFeed(brokerId: string): void {
   brokerSockets[brokerId]?.resume();
 }

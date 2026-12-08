@@ -5,7 +5,7 @@ import { useStore } from '../../../store/useStore';
 import { realtimeService } from '../../../services/realtimeService';
 import { isViewOnlyContract } from '../../../utils/viewOnly';
 import { useBrokerLink } from '../../../hooks/useBrokerLink';
-import { isDown, type BrokerLink } from '../../../utils/brokerLink';
+import { blocksChart, type BrokerLink } from '../../../utils/brokerLink';
 import type { ChartRefs, ChartId } from './types';
 import type { BacktestConfig } from '../CandlestickChart';
 import { useHistoricalBars } from './useHistoricalBars';
@@ -24,7 +24,9 @@ export function useChartBars(
   const brokerConnected = useStore((s) => s.connected);
   // A broker instrument also needs its own broker, not just any connection.
   const link = useBrokerLink(backtestConfig ? null : contract);
-  const connected = (brokerConnected && (!link || link.status === 'connected')) || isViewOnlyContract(contract);
+  const connected = !!link?.broker.publicData
+    || (brokerConnected && (!link || link.status === 'connected'))
+    || isViewOnlyContract(contract);
 
   // Accumulated trade volume map for anchor-mode FRVP drawings (price → contracts traded).
   // Shared: written on historical load, updated per tick in realtime.
@@ -44,7 +46,7 @@ export function useChartBars(
 
   const { loading, error } = useHistoricalBars(refs, chartId, contract, timeframe, backtestConfig, connected, reconnectCount, tradeAnchorMapRef, ticksRemainingRef);
   // Another instrument's candles must not sit behind the "disconnected" message.
-  const brokerDown = isDown(link);
+  const brokerDown = blocksChart(link);
   useEffect(() => {
     if (!brokerDown) return;
     refs.series.current?.setData([]);

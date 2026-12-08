@@ -291,6 +291,7 @@ All routes call the active `ExchangeAdapter` via `getAdapter()` from the adapter
 | POST | /auth/connect | { exchange?, credentials?, userName?, apiKey?, baseUrl? } | Creates adapter via factory, connects, registers in registry |
 | POST | /auth/disconnect | { exchange? } | Disconnect specific exchange or all |
 | GET | /auth/status | — | Connected exchanges + status from each adapter |
+| GET | /auth/health | — | Whether each live connection still answers (`{ ok, reason }` per connection id) |
 | GET | /auth/exchanges | — | List available + connected exchange types |
 | POST | /auth/default | { exchange } | Set the default exchange for unqualified requests |
 
@@ -536,6 +537,10 @@ All REST endpoints use:
 
 ## When a broker is disconnected
 
+**A missing login stops trading, not viewing.** OKX and Hyperliquid publish their prices, so their charts (live, demo and testnet, each with its own prices) and symbol lists work for a signed-in user with no connection, and look like any other exchange's. Only the places that need a login say so: the order panel, the bottom panel's account tabs, and the account area of the top bar. Server: `adapters/publicData.ts`; app: `publicData` in `constants/brokers.ts`.
+
+The points below about the chart and symbol search being replaced apply to brokers whose prices need a login (TopstepX, cTrader).
+
 - Each broker instrument follows **its own** broker's connection, not just any connection.
 - Right after the app loads, nothing is called disconnected until the saved logins have been read.
 - The chart says which broker is down and why, with **Reconnect**, **Connection settings** and buttons for the brokers that are connected (each opens symbol search on its list). Its candles are cleared.
@@ -547,4 +552,10 @@ All REST endpoints use:
 - A chart whose history request fails shows **Try again**, with the raw error under "Technical details".
 - The server refuses an instrument whose broker is not connected instead of sending it to another broker.
 
-Not covered: a connection that stops working mid-session still counts as connected until a new sign-in attempt fails.
+### Noticing a connection that stops working
+
+- While the app is open it asks the server every 20 s (`GET /auth/health`) whether each connection still answers. Two failed checks in a row mark it disconnected (`hooks/useConnectionHealth.ts`, `services/connectionHealth.ts`).
+- A connection the server no longer holds (it restarted) is signed in again right away.
+- Messages appear only where that broker is in use (chart, selected account, order panel). Nothing pops up for a broker you aren't on.
+- A broker that is failing keeps its chart, order panel and accounts on screen, even when it is the only one.
+- Hyperliquid's account reads are public, so only losing reach is noticed there, not a revoked key.

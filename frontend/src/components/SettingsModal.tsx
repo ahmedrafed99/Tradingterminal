@@ -18,7 +18,7 @@ import { TradingTab } from './settings/TradingTab';
 import { Modal } from './shared/Modal';
 import { ConnectionList } from './settings/ConnectionList';
 import { AddConnectionPanel } from './settings/AddConnectionPanel';
-import { brokerIdOf } from '../constants/brokers';
+import { brokerIdOf, getBroker } from '../constants/brokers';
 import { Button } from './shared/Button';
 import { optionState } from '../constants/styles';
 
@@ -89,6 +89,7 @@ export function SettingsModal() {
         await realtimeService.disconnect().catch(() => {});
       }
       updateConnection(conn.id, { status: 'disconnected', errorMessage: undefined });
+      if (getBroker(brokerIdOf(conn))?.publicData) resumeBrokerFeed(brokerIdOf(conn));
     } catch {
       resumeBrokerFeed(brokerIdOf(conn));
       updateConnection(conn.id, { errorMessage: 'Could not disconnect' });

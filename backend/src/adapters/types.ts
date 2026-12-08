@@ -146,4 +146,6 @@ export interface ExchangeAdapter {
   ownsContract?(contractId: string): boolean;
   /** Brokers whose connection is one account: its id. They trade it whatever id a request names. */
   ownAccountId?(): string;
+  /** Brokers whose account listing hides failures: a request that fails when the connection is dead. */
+  ping?(): Promise<unknown>;
 }

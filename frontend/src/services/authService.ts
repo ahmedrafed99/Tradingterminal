@@ -72,6 +72,12 @@ export const authService = {
     return res.data;
   }),
 
+  /** Whether each connection the server holds still answers, by connection id. */
+  async health(): Promise<Record<string, { ok: boolean; reason?: string }>> {
+    const res = await api.get<{ connections: Record<string, { ok: boolean; reason?: string }> }>('/auth/health');
+    return res.data.connections ?? {};
+  },
+
   async listExchanges(): Promise<{ exchanges: string[]; connected: string[] }> {
     const res = await api.get<{ exchanges: string[]; connected: string[] }>('/auth/exchanges');
     return res.data;

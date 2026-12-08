@@ -5,6 +5,7 @@ import { createAccounts } from './accounts';
 import { createMarketData } from './marketData';
 import { createOrders, createPositions, createTrades } from './trading';
 import { createRealtime } from './realtime';
+import { PT } from './protocol';
 
 export { buildAuthorizeUrl } from './session';
 
@@ -21,5 +22,10 @@ export function createCTraderAdapter(): ExchangeAdapter {
     trades: createTrades(session),
     realtime: createRealtime(session),
     ownsContract: isCTraderContractId,
+    // Account listing carries on with a zero balance when a request fails
+    ping: async () => {
+      const [account] = session.accounts;
+      if (account) await session.request(account.id, PT.TRADER_REQ, {});
+    },
   };
 }
