@@ -63,7 +63,7 @@ export function SharedLayoutPrompt() {
       .getShared(token)
       .then((s) => setShared({ name: s.name, snapshot: upgradeSnapshot(s.snapshot, s.schemaVersion) }))
       .catch((err) => addToast({
-        kind: 'error', title: "Couldn't open the shared layout", detail: err instanceof Error ? err.message : String(err), duration: 6000,
+        kind: 'error', title: "Couldn't open the shared layout", detail: err instanceof Error ? err.message : String(err), duration: null,
       }));
   }, [token, loaded, signedIn, addToast]);
 

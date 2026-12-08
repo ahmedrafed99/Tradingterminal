@@ -26,7 +26,8 @@ import { NameModal } from '../shared/NameModal';
 import { isTyping } from '../../utils/dom';
 import { OpenLayoutModal } from './OpenLayoutModal';
 import { UnsavedChangesModal } from './UnsavedChangesModal';
-import { ShareLinkRow, useFlash } from './ShareLinkRow';
+import { ShareLinkRow } from './ShareLinkRow';
+import { useFlash } from '../../hooks/useFlash';
 
 const RECENT_COUNT = 5;
 

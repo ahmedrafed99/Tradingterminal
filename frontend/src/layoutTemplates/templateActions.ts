@@ -18,7 +18,7 @@ const get = () => useStore.getState();
 const signedIn = () => get().user !== null;
 
 function reportError(title: string, err: unknown) {
-  get().addToast({ kind: 'error', title, detail: err instanceof Error ? err.message : String(err), duration: 6000 });
+  get().addToast({ kind: 'error', title, detail: err instanceof Error ? err.message : String(err), duration: null });
 }
 
 function pushRemote(t: LayoutTemplate) {

@@ -1,11 +1,17 @@
 import { useStore } from '../store/useStore';
 
+/** Auto-close time per kind in ms. Errors stay until closed. */
 const DEFAULT_DURATIONS = {
-  error: 8000,
+  error: null,
   warning: 6000,
   success: 3000,
   info: 4000,
 } as const;
+
+/** What the toast's copy button puts on the clipboard. */
+export function toastText({ title, detail }: { title: string; detail?: string }): string {
+  return detail ? `${title}\n${detail}` : title;
+}
 
 /**
  * Show a toast notification from anywhere (React components or plain services).

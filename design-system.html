@@ -558,14 +558,22 @@
 
   /* ── Toast demo ── */
   .toast-demo {
+    position: relative; overflow: hidden;
     display: flex; align-items: center; gap: 10px;
-    padding: 10px 14px;
+    padding: 11px 12px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     border-radius: 8px;
     box-shadow: 0 4px 24px rgba(0,0,0,0.5);
     font-size: var(--font-size-md);
     max-width: 320px;
   }
-  .toast-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .toast-badge { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .toast-body { flex: 1; display: flex; flex-direction: column; }
+  .toast-body b { color: var(--color-text-bright); }
+  .toast-body span { color: var(--color-text-muted); }
+  .toast-actions { align-self: flex-start; color: var(--color-text); }
+  .toast-line { position: absolute; left: 0; bottom: 0; width: 65%; height: 2px; background: var(--c); opacity: 0.7; }
 
   /* ── Misc ── */
   .pill {
@@ -1084,19 +1092,24 @@
   <!-- ═══════════════════════════════ TOASTS ═══════════════════════════════ -->
   <section class="section" id="toasts">
     <div class="section-title">Toasts</div>
-    <div class="section-desc">Z-index <span class="inline-code">Z.TOAST (100)</span>. Shadow <span class="inline-code">SHADOW.XL</span>. Animated with <span class="inline-code">toast-in</span> / <span class="inline-code">toast-out</span>.</div>
+    <div class="section-desc">Show with <span class="inline-code">showToast(kind, title, detail)</span>. Status icon, copy and close buttons. A countdown line drains until auto-close and pauses on hover. Errors stay until closed (no line). Info is neutral grey. Z-index <span class="inline-code">Z.TOAST (100)</span>. Shadow <span class="inline-code">SHADOW.XL</span>. Animated with <span class="inline-code">toast-in</span> / <span class="inline-code">toast-out</span>.</div>
     <div style="display:flex; flex-direction:column; gap:8px; max-width:340px;">
-      <div class="toast-demo" style="background:var(--color-surface); border:1px solid var(--color-border);">
-        <div class="toast-dot" style="background:var(--color-buy)"></div>
-        <span style="color:var(--color-text);">Order filled: BUY 0.5 BTC @ 43,210</span>
+      <div class="toast-demo" style="--c:var(--color-buy)">
+        <span class="toast-badge">✓</span>
+        <div class="toast-body"><b>Condition armed</b><span>Close above 21,480.25</span></div>
+        <span class="toast-actions">⧉ ✕</span>
+        <i class="toast-line"></i>
       </div>
-      <div class="toast-demo" style="background:var(--color-surface); border:1px solid var(--color-border);">
-        <div class="toast-dot" style="background:var(--color-error)"></div>
-        <span style="color:var(--color-text);">Connection lost — reconnecting…</span>
+      <div class="toast-demo" style="--c:var(--color-warning)">
+        <span class="toast-badge">!</span>
+        <div class="toast-body"><b>Market closed</b><span>Orders cannot be placed.</span></div>
+        <span class="toast-actions">⧉ ✕</span>
+        <i class="toast-line"></i>
       </div>
-      <div class="toast-demo" style="background:var(--color-surface); border:1px solid var(--color-border);">
-        <div class="toast-dot" style="background:var(--color-warning)"></div>
-        <span style="color:var(--color-text);">Insufficient margin for order</span>
+      <div class="toast-demo" style="--c:var(--color-sell)">
+        <span class="toast-badge">✕</span>
+        <div class="toast-body"><b>Order placement failed</b><span>Not enough margin.</span></div>
+        <span class="toast-actions">⧉ ✕</span>
       </div>
     </div>
   </section>

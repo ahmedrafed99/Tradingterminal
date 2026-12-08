@@ -262,6 +262,22 @@
       "notes": "App users, not broker accounts (those are /accounts). Local mode: SQLite + dev email outbox (backend/log/emails, link also shown in the modal). Google button hidden until GOOGLE_CLIENT_ID is set in backend/.env. Session = httpOnly cookie tt_session. Two AccountMenu copies exist (toolbar + hidden top bar) — only one is visible at a time. See docs/shared/accounts/."
     },
     {
+      "name": "Toast",
+      "keywords": ["toast", "notification", "error message", "copy message", "countdown", "auto close", "dismiss"],
+      "files": [
+        "frontend/src/components/Toast.tsx",
+        "frontend/src/utils/toast.ts",
+        "frontend/src/store/slices/toastSlice.ts",
+        "frontend/src/hooks/useFlash.ts",
+        "frontend/src/index.css"
+      ],
+      "dependencies": [
+        "shared/Button",
+        "icons/CopyIcon, CheckIcon, XIcon"
+      ],
+      "notes": "Show with showToast(kind, title, detail). Errors stay until closed (duration null); others auto-close with a countdown line that pauses on hover. Copy button copies title + detail. Info is neutral grey. See docs/shared/frontend/."
+    },
+    {
       "name": "AlertNotifications",
       "keywords": ["price alert", "alert fired", "notification", "desktop notification", "permission", "toast", "sound", "chime", "alerts settings"],
       "files": [

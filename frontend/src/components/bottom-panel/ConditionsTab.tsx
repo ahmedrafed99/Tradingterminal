@@ -171,7 +171,7 @@ export function ConditionsTab() {
       },
       onFailed: (c) => {
         upsertCondition(c);
-        addToast({ kind: 'error', title: `Condition failed: ${c.errorMessage ?? 'Unknown'}`, duration: 8000 });
+        addToast({ kind: 'error', title: `Condition failed: ${c.errorMessage ?? 'Unknown'}`, duration: null });
       },
       onExpired: (c) => {
         upsertCondition(c);

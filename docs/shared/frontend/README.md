@@ -165,8 +165,18 @@ import { SECTION_LABEL } from '../../constants/styles';
 | `instrument` | `utils/instrument.ts` | `calcPnl()`, `pointsToPrice()`, `roundToTick()`, tick/point helpers | PositionDisplay, overlay hooks, chart trading, pendingBracket |
 | `cmeSession` | `utils/cmeSession.ts` | `getCmeSessionStart()`, `getDateRange()`, `DatePreset` type | App.tsx, TradesTab, DatePresetSelector |
 | `marketHours` | `utils/marketHours.ts` | `MarketType` (`'futures' \| 'crypto'`); `getSchedule(type?)` — returns `{ isOpen, getNextOpenLabel, getNextCloseLabel, getSessionInfo }` per market type; `useMarketStatus(type?)` — reactive hook returning `{ open, reopenLabel, closeLabel, session }` (skips timer for crypto); `SessionInfo` — progress, dayLabel, start/end labels, countdown text; `setHolidays(holidays)` — populates module-level holiday Set from API data; `isHolidayToday()` — returns holiday name + close time if today is a CME holiday; `getHolidayName(dateStr)` — lookup by date | ChartToolbar, BuySellButtons, MarketStatusBadge, useQuickOrder, buildPreviewLabels, useChartBars |
-| `toast` | `utils/toast.ts` | `showToast()`, `errorMessage()` | All components that show notifications |
+| `toast` | `utils/toast.ts` | `showToast()`, `errorMessage()`, `toastText()` | All components that show notifications |
 | `retry` | `utils/retry.ts` | Axios retry interceptor for cold-start handling | conditionService |
+
+---
+
+## Toasts (`components/Toast.tsx`)
+
+Bottom-right notifications, one status icon per kind.
+
+- **Closing:** success 3 s, info 4 s, warning 6 s. Errors stay until closed. A line along the bottom shows the time left; hovering pauses it.
+- **Copy button:** copies the title and the full message, even when the message is cut off on screen.
+- At most 10 are kept; the oldest drops first.
 
 ---
 
