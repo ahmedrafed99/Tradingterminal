@@ -86,7 +86,8 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
   // Remove button: on hover it covers the whole last cell (row bg, so the value underneath is hidden)
   const lastIndex = cells.length - 1;
   if (onRemove) cells[lastIndex] = (
-    <div key="last-cell" className="relative min-w-0">
+    // grid, not a plain block: the value would otherwise sit on a taller text line, lower than its neighbours
+    <div key="last-cell" className="relative grid min-w-0">
       {cells[lastIndex]}
       <Button
         variant="ghost"
