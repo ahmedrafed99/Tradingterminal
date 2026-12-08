@@ -18,7 +18,7 @@ no third-party SDK.
 | Part | How it works |
 |---|---|
 | Connect | Settings → Add Connection → Hyperliquid: network (Test / Live), optional label + API wallet private key. Any number of accounts can be connected, live and testnet: each wallet is its own connection (`hyperliquid:<wallet>`, `hyperliquid-testnet:<wallet>`); signing in to the same one again replaces it. With "Remember key" the server keeps each one encrypted; it is never sent back to the browser. |
-| Symbols | Symbol search → Hyperliquid tab, sorted by 24h volume; with both networks connected, a chip picks which. Each chart uses its symbol's network. |
+| Symbols | Symbol search → Perpetuals → Hyperliquid, sorted by 24h volume; with the testnet connected, the chip's arrow picks Live or Testnet. Without a login the Hyperliquid chip lists the view-only symbols. Each chart uses its symbol's network. |
 | Order size | In coins or in money (see below). The box starts at a round size worth at least $10.50 (e.g. 0.001 BTC); smallest step = `szDecimals`. |
 | SL / TP | From the panel, bracket presets and the chart. Distances are in dollars of price. One stop for the whole size. One or several targets; with several, each takes a percent of the order (set in the bracket preset, split equally if not set) and must be worth at least $10. Preset contract quantities and move-stop rules are ignored. |
 | Live updates | Orders, positions, fills, balance and quotes over `/ws/hl` (testnet: `/ws/hl-testnet`). |

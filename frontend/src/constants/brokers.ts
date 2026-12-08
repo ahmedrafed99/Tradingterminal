@@ -22,7 +22,7 @@ export interface BrokerInfo {
   defaultSymbol: string;
   /** Symbol search lists instruments before anything is typed. */
   listsOnEmptySearch: boolean;
-  /** Symbol search tab listing this broker's instruments. */
+  /** Instrument type this broker is listed under in symbol search (utils/symbolSearch). */
   category: { id: string; label: string };
   /**
    * When its markets are open (utils/marketHours). Instruments that carry their own weekly
@@ -69,7 +69,7 @@ const HYPERLIQUID: BrokerInfo = {
   login: 'wallet-key',
   defaultSymbol: 'BTC',
   listsOnEmptySearch: true,
-  category: { id: 'hyperliquid', label: 'Hyperliquid' },
+  category: { id: 'perpetuals', label: 'Perpetuals' },
   contractPrefix: 'HL.',
   socketPath: '/ws/hl',
   publicData: true,
@@ -95,7 +95,7 @@ const OKX: BrokerInfo = {
   loginHelp: 'Create an API key on OKX with Read and Trade permissions only, never Withdraw. A demo key is created inside Demo trading.',
   defaultSymbol: 'BTC',
   listsOnEmptySearch: true,
-  category: { id: 'okx', label: 'OKX' },
+  category: { id: 'perpetuals', label: 'Perpetuals' },
   contractPrefix: 'OKX.',
   socketPath: '/ws/okx',
   publicData: true,

@@ -8,35 +8,16 @@ import { useClickOutside } from '../hooks/useClickOutside';
 import { isViewOnlyContract } from '../utils/viewOnly';
 import { exchangeLogoUrl } from '../constants/viewOnly';
 import { SymbolLogo } from './shared/SymbolLogo';
+import { OverflowChips } from './shared/OverflowChips';
 import { InstrumentLogo } from './shared/InstrumentLogo';
 import { RADIUS, SHADOW, Z } from '../constants/layout';
 import { SearchIcon } from './icons/SearchIcon';
 import { optionState, OPTION_SELECTED_BG, OPTION_HOVER } from '../constants/styles';
-import { PROJECTX_ID, CTRADER_ID, MAIN_BROKERS, getBroker, brokerOfContract, networksOf } from '../constants/brokers';
+import { PROJECTX_ID, CTRADER_ID, getBroker, brokerOfContract, type BrokerInfo } from '../constants/brokers';
+import { INSTRUMENT_TYPES, WATCHLIST_TYPE, ALL_EXCHANGES, exchangeChips, listedBroker } from '../utils/symbolSearch';
 import { linkOf, canBrowse } from '../utils/brokerLink';
 import { BrokerDownNotice } from './shared/BrokerDownNotice';
 import { IS_DEMO } from '../adapters/demo/index';
-
-const WATCHLIST = 'watchlist';
-
-/** `market` set = view-only instruments from public exchange data; `broker` set = that broker's symbols. */
-interface Category {
-  id: string;
-  label: string;
-  market: 'perpetual' | 'spot' | null;
-  broker: string | null;
-  disabled: boolean;
-}
-
-const CATEGORIES: Category[] = [
-  { id: WATCHLIST,    label: 'Watchlist',  market: null,        broker: null,        disabled: false },
-  ...MAIN_BROKERS.map((b) => ({ ...b.category, market: null, broker: b.id, disabled: false })),
-  { id: 'perpetuals', label: 'Perpetuals', market: 'perpetual', broker: null,        disabled: false },
-  { id: 'spot',       label: 'Spot',       market: 'spot',      broker: null,        disabled: false },
-  { id: 'stocks',     label: 'Stocks',     market: null,        broker: null,        disabled: true },
-];
-
-const ALL_EXCHANGES = '';
 
 function StarIcon({ filled }: { filled: boolean }) {
   return filled ? (
@@ -62,7 +43,7 @@ interface Props {
   initialBroker?: string;
 }
 
-/** The "Symbol search" dialog: categories, exchange chips, search, results with watchlist stars. */
+/** The "Symbol search" dialog: instrument types, then their exchanges, search, results with watchlist stars. */
 export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchlistTab, initialBroker }: Props) {
   const contract = useStore(selectActiveContract);
   // A selected cTrader account narrows the CFD list to the symbols it can actually trade
@@ -86,29 +67,28 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
   const modalRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const categories = hideWatchlistTab ? CATEGORIES.filter((c) => c.id !== WATCHLIST) : CATEGORIES;
-  const currentCategory = CATEGORIES.find((c) => c.id === activeCategory);
-  const categoryMarket = currentCategory?.market ?? null;
-  const mainBroker = getBroker(currentCategory?.broker ?? undefined);
+  const types = hideWatchlistTab ? INSTRUMENT_TYPES.filter((t) => t.id !== WATCHLIST_TYPE) : INSTRUMENT_TYPES;
+  const currentType = INSTRUMENT_TYPES.find((t) => t.id === activeCategory)!;
+  const categoryMarket = currentType.market;
   const connections = useStore((s) => s.connections);
-  // Every network of this tab's broker is offered; ones that can't be listed are greyed out
-  const networks = mainBroker ? networksOf(mainBroker) : [];
-  const isUp = (b: { id: string }) => IS_DEMO || linkOf(connections, getBroker(b.id)!).status === 'connected';
-  const broker = networks.find((b) => b.id === activeExchange) ?? networks.find(isUp) ?? mainBroker;
+  const isLoggedIn = (b: BrokerInfo) => linkOf(connections, b).status === 'connected';
+  const isUp = (b: BrokerInfo) => IS_DEMO || isLoggedIn(b);
+  // Set when the picked exchange lists a broker's own symbols rather than public ones
+  const broker = listedBroker(currentType, activeExchange, categoryMarket ? isLoggedIn : isUp);
   // Public exchanges list their symbols without a login
   const brokerConnected = !!broker && canBrowse(broker, isUp(broker));
-  const isWatchlist = activeCategory === WATCHLIST;
+  const isWatchlist = activeCategory === WATCHLIST_TYPE;
 
   const watchlist = useStore((s) => selectActiveWatchlist(s).symbols);
   const toggleWatchlist = useStore((s) => s.toggleWatchlist);
 
-  // What to search: public exchange listings for Perpetuals/Spot, a broker for Futures/CFD, nothing for the watchlist.
+  // What to search: a broker's symbols, else public exchange listings, else (watchlist, broker down) nothing.
   const brokerId = broker?.id;
   const scope: InstrumentSearchScope = useMemo(
-    () => categoryMarket
-      ? { kind: 'view-only', market: categoryMarket, exchange: activeExchange || undefined }
-      : brokerId && brokerConnected
-        ? { kind: 'broker', broker: brokerId, accountId: brokerId === CTRADER_ID ? ctraderAccountId : undefined }
+    () => brokerId && brokerConnected
+      ? { kind: 'broker', broker: brokerId, accountId: brokerId === CTRADER_ID ? ctraderAccountId : undefined }
+      : categoryMarket
+        ? { kind: 'view-only', market: categoryMarket, exchange: activeExchange || undefined }
         : { kind: 'none' },
     [categoryMarket, brokerId, brokerConnected, activeExchange, ctraderAccountId],
   );
@@ -141,15 +121,8 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
     return () => { clearTimeout(t); window.removeEventListener('keydown', onKey); };
   }, [onClose]);
 
-  // Exchange chips: the broker for Futures/CFD; for Perpetuals/Spot, every exchange offering that market.
-  const exchangeOptions: Array<{ id: string; label: string; logo: string | null }> = categoryMarket
-    ? [
-        { id: ALL_EXCHANGES, label: 'All', logo: null },
-        ...viewOnlyExchanges
-          .filter((x) => x.markets.includes(categoryMarket))
-          .map((x) => ({ id: x.id, label: x.label, logo: exchangeLogoUrl(x.id) })),
-      ]
-    : networks.map((b) => ({ id: b.id, label: b.label, logo: b.logo }));
+  // A testnet is offered once connected (or while it is the one picked)
+  const exchangeOptions = exchangeChips(currentType, viewOnlyExchanges, (t) => t.id === activeExchange || isUp(t));
 
   return (
     <div
@@ -191,9 +164,9 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
 
       <hr style={{ border: 'none', borderTop: '1px solid var(--color-border)', margin: '0 5%' }} />
 
-      {/* Category filter row */}
+      {/* Instrument type row */}
       <div className="flex items-center gap-1" style={{ padding: '10px 20px 0' }}>
-        {categories.map((cat) => (
+        {types.map((cat) => (
           <button
             key={cat.id}
             onClick={() => {
@@ -217,24 +190,24 @@ export function InstrumentSearchModal({ onClose, onSelect, isActive, hideWatchli
       </div>
 
       {/* Exchange filter row */}
-      {!isWatchlist && (exchangeOptions.length > 1 || broker) ? (
-        <div className="flex items-center gap-1 flex-wrap" style={{ padding: '6px 20px 0' }}>
-          {exchangeOptions.map((ex) => {
-            const selected = broker ? ex.id === broker.id : ex.id === activeExchange;
-            const down = !categoryMarket && !canBrowse(getBroker(ex.id), isUp(ex));
-            return (
-              <button
-                key={ex.id || 'all'}
-                onClick={selected ? undefined : () => setActiveExchange(ex.id)}
-                title={down && !selected ? `${ex.label} is not connected` : undefined}
-                className={`text-xs font-medium transition-colors text-(--color-text) ${optionState(selected)}${down ? ' opacity-50 grayscale' : ''}`}
-                style={{ padding: '3px 10px', borderRadius: RADIUS.XL, border: 'none', cursor: selected ? 'default' : 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}
-              >
-                {ex.id !== ALL_EXCHANGES && <SymbolLogo src={ex.logo} label={ex.label} size={14} round={false} />}
-                {ex.label}
-              </button>
-            );
-          })}
+      {!isWatchlist && exchangeOptions.length > 0 ? (
+        <div style={{ padding: '6px 20px 0' }}>
+          <OverflowChips
+            key={activeCategory}
+            selectedId={categoryMarket ? activeExchange : broker?.id}
+            onSelect={setActiveExchange}
+            chips={exchangeOptions.map((ex) => {
+              const down = !categoryMarket && !canBrowse(getBroker(ex.id), isUp(getBroker(ex.id)!));
+              return {
+                id: ex.id,
+                label: ex.label,
+                variants: ex.variants,
+                icon: ex.id !== ALL_EXCHANGES && <SymbolLogo src={ex.logo} label={ex.label} size={14} round={false} />,
+                faded: down,
+                title: down ? `${ex.label} is not connected` : undefined,
+              };
+            })}
+          />
         </div>
       ) : null}
 
