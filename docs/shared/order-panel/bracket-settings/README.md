@@ -193,3 +193,9 @@ Errors shown as red pills, warnings (TP size sum) as yellow pills. Save disabled
 ## Runtime Execution
 
 Conditions are sent with the order and evaluated by the server's [bracket engine](../../bracket-engine/README.md), not by the broker.
+
+## Brackets bigger than the price
+
+A money or coin distance can exceed a cheap coin's whole price (a $1,000 stop on 1 SOL at $58).
+Such an order is refused before it is sent, naming the stop loss or take profit that would be
+below zero (`utils/bracketLimits.ts`). Preview lines out of view put no label on the price scale.

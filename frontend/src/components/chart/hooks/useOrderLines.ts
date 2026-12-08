@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ISeriesApi } from 'lightweight-charts';
 import type { Contract } from '../../../services/marketDataService';
 import { useStore } from '../../../store/useStore';
@@ -476,7 +476,7 @@ function attachPrimitive(
 
 // ── Compute desired order/phantom entries (no position entry) ─────────────────
 
-function computeOrderDesired(
+export function computeOrderDesired(
   contract: Contract,
   openOrders: ReturnType<typeof useStore.getState>['openOrders'],
   pos: ReturnType<typeof useStore.getState>['positions'][0] | undefined,
@@ -756,6 +756,11 @@ export function useOrderLines(refs: ChartRefs, contract: Contract | null, isOrde
   const pendingBracketInfo = useStore((s) => s.pendingBracketInfo);
   const previewHideEntry = useStore((s) => s.previewHideEntry);
   const previewSide = useStore((s) => s.previewSide);
+  /** Direction of the open position on this chart, 0 when flat. */
+  const positionSide = positions.find(
+    (p) => p.accountId === activeAccountId && String(p.contractId) === String(contract?.id) && p.size > 0,
+  )?.type ?? 0;
+  const drawnWith = useRef({ openOrders, positionSide });
 
   // ── Effect 1: position line ──────────────────────────────────────────────
   // Deps: positions. When pos closes, immediately cleans up position-dependent lines
@@ -837,7 +842,14 @@ export function useOrderLines(refs: ChartRefs, contract: Contract | null, isOrde
   // ── Effect 2: order / phantom lines ─────────────────────────────────────
   // Deps: openOrders (NOT positions). Reads pos synchronously from store so this
   // effect does not rerun — and never flashes '---' — when only positions changes.
+  // The one exception is a position opening: some brokers report its stop first, which
+  // was skipped as a leftover while there was no position.
   useEffect(() => {
+    const before = drawnWith.current;
+    drawnWith.current = { openOrders, positionSide };
+    // Closing is left to Effect 1: the orders about to be cancelled must not be drawn again
+    if (before.positionSide && !positionSide && before.openOrders === openOrders) return;
+
     if (!isOrderChart) {
       const series = refs.series.current;
       if (series) refs.orderEntries.current.forEach((e) => series.detachPrimitive(e.line));
@@ -869,7 +881,7 @@ export function useOrderLines(refs: ChartRefs, contract: Contract | null, isOrde
     const reconciledOrders = reconcileOrderEntries(orderEntries, desired, series, contract, refs);
 
     refs.orderEntries.current = posEntry ? [posEntry, ...reconciledOrders] : reconciledOrders;
-  }, [isOrderChart, openOrders, contract, pendingBracketInfo, previewHideEntry, previewSide, activeAccountId]);
+  }, [isOrderChart, openOrders, contract, pendingBracketInfo, previewHideEntry, previewSide, activeAccountId, positionSide]);
 
   // Unmount cleanup
   // eslint-disable-next-line react-hooks/exhaustive-deps

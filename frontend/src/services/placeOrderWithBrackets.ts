@@ -18,6 +18,7 @@ import { pointsToPrice, minPoints } from '../utils/instrument';
 import { isDecimalSized } from '../utils/sizing';
 import { fitTpsToOrderSize } from '../components/chart/hooks/resolvePreviewConfig';
 import { isNewTradeRefused, NEW_TRADES_OFF_MESSAGE } from '../utils/tradingSwitch';
+import { bracketBelowZero } from '../utils/bracketLimits';
 
 export interface PlaceWithBracketsRequest {
   accountId: string;
@@ -52,6 +53,15 @@ export async function placeOrderWithBrackets(
   const bracketConfig = requested && isDecimalSized(contract)
     ? { ...requested, takeProfits: fitTpsToOrderSize(requested.takeProfits, size, contract), conditions: [] }
     : requested;
+
+  // Money and coin distances can be bigger than a cheap coin's whole price
+  const entry = limitPrice ?? stopPrice ?? useStore.getState().lastPrice;
+  const impossible = bracketConfig && isDecimalSized(contract) && entry
+    ? bracketBelowZero(bracketConfig, side, entry, contract)
+    : null;
+  if (impossible) {
+    throw new Error(`The ${impossible} in this bracket would be below zero at this price. Edit the bracket or choose another.`);
+  }
 
   const sym = contract.name.replace(/[A-Z]\d+$/i, '');
   if (useStore.getState().isBlacklisted(sym)) {

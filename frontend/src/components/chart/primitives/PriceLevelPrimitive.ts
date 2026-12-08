@@ -842,6 +842,9 @@ export class PriceLevelPrimitive implements ISeriesPrimitive<Time> {
     if (!this._priceLabelVisible || !this._series) return [];
     const yCoord = this._series.priceToCoordinate(this._price);
     if (yCoord === null) return [];
+    // A label nobody can see still widens the price scale, which moves what is under the mouse
+    const height = this._chart?.paneSize().height;
+    if (height && (yCoord < 0 || yCoord > height)) return [];
     const labelBg = this._axisColor();
     return [new PriceLevelAxisView(
       yCoord,
