@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { authService } from '../services/authService';
 import { accountService } from '../services/accountService';
 import { realtimeService, releaseBrokerFeed, resumeBrokerFeed } from '../services/realtimeService';
+import { reconnect } from '../services/reconnect';
 import { credentialService } from '../services/credentialService';
 import { useStore } from '../store/useStore';
 import type { ConnectionProfile } from '../store/slices/connectionSlice';
@@ -17,7 +18,6 @@ import { TradingTab } from './settings/TradingTab';
 import { Modal } from './shared/Modal';
 import { ConnectionList } from './settings/ConnectionList';
 import { AddConnectionPanel } from './settings/AddConnectionPanel';
-import { connectSavedProfile } from '../services/savedLogin';
 import { brokerIdOf } from '../constants/brokers';
 import { Button } from './shared/Button';
 import { optionState } from '../constants/styles';
@@ -101,21 +101,8 @@ export function SettingsModal() {
 
   async function handleReconnect(conn: ConnectionProfile) {
     setActionLoading((p) => ({ ...p, [conn.id]: true }));
-    updateConnection(conn.id, { status: 'connecting', errorMessage: undefined });
-    try {
-      const profiles = await credentialService.loadAll();
-      const saved = profiles.find((p) => p.id === conn.id);
-      if (!saved) throw new Error('Login wasn\'t saved. Remove it and add it again.');
-      await connectSavedProfile(saved);
-      resumeBrokerFeed(brokerIdOf(conn));
-      updateConnection(conn.id, { status: 'connected', errorMessage: undefined });
-      const accounts = await accountService.searchAccounts();
-      setAccounts(accounts);
-    } catch (err) {
-      updateConnection(conn.id, { status: 'error', errorMessage: err instanceof Error ? err.message : 'Failed' });
-    } finally {
-      setActionLoading((p) => ({ ...p, [conn.id]: false }));
-    }
+    await reconnect(conn);
+    setActionLoading((p) => ({ ...p, [conn.id]: false }));
   }
 
   async function handleRename(conn: ConnectionProfile, name: string) {

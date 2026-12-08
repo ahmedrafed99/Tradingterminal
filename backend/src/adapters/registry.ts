@@ -57,6 +57,7 @@ export function getAdapterByExchange(userId: number, exchange: string): Exchange
 /**
  * The connection that serves a contract: the broker claiming its id format, otherwise
  * the default one — skipping brokers with their own format, which can't serve foreign ids.
+ * Throws when none can, so a request never reaches the wrong broker.
  */
 export function getAdapterForContract(userId: number, contractId: string): ExchangeAdapter {
   const s = scope(userId);
@@ -65,7 +66,9 @@ export function getAdapterForContract(userId: number, contractId: string): Excha
   if (owner) return owner;
   const fallback = getAdapter(userId);
   if (!fallback.ownsContract) return fallback;
-  return all.find((a) => !a.ownsContract) ?? fallback;
+  const other = all.find((a) => !a.ownsContract);
+  if (!other) throw new Error('The broker for this instrument is not connected');
+  return other;
 }
 
 export function setAdapter(userId: number, exchangeId: string, adapter: ExchangeAdapter): void {

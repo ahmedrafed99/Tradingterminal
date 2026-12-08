@@ -3,6 +3,7 @@ import { getBroker, groupByBroker } from '../constants/brokers';
 import { BrokerHeading } from './shared/BrokerHeading';
 import { SymbolLogo } from './shared/SymbolLogo';
 import { TestnetTag } from './shared/TestnetTag';
+import { ConnectionStatus } from './ConnectionStatus';
 import { LockoutButton } from './LockoutButton';
 import { useShallow } from 'zustand/react/shallow';
 import { ChevronDown } from './icons/ChevronDown';
@@ -390,12 +391,7 @@ export function TopBar() {
         <div className="flex-1" />
         <div className="flex items-center gap-3">
         {/* Connection status pill */}
-        <div className="flex items-center gap-1.5">
-          <span
-            className={`w-1.5 h-1.5 rounded-full ${connected ? 'bg-emerald-400' : 'bg-red-400'}`}
-          />
-          <span className="text-xs text-(--color-text-muted)">{connected ? 'Connected' : 'Disconnected'}</span>
-        </div>
+        <ConnectionStatus />
 
         {/* Latency + monitor entry point */}
         {connected && (

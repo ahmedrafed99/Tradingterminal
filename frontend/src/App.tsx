@@ -12,6 +12,7 @@ import { authService } from './services/authService';
 import { accountService } from './services/accountService';
 import { credentialService, type CredentialProfile } from './services/credentialService';
 import { connectSavedProfile } from './services/savedLogin';
+import { useAutoReconnect } from './hooks/useAutoReconnect';
 import { BROKERS, brokerIdOf, getBroker } from './constants/brokers';
 import { marketDataService } from './services/marketDataService';
 import { realtimeService } from './services/realtimeService';
@@ -92,6 +93,9 @@ export default function App() {
 
   // Live list of server-side price alerts (chart alert lines) + fired notifications
   useAlertsSync();
+
+  // Failed broker connections come back by themselves
+  useAutoReconnect();
 
   // Broker connections belong to the signed-in user. Once we know who that is: restore the
   // connections already live on the server + auto-connect their saved profiles. Signed out → none.

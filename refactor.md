@@ -1,5 +1,42 @@
 # Refactor Plan
 
+## To Do: Proper Error Handling Across the App
+
+Goal: no raw errors on screen. Every failure says in plain words what happened, names the right broker, and offers a way out. The broker-disconnected handling is the model: `components/shared/BrokerDownNotice.tsx`, `components/chart/ChartStatusOverlay.tsx`, `utils/brokerLink.ts`.
+
+For every failure: what happened, why (if known), what to do next (retry, reconnect, switch broker, settings), raw text only under "Technical details". Never remove something because it is unavailable: grey it and say why.
+
+- [x] Broker not connected: chart, symbol search, order panel, top bar, automatic retry
+- [x] Chart history request fails: plain message with Try again
+- [ ] Connection that stops working mid-session (VPN switch, expired key) is noticed and shown as disconnected
+- [ ] Server restarted while the app is open: the app notices its brokers are gone
+- [ ] Order, modify, cancel and close failures: plain reason instead of the broker's raw text
+- [ ] Bottom panel (orders, positions, trades, stats): failed or unavailable is not shown as "empty"
+- [ ] Watchlist, symbol search and view-only data failures: message with retry
+- [ ] Settings, database, backtest, news and alerts screens: same treatment
+- [ ] One shared way to turn server and broker errors into plain messages
+
+---
+
+## To Do: Decoupling and Modularity
+
+From a dependency scan and spot checks on 2026-12-08 (not a full code review). No big rewrite: the exchange modules, shared UI and server layering are in good shape.
+
+- [ ] **1. Take live trading logic out of the order panel (do first).** `components/order-panel/OrderPanel.tsx` draws the panel and also processes live order, position and price updates, so a visual change can break trading. Move the order and position handling into their own modules. Run the TopstepX tests before and after. Details: item 1.4 in `docs/shared/refactor/README.md`.
+- [ ] **2. Split the order lines code** (`components/chart/hooks/useOrderLines.ts`), when next working in it.
+- [ ] **3. Split the bracket settings dialog** (`components/order-panel/BracketSettingsModal.tsx`), when next working in it.
+- [ ] **4. Reduce direct use of the central store.** About 4 in 10 component files read it directly, so changing its shape has wide effects. Prefer shared selectors.
+- [ ] **5. Reduce direct data-layer calls from screens.** About 1 in 3 component files import services directly, which makes them harder to test or reuse.
+  - [x] Closing positions goes through `services/closeActions.ts`.
+  - [ ] Placing and changing orders: same treatment.
+- [ ] **6. Shrink other large files** as they are touched. 30 files are over 500 lines, many of them in chart drawing.
+- [ ] **7. Remove the three circular dependencies:**
+  - frontend: `utils/targets.ts` ↔ `types/bracket.ts`
+  - backend: `services/tickAggregator.ts`, `barAggregator.ts`, `conditionEngine.ts`
+  - backend: `adapters/hyperliquid/orders.ts`, `positions.ts`, `deferredTargets.ts`
+
+---
+
 ## Shared UI Primitives
 
 ### Problem

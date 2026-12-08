@@ -25,6 +25,7 @@ import { ensureWindowCovers } from './barWindow';
 import { useChartWidgets } from './hooks/useChartWidgets';
 import { useBacktestTradeMarkers } from './hooks/useBacktestTradeMarkers';
 import { useChartBars } from './hooks/useChartBars';
+import { ChartStatusOverlay } from './ChartStatusOverlay';
 import { useBarReplay } from './replay/useBarReplay';
 import { BarReplayOverlay } from './replay/BarReplayOverlay';
 import { useChartDrawings } from './hooks/useChartDrawings';
@@ -375,7 +376,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   // -- Widgets: trade zones, OHLC tooltip, crosshair label, scroll button --
   const { showScrollBtn, scrollBtnPos } = useChartWidgets(refs, contract, timeframe, chartId);
   useBacktestTradeMarkers(refs, chartId);
-  const { loading, error } = useChartBars(refs, chartId, contract, timeframe, backtestConfig);
+  const { loading, error, link, retry } = useChartBars(refs, chartId, contract, timeframe, backtestConfig);
   const replay = useBarReplay(refs, chartId, contract, timeframe);
   useChartStudies(studiesRef, chartId);
 
@@ -518,11 +519,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
 
   return (
     <div className="flex-1 relative min-h-0 min-w-0 overflow-hidden">
-      {error && !loading && (
-        <div className="absolute inset-0 flex items-center justify-center" style={{ zIndex: Z.HEADER }}>
-          <span className="text-xs text-red-400">{error}</span>
-        </div>
-      )}
+      <ChartStatusOverlay chartIndex={chartId === 'backtest' ? undefined : chartId} contract={contract} link={link} error={error} loading={loading} onRetry={retry} />
       <div ref={containerRef} className="w-full h-full" />
       {/* Legends of studies drawn in their own pane (RSI, MACD...), inside that pane */}
       {chartId !== 'backtest' && <StudyPaneLegends chartIndex={chartId} legendStore={studyLegend} />}
@@ -558,7 +555,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
           <div
             ref={ohlcRef}
             className="text-xs font-medium leading-tight overflow-hidden whitespace-nowrap min-w-0"
-            style={{ background: '#00000080', borderRadius: RADIUS.SM, padding: '1px 3px' }}
+            style={{ background: '#00000080', borderRadius: RADIUS.SM, padding: '1px 3px', visibility: link && link.status !== 'connected' ? 'hidden' : undefined }}
           />
           {loading && (
             <span className="flex items-center gap-[3px]">

@@ -28,6 +28,7 @@ frontend/src/services/
 ├── audioService.ts         ← voice notification playback on fills
 ├── pendingBracket.ts       ← bracket plan for the server-side bracket engine
 ├── conditionTickForwarder.ts ← WebSocket bridge forwarding quote ticks to condition engine
+├── closeActions.ts         ← the one path for user-requested position closes
 └── manualCloseTracker.ts   ← tracks manual position closes (prevents wrong sound alerts)
 
 frontend/src/adapters/
@@ -530,3 +531,18 @@ All REST endpoints use:
 - SignalR reconnects automatically with exponential backoff (built into
   `@microsoft/signalr` `withAutomaticReconnect()`)
 - On user hub reconnect, `OrderPanel` re-fetches open orders and infers positions from orders + trades to recover from missed events
+
+---
+
+## When a broker is disconnected
+
+- Each broker instrument follows **its own** broker's connection, not just any connection.
+- The chart says which broker is down and why, with **Reconnect**, **Connection settings** and buttons for the brokers that are connected (each opens symbol search on its list). Its candles are cleared.
+- Symbol search keeps every broker network (live and demo) listed. One that isn't connected is greyed out, and picking it explains why with the same ways out.
+- The order panel's entry section is locked with the same explanation. The position section stays usable.
+- The top bar shows the status of the selected account's broker (the chart's broker when no account is selected). Other brokers' failures show in symbol search and Settings.
+- Failed connections are retried automatically (15 s, then longer, up to every 5 min) and when the network comes back. Connections you disconnected stay off.
+- A chart whose history request fails shows **Try again**, with the raw error under "Technical details".
+- The server refuses an instrument whose broker is not connected instead of sending it to another broker.
+
+Not covered: a connection that stops working mid-session still counts as connected until a new sign-in attempt fails.

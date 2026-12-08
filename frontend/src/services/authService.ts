@@ -9,12 +9,18 @@ export interface AuthStatus {
   exchanges?: Record<string, { connected: boolean; baseUrl?: string; exchange?: string; label?: string }>;
 }
 
+/** The server's own reason for refusing a login, when it gave one. */
+function withReason(err: unknown): unknown {
+  const reason = (err as { response?: { data?: { errorMessage?: string } } })?.response?.data?.errorMessage;
+  return reason ? new Error(reason) : err;
+}
+
 export const authService = {
   async connect(userName: string, apiKey: string, baseUrl?: string, exchange = 'projectx'): Promise<void> {
     const startTime = performance.now();
     let ok = true;
     try { await api.post('/auth/connect', { exchange, userName, apiKey, baseUrl }); }
-    catch (e) { ok = false; throw e; }
+    catch (e) { ok = false; throw withReason(e); }
     finally { metricCollector.onApiCall('POST', '/auth/connect', performance.now() - startTime, ok); }
   },
 
@@ -38,14 +44,14 @@ export const authService = {
       });
       return res.data.connectionId;
     } catch (err) {
-      const reason = (err as { response?: { data?: { errorMessage?: string } } })?.response?.data?.errorMessage;
-      throw reason ? new Error(reason) : err;
+      throw withReason(err);
     }
   },
 
   /** Reconnect a broker with a login the server saved. */
   async reconnectSaved(exchange: string, connectionId: string): Promise<void> {
-    await api.post('/auth/connect', { exchange, connectionId });
+    try { await api.post('/auth/connect', { exchange, connectionId }); }
+    catch (err) { throw withReason(err); }
   },
 
   /** The user's own name for a connection; empty goes back to the default one. */
