@@ -34,7 +34,7 @@
     },
     {
       "name": "TradingLock",
-      "keywords": ["disable trading", "enable trading", "accidental trade", "safety lock", "click and hold", "greyed order panel", "plus button hidden", "new trades"],
+      "keywords": ["disable trading", "enable trading", "accidental trade", "safety lock", "click and hold", "greyed order panel", "plus button hidden", "new trades", "padlock", "lock trading again"],
       "files": [
         "frontend/src/components/order-panel/TradingLock.tsx",
         "frontend/src/components/shared/HoldButton.tsx",
@@ -42,7 +42,7 @@
         "frontend/src/store/slices/tradingSwitchSlice.ts",
         "frontend/src/__tests__/tradingSwitch.test.ts"
       ],
-      "notes": "Disabled on every app load (not persisted). Blocks only new trades: check at user entry points with utils/tradingSwitch, never on paths that manage an existing position (stop/target drags, close)."
+      "notes": "Disabled on every app load (not persisted). Re-disabled from the padlock in the OrderPanel header (disableTrading). Blocks only new trades: check at user entry points with utils/tradingSwitch, never on paths that manage an existing position (stop/target drags, close)."
     },
     {
       "name": "BracketEngine",

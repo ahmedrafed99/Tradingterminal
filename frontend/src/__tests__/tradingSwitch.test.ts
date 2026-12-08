@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useStore } from '../store/useStore';
-import { blockNewSetup, blockNewTrade, isNewTradeRefused } from '../utils/tradingSwitch';
+import { blockNewSetup, blockNewTrade, disableTrading, isNewTradeRefused } from '../utils/tradingSwitch';
 import { placeOrderWithBrackets } from '../services/placeOrderWithBrackets';
 import { orderService } from '../services/orderService';
 import { OrderSide, OrderType, PositionType } from '../types/enums';
@@ -58,6 +58,19 @@ describe('trading switch', () => {
     useStore.setState({ newTradesOff: false });
     expect(blockNewTrade(order(OrderSide.Buy, 5))).toBe(false);
     expect(blockNewSetup()).toBe(false);
+  });
+
+  it('can be turned off again, dropping an unsent preview', () => {
+    useStore.setState({ newTradesOff: false, previewEnabled: true, previewHideEntry: false });
+    disableTrading();
+    expect(useStore.getState().newTradesOff).toBe(true);
+    expect(useStore.getState().previewEnabled).toBe(false);
+  });
+
+  it('keeps the lines of a resting limit order when turned off', () => {
+    useStore.setState({ newTradesOff: false, previewEnabled: true, previewHideEntry: true });
+    disableTrading();
+    expect(useStore.getState().previewEnabled).toBe(true);
   });
 
   it('counts a refused click and leaves positions and orders alone', () => {

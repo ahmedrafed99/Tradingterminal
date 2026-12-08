@@ -11,6 +11,14 @@ import type { RealtimePosition } from '../services/realtimeService';
 export const NEW_TRADES_OFF_TITLE = 'Trading is disabled';
 export const NEW_TRADES_OFF_MESSAGE = 'Trading is disabled. Enable it in the order panel to place this order.';
 
+/** Turns the switch back off. An unsent preview goes with it, as its checkbox gets locked. */
+export function disableTrading(): void {
+  const { previewEnabled, previewHideEntry, togglePreview, setNewTradesOff } = useStore.getState();
+  // previewHideEntry: the lines belong to a limit order already resting, so they stay
+  if (previewEnabled && !previewHideEntry) togglePreview();
+  setNewTradesOff(true);
+}
+
 export interface TradeIntent {
   accountId: string;
   contractId: string;

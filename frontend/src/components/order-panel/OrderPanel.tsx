@@ -33,6 +33,8 @@ import { TradingLock } from './TradingLock';
 import { PositionDisplay } from './PositionDisplay';
 import { Button } from '../shared/Button';
 import { ChevronRight } from '../icons/ChevronRight';
+import { UnlockIcon } from '../icons/UnlockIcon';
+import { disableTrading } from '../../utils/tradingSwitch';
 import { SidePanelShell } from '../side-panel/SidePanelShell';
 import { riskGuardService } from '../../services/riskGuardService';
 
@@ -215,6 +217,7 @@ async function hydratePositionsAndOrders(
 export function OrderPanel() {
   const open = useStore((s) => s.orderPanelOpen);
   const setOpen = useStore((s) => s.setOrderPanelOpen);
+  const newTradesOff = useStore((s) => s.newTradesOff);
   const {
     orderContract, activeAccountId, setLastPrice, setBestBidAsk, upsertPosition, upsertOrder, removeOrder,
     suspendPreset, restorePreset, editingPresetId,
@@ -831,9 +834,16 @@ export function OrderPanel() {
           <span className="text-sm font-medium text-(--color-text) truncate">
             Order{orderContract ? ` · ${orderContract.name}` : ''}
           </span>
-          <Button variant="ghost" onClick={() => setOpen(false)} title="Collapse order panel" style={{ padding: 6, border: 'none' }}>
-            <ChevronRight size={12} />
-          </Button>
+          <div className="flex items-center" style={{ gap: 4 }}>
+            {!newTradesOff && (
+              <Button variant="ghost" onClick={disableTrading} title="Disable trading" style={{ padding: 6, border: 'none' }}>
+                <UnlockIcon size={14} />
+              </Button>
+            )}
+            <Button variant="ghost" onClick={() => setOpen(false)} title="Collapse order panel" style={{ padding: 6, border: 'none' }}>
+              <ChevronRight size={12} />
+            </Button>
+          </div>
         </div>
 
         {/* Empty until the broker answers: no controls, and no "No position" before it is known */}

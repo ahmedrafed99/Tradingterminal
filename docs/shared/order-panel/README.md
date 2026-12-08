@@ -20,7 +20,8 @@ Trading is **disabled every time the app loads**, so no trade is placed by accid
 - The chart's **+** button (quick order) is hidden.
 - Also refused: orders from preview lines and the bot API, arming a new condition, resuming a paused one, and starting a strategy.
 - **Not affected:** open positions and orders, closing, SL to BE, moving or adding stops and targets, cancelling, and conditions or strategies already running.
-- Once enabled, it stays enabled until the app is reloaded.
+- Once enabled, an **open padlock** appears in the panel header. One click disables trading again and removes an unsent preview.
+- Otherwise it stays enabled until the app is reloaded.
 
 ---
 
