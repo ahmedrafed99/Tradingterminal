@@ -19,6 +19,7 @@ import { MarketDepthSettingsPopover } from './toolbar/MarketDepthSettingsPopover
 import { LayoutPicker } from './toolbar/LayoutPicker';
 import { LayoutTemplatesMenu } from '../layoutTemplates/LayoutTemplatesMenu';
 import { useLayoutTemplatesAvailable } from '../../hooks/useLayoutTemplatesAvailable';
+import { useShellPart } from '../../hooks/useShellLayout';
 import { selectActiveTimeframe, selectVisibleChartCount } from '../../store/chartSelectors';
 import type { Timeframe } from '../../store/useStore';
 import { SearchInput } from '../shared/SearchInput';
@@ -256,6 +257,8 @@ export function ChartToolbar() {
   const connected = useStore((s) => s.connected);
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
   const layoutTemplatesAvailable = useLayoutTemplatesAvailable();
+  const showLayoutTemplates = useShellPart('layouts', layoutTemplatesAvailable);
+  const topBarVisible = useShellPart('topBar', connected);
 
 
   // Screenshot state
@@ -413,7 +416,10 @@ export function ChartToolbar() {
       <div className="flex items-stretch self-stretch">
 
       {/* Saved layout templates (signed-in only) + chart layout picker */}
-      {layoutTemplatesAvailable && <LayoutTemplatesMenu />}
+      {showLayoutTemplates && (
+        // Held from last time: not usable until the sign-in is confirmed
+        <div className="contents" inert={!layoutTemplatesAvailable}><LayoutTemplatesMenu /></div>
+      )}
       <LayoutPicker />
 
       {/* Screenshot button */}
@@ -494,7 +500,7 @@ export function ChartToolbar() {
       </div>
 
       {/* Account area — only here while the top bar is hidden (not connected) */}
-      {!connected && (
+      {!topBarVisible && (
         <div className="flex items-stretch self-stretch">
           <AccountMenu
             size={CHART_ICON_SIZE}

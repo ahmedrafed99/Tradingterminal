@@ -57,7 +57,10 @@ export function LayoutTemplatesMenu() {
   const setAutosave = useStore((s) => s.setLayoutAutosave);
   const customShortcuts = useStore((s) => s.customShortcuts);
   const addToast = useStore((s) => s.addToast);
-  const modified = useActiveModified();
+  const changed = useActiveModified();
+  // While a page load is restoring, the charts aren't settled yet: nothing to call unsaved
+  const restoring = useStore((s) => s.restoringSession);
+  const modified = changed && !restoring;
 
   const [open, setOpen] = useState(false);
   const [nameDialog, setNameDialog] = useState<NameDialog | null>(null);

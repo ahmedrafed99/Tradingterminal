@@ -9,6 +9,7 @@ import { StrategiesTab } from './StrategiesTab';
 import { StatsPopover } from '../stats/StatsPopover';
 import { useIsAdmin } from '../../hooks/useIsAdmin';
 import { useMissingBroker } from '../../hooks/useMissingBroker';
+import { useAwaitingBroker } from '../../hooks/useShellLayout';
 import { BrokerDownNotice } from '../shared/BrokerDownNotice';
 
 export function BottomPanel() {
@@ -21,6 +22,7 @@ export function BottomPanel() {
   const conditions = useStore((s) => s.conditions);
   const isAdmin = useIsAdmin();
   const missingBroker = useMissingBroker();
+  const awaitingBroker = useAwaitingBroker();
   const allAccounts = useStore((s) => s.positionsAccountFilter === 'all');
   // Right end of the tab bar, where the open tab puts its filters and actions
   const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
@@ -62,7 +64,7 @@ export function BottomPanel() {
       </div>
 
       {/* Content */}
-      <div className="flex-1 min-h-0 overflow-auto border-t border-(--color-border) scrollbar-thin">
+      <div className={`flex-1 min-h-0 overflow-auto border-t border-(--color-border) scrollbar-thin ${awaitingBroker ? 'invisible' : ''}`}>
         {needsLogin && (
           <BrokerDownNotice link={missingBroker!} hint={`Add your ${missingBroker!.broker.label} login to see your orders, positions and trades.`} />
         )}

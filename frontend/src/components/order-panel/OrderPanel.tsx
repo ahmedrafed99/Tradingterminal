@@ -3,6 +3,7 @@ import { brokerOfContract } from '../../constants/brokers';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
+import { useAwaitingBroker } from '../../hooks/useShellLayout';
 import { selectActiveContract, selectVisibleContractIds } from '../../store/chartSelectors';
 import { realtimeService } from '../../services/realtimeService';
 import { orderService, type Order } from '../../services/orderService';
@@ -247,6 +248,7 @@ export function OrderPanel() {
 
   // Reset subscription guard when connection state changes (disconnect → reconnect)
   const connected = useStore((s) => s.connected);
+  const awaitingBroker = useAwaitingBroker();
   useEffect(() => {
     if (!connected) subscribedAccountRef.current = null;
   }, [connected]);
@@ -834,7 +836,8 @@ export function OrderPanel() {
           </Button>
         </div>
 
-        <div className="flex flex-col overflow-y-auto scrollbar-thin" style={{ gap: 20, padding: 12, flex: 1, minHeight: 0 }}>
+        {/* Empty until the broker answers: no controls, and no "No position" before it is known */}
+        <div className={`flex flex-col overflow-y-auto scrollbar-thin ${awaitingBroker ? 'invisible' : ''}`} style={{ gap: 20, padding: 12, flex: 1, minHeight: 0 }}>
           {/* Order entry: greyed out until trading is enabled */}
           <TradingLock>
             {/* Order Type */}

@@ -41,6 +41,7 @@ import { ChartContextMenu, type ChartMenuAlert } from './ChartContextMenu';
 import { useAlertLines, formatAlertPrice } from './hooks/useAlertLines';
 import type { AlertConditionType } from '../../services/alertService';
 import { useAlertsAvailable } from '../../hooks/useAlertsAvailable';
+import { usePriceScaleMemory } from './hooks/usePriceScaleMemory';
 import { crossFor } from '../../constants/alerts';
 import { AlertCreateModal } from '../alerts/AlertCreateModal';
 import { ChartTimeScaleContextMenu } from './ChartTimeScaleContextMenu';
@@ -378,6 +379,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   const { showScrollBtn, scrollBtnPos } = useChartWidgets(refs, contract, timeframe, chartId);
   useBacktestTradeMarkers(refs, chartId);
   const { loading, error, link, retry } = useChartBars(refs, chartId, contract, timeframe, backtestConfig);
+  usePriceScaleMemory(refs, contract?.id, loading);
   const replay = useBarReplay(refs, chartId, contract, timeframe);
   useChartStudies(studiesRef, chartId);
 

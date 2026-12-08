@@ -6,6 +6,7 @@ import { AnalysesIcon } from '../icons/AnalysesIcon';
 import { OrderIcon } from '../icons/OrderIcon';
 import { useTradingAvailable } from '../../hooks/useTradingAvailable';
 import { useAlertsAvailable } from '../../hooks/useAlertsAvailable';
+import { useShellPart } from '../../hooks/useShellLayout';
 import { SELECTED_COLOR } from '../../constants/styles';
 
 export const RAIL_WIDTH = 44;
@@ -19,7 +20,7 @@ export function RightRail() {
   const setWatchlistOpen = useStore((s) => s.setWatchlistOpen);
   const alertsOpen = useStore((s) => s.alertsPanelOpen);
   const setAlertsOpen = useStore((s) => s.setAlertsPanelOpen);
-  const alertsAvailable = useAlertsAvailable();
+  const alertsAvailable = useShellPart('alerts', useAlertsAvailable());
   const analysesOpen = useStore((s) => s.analysesPanelOpen);
   const setAnalysesOpen = useStore((s) => s.setAnalysesPanelOpen);
 

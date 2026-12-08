@@ -170,6 +170,17 @@ import { SECTION_LABEL } from '../../constants/styles';
 
 ---
 
+## Layout held on page load
+
+A refresh shows last time's layout at once instead of the guest layout followed by a jump.
+
+- `store/slices/shellSlice.ts` remembers which parts were on screen (top bar, trading panels, alerts, saved layouts) and each instrument's price scale width. Layout only, never balances, orders or positions.
+- `hooks/useShellLayout.ts`: `useShellPart` holds a part's place until the sign-in and brokers answer; `useAwaitingBroker` keeps the held order panel and bottom panel empty and unclickable until then.
+- `components/chart/hooks/usePriceScaleMemory.ts` holds the price scale width while candles load.
+- If the broker doesn't come back, the held parts go away and the app looks as it does for a disconnected user.
+
+A new part of the app that only appears after sign-in or connect should use `useShellPart`, so it doesn't push things around on load.
+
 ## Toasts (`components/Toast.tsx`)
 
 Bottom-right notifications, one status icon per kind.

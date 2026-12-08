@@ -8,6 +8,7 @@ import { ChartArea, ChartToolbar } from './components/chart';
 import { BottomPanel } from './components/bottom-panel/BottomPanel';
 import { OrderPanel } from './components/order-panel';
 import { useTradingAvailable } from './hooks/useTradingAvailable';
+import { useShellMemory, useShellPart } from './hooks/useShellLayout';
 import { useAccountFollowsChart } from './hooks/useAccountFollowsChart';
 import { authService } from './services/authService';
 import { accountService } from './services/accountService';
@@ -250,6 +251,10 @@ export default function App() {
     });
   }, [connected, connecting, settingsHydrated, startupDone, userId]);
 
+  // On a page load the layout of last time is held until the sign-in and brokers answer
+  useShellMemory(startupDone && !connecting);
+  const topBarVisible = useShellPart('topBar', connected);
+
   // Without trading (guest, or a view-only chart) the chart gets the full width.
   const tradingVisible = useTradingAvailable();
 
@@ -306,7 +311,7 @@ export default function App() {
     <div className="flex flex-col h-screen bg-(--color-bg) text-(--color-text)">
       {/* Guests get a single bar (the chart toolbar, which carries settings + user icon).
           TopBar stays mounted while hidden so its account/metrics effects keep their lifecycle. */}
-      <div className={connected ? 'contents' : 'hidden'}>
+      <div className={topBarVisible ? 'contents' : 'hidden'}>
         <TopBar />
       </div>
 

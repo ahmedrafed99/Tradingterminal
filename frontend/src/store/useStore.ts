@@ -12,6 +12,8 @@ import type { AnalysesSlice } from './slices/analysesSlice';
 import { createLayoutSlice } from './slices/layoutSlice';
 import { createConditionsSlice } from './slices/conditionsSlice';
 import { createToastSlice } from './slices/toastSlice';
+import { createShellSlice } from './slices/shellSlice';
+import type { ShellSlice } from './slices/shellSlice';
 import { createChartSettingsSlice, CHART_SETTINGS_DEFAULTS } from './slices/chartSettingsSlice';
 import { createShortcutsSlice } from './slices/shortcutsSlice';
 import { createBlacklistSlice } from './slices/blacklistSlice';
@@ -60,10 +62,10 @@ export type { ToastItem } from './slices/toastSlice';
 // ---------------------------------------------------------------------------
 
 // AUTO-BUMPED by pre-commit hook when store slices change. Do not edit manually.
-const STORE_VERSION = 51;
+const STORE_VERSION = 52;
 
 type Store = ConnectionSlice & InstrumentSlice & TradingSlice
-  & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice & LayoutTemplatesSlice & AnalysesSlice & WatchlistsSlice & TradingSwitchSlice;
+  & DrawingsSlice & LayoutSlice & ChartPanesSlice & ConditionsSlice & ToastSlice & ChartSettingsSlice & ShortcutsSlice & BlacklistSlice & LockoutSlice & BacktestSlice & LiveStrategySlice & RiskGuardSlice & IdentitySlice & AlertsSlice & LayoutTemplatesSlice & AnalysesSlice & WatchlistsSlice & TradingSwitchSlice & ShellSlice;
 
 export const useStore = create<Store>()(
   persist(
@@ -89,6 +91,7 @@ export const useStore = create<Store>()(
       ...createAlertsSlice(set as any),
       ...createLayoutTemplatesSlice(set as any),
       ...createAnalysesSlice(set as any),
+      ...createShellSlice(set as any),
     }),
     {
       name: 'chart-store',
@@ -217,6 +220,8 @@ export const useStore = create<Store>()(
         activeLayoutTemplateId: s.activeLayoutTemplateId,
         defaultLayoutTemplateId: s.defaultLayoutTemplateId,
         layoutAutosave: s.layoutAutosave,
+        shellParts: s.shellParts,
+        priceScaleWidths: s.priceScaleWidths,
       }),
     },
   ),

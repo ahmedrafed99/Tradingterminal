@@ -27,6 +27,7 @@ import { Dropdown } from './shared/Dropdown';
 import { SettingsIcon } from './icons/SettingsIcon';
 import { AccountMenu } from './auth/AccountMenu';
 import { useAccountUpnl } from '../hooks/useAccountUpnl';
+import { useAwaitingBroker } from '../hooks/useShellLayout';
 import { useClickOutside } from '../hooks/useClickOutside';
 import type { Trade } from '../services/tradeService';
 import { useStore } from '../store/useStore';
@@ -247,6 +248,7 @@ export function TopBar() {
   const monitorDotColor = worstState === 'frozen' ? 'var(--color-sell)' : worstState === 'degraded' ? 'var(--color-warning)' : 'var(--color-buy)';
 
   const unrealizedPnl = useAccountUpnl();
+  const awaitingBroker = useAwaitingBroker();
 
   return (
     <header className="h-10 bg-(--color-panel) border-b border-(--color-border) shrink-0" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
@@ -375,7 +377,7 @@ export function TopBar() {
               </Dropdown>
             )}
           </div>
-        ) : (
+        ) : !awaitingBroker && (
           <span className="text-xs text-(--color-text-dim)">No accounts</span>
         )}
         {reconnectLink && (
@@ -459,11 +461,12 @@ export function TopBar() {
         <ConnectionStatus />
 
         {/* Latency + monitor entry point */}
-        {connected && (
+        {(connected || awaitingBroker) && (
           <div
             ref={latencyRef}
             onClick={() => setMonitorOpen((o) => !o)}
-            className="flex items-center gap-1 cursor-pointer rounded"
+            // Keeps its place while the connection is restored
+            className={`flex items-center gap-1 cursor-pointer rounded ${connected ? '' : 'invisible'}`}
             style={{ padding: '3px 5px', transition: 'background var(--transition-fast)' }}
             title="Open system monitor"
           >

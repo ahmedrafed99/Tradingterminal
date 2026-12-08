@@ -8,6 +8,7 @@ import { exchangeLogoUrl } from '../../constants/viewOnly';
 import { RADIUS } from '../../constants/layout';
 import { showToast, errorMessage } from '../../utils/toast';
 import { useAlertsAvailable } from '../../hooks/useAlertsAvailable';
+import { useShellPart } from '../../hooks/useShellLayout';
 import { AlertCreateForm } from './AlertCreateForm';
 import {
   ALERT_CONDITION_LABELS, ALERT_REPEAT_LABELS, ALERT_STATUS_COLORS, ALERT_STATUS_LABELS,
@@ -124,6 +125,7 @@ export function AlertsPanel() {
   const contract = useStore(selectActiveContract);
   const chartTimeframe = useStore((s) => selectActiveTimeframe(s).label);
   const available = useAlertsAvailable();
+  const shown = useShellPart('alerts', available);
 
   const [exchangeLabels, setExchangeLabels] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -167,7 +169,16 @@ export function AlertsPanel() {
       upsertAlert(a.status === 'active' ? await alertService.pause(a.id) : await alertService.resume(a.id));
     });
 
-  if (!open || !available) return null;
+  if (!open || !shown) return null;
+
+  // Held from last time while the sign-in is restored: the panel's place, no list yet
+  if (!available) {
+    return (
+      <SidePanelShell>
+        <span className="text-sm font-semibold text-(--color-text)" style={{ padding: '10px 12px' }}>Alerts</span>
+      </SidePanelShell>
+    );
+  }
 
   const scopeOptions: Array<{ id: AlertsListScope; label: string }> = [
     { id: 'symbol', label: contract?.name ?? 'This symbol' },
