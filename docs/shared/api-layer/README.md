@@ -537,6 +537,7 @@ All REST endpoints use:
 ## When a broker is disconnected
 
 - Each broker instrument follows **its own** broker's connection, not just any connection.
+- Right after the app loads, nothing is called disconnected until the saved logins have been read.
 - The chart says which broker is down and why, with **Reconnect**, **Connection settings** and buttons for the brokers that are connected (each opens symbol search on its list). Its candles are cleared.
 - Symbol search keeps every broker network (live and demo) listed. One that isn't connected is greyed out, and picking it explains why with the same ways out.
 - The order panel's entry section is locked with the same explanation. The position section stays usable.

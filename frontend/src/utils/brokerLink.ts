@@ -6,7 +6,8 @@ import type { ConnectionProfile } from '../store/slices/connectionSlice';
 import { isViewOnlyContract } from './viewOnly';
 import type { Contract } from '../services/marketDataService';
 
-export type LinkStatus = ConnectionProfile['status'] | 'none';
+/** `checking`: the saved logins are not read yet, so nothing can be said. */
+export type LinkStatus = ConnectionProfile['status'] | 'none' | 'checking';
 
 export interface BrokerLink {
   broker: BrokerInfo;
@@ -22,6 +23,16 @@ export function linkOf(connections: ConnectionProfile[], broker: BrokerInfo): Br
   const own = connections.filter((c) => brokerIdOf(c) === broker.id);
   const connection = PRIORITY.flatMap((status) => own.filter((c) => c.status === status))[0];
   return { broker, status: connection?.status ?? 'none', connection };
+}
+
+/** Whether to tell the user this broker can't be used. */
+export function isDown(link: BrokerLink | null): link is BrokerLink {
+  return !!link && link.status !== 'connected' && link.status !== 'checking';
+}
+
+/** Until the logins are read, a broker not yet connected is unknown rather than missing. */
+export function whileLoading(link: BrokerLink, loaded: boolean): BrokerLink {
+  return loaded || link.status === 'connected' ? link : { ...link, status: 'checking' };
 }
 
 /** Null for instruments that need no broker (view-only, or nothing selected). */

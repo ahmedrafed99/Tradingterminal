@@ -14,10 +14,13 @@ export function ConnectionStatus() {
     selectedLink(s.connections, s.accounts.find((a) => a.id === s.activeAccountId), selectActiveContract(s))
       ?? { broker: undefined, status: undefined }));
 
-  const down = !IS_DEMO && link.broker && link.status !== 'connected' ? link : null;
-  const up = down ? false : link.broker ? true : connected;
-  const dot = up ? 'bg-emerald-400' : down ? 'bg-(--color-warning)' : 'bg-red-400';
+  const loaded = useStore((s) => s.connectionsLoaded);
+  const down = !IS_DEMO && loaded && link.broker && link.status !== 'connected' ? link : null;
+  const up = down ? false : link.broker ? link.status === 'connected' || IS_DEMO : connected;
+  const starting = !up && !loaded;
+  const dot = up ? 'bg-emerald-400' : down || starting ? 'bg-(--color-warning)' : 'bg-red-400';
   const text = up ? 'Connected'
+    : starting ? 'Connecting…'
     : !down ? 'Disconnected'
     : down.status === 'connecting' ? `Reconnecting ${down.broker!.label}…` : `${down.broker!.label} disconnected`;
 

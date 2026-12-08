@@ -26,6 +26,9 @@ export interface AuthState {
   setRememberCredentials: (on: boolean) => void;
   addConnection: (profile: ConnectionProfile) => void;
   removeConnection: (id: string) => void;
+  /** The saved logins have been read, so a missing connection really is missing. */
+  connectionsLoaded: boolean;
+  setConnectionsLoaded: (loaded: boolean) => void;
   updateConnection: (id: string, patch: Partial<ConnectionProfile>) => void;
 }
 
@@ -64,6 +67,8 @@ export const createConnectionSlice = (set: Set): ConnectionSlice => ({
   baseUrl: 'https://api.topstepx.com',
   rememberCredentials: false,
   connections: [],
+  connectionsLoaded: false,
+  setConnectionsLoaded: (connectionsLoaded) => set({ connectionsLoaded }),
 
   setConnected: (connected, baseUrl) =>
     set((s) => ({ connected, baseUrl: baseUrl ?? s.baseUrl })),

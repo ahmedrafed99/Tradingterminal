@@ -5,7 +5,7 @@ import { useStore } from '../../../store/useStore';
 import { realtimeService } from '../../../services/realtimeService';
 import { isViewOnlyContract } from '../../../utils/viewOnly';
 import { useBrokerLink } from '../../../hooks/useBrokerLink';
-import type { BrokerLink } from '../../../utils/brokerLink';
+import { isDown, type BrokerLink } from '../../../utils/brokerLink';
 import type { ChartRefs, ChartId } from './types';
 import type { BacktestConfig } from '../CandlestickChart';
 import { useHistoricalBars } from './useHistoricalBars';
@@ -44,7 +44,7 @@ export function useChartBars(
 
   const { loading, error } = useHistoricalBars(refs, chartId, contract, timeframe, backtestConfig, connected, reconnectCount, tradeAnchorMapRef, ticksRemainingRef);
   // Another instrument's candles must not sit behind the "disconnected" message.
-  const brokerDown = !!link && link.status !== 'connected';
+  const brokerDown = isDown(link);
   useEffect(() => {
     if (!brokerDown) return;
     refs.series.current?.setData([]);

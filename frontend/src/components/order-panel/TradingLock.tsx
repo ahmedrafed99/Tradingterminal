@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useStore } from '../../store/useStore';
 import { HoldButton } from '../shared/HoldButton';
 import { useBrokerLink } from '../../hooks/useBrokerLink';
+import { isDown } from '../../utils/brokerLink';
 import { Button } from '../shared/Button';
 import { openConnectionSettings } from '../../utils/openConnectionSettings';
 
@@ -18,7 +19,7 @@ export function TradingLock({ children }: { children: ReactNode }) {
   const setOff = useStore((s) => s.setNewTradesOff);
   const blockedAttempts = useStore((s) => s.blockedAttempts);
   const link = useBrokerLink(useStore((s) => s.orderContract));
-  const down = link && link.status !== 'connected' ? link : null;
+  const down = isDown(link) ? link : null;
   // Never added, or disconnected by the user: there is nothing to reconnect to by itself
   const absent = down && (down.status === 'none' || down.status === 'disconnected');
   const locked = off || !!down;

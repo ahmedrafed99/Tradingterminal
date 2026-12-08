@@ -116,9 +116,11 @@ export default function App() {
         store.connections.forEach((c) => store.removeConnection(c.id));
         store.setAccounts([]);
       }
+      store.setConnectionsLoaded(true);
       setStartupDone(true);
       return;
     }
+    store.setConnectionsLoaded(false);
 
     const connectProfile = (p: CredentialProfile) => {
       store.addConnection({ id: p.id, exchange: p.exchange, userName: p.userName, label: p.label, baseUrl: p.baseUrl ?? 'https://api.topstepx.com', status: p.disconnected ? 'disconnected' : 'connecting' });
@@ -154,6 +156,8 @@ export default function App() {
           // The server's status doesn't carry every broker's name for a connection
           else if (p.label) store.updateConnection(p.id, { label: p.label });
         }
+        // Not set when this fails: an unreachable server says nothing about the user's logins
+        store.setConnectionsLoaded(true);
       })
       .catch((err) => {
         console.warn('[App] Status check failed:', err instanceof Error ? err.message : err);
