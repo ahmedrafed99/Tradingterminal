@@ -16,6 +16,8 @@ export interface Account {
   /** ISO code of the account's money, when the broker reports it (default USD). */
   currency?: string;
   ineligible?: boolean;
+  /** Why the broker won't let this account trade, in words for the user. */
+  warnings?: string[];
   /** Maximum Loss Limit floor (ProjectX/TopstepX only). Account is blown when balance <= maximumLoss. Updates once per day at session close. */
   maximumLoss?: number;
 }

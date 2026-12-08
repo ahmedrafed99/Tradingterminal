@@ -81,8 +81,11 @@ export function BuySellButtons() {
   const sizeBlocked = useStore(amountProblem) != null;
   const currencySign = useCurrencySymbol();
   const sizeLabel = useStore((s) => orderSizeLabel(s, currencySign));
+  // The broker's reason this account can't trade (permissions, account mode, region)
+  const accountBlock = accounts.find((a) => a.id === activeAccountId)?.warnings?.[0];
   const baseCanPlace =
     !sizeBlocked &&
+    !accountBlock &&
     activeAccountId != null &&
     orderContract != null &&
     marketOpen &&
@@ -234,6 +237,9 @@ export function BuySellButtons() {
           </div>
         );
       })()}
+      {accountBlock && (
+        <div className="text-xs text-(--color-warning) text-center">{accountBlock}</div>
+      )}
       {error && (
         <div className="text-xs text-(--color-error) mt-1">{error}</div>
       )}

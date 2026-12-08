@@ -191,6 +191,7 @@ This will drive:
 | [ProjectX](projectx.md) | ✅ Live | Futures | SignalR proxy | API key + username → JWT |
 | [cTrader](ctrader.md) | 🔄 Built, login verified, trading not yet verified | CFD (all cTrader brokers) | Native WebSocket `/ws/ct` | OAuth "Log in with cTrader" |
 | [Hyperliquid](hyperliquid.md) | 🔄 Built; trading not yet verified with a funded key | Crypto perpetuals | Native WebSocket `/ws/hl` | API wallet key → EIP-712 signing |
+| [OKX](okx.md) | 🔄 Verified on demo; live not yet tried | Crypto perpetuals | Native WebSocket `/ws/okx` | API key + secret + passphrase |
 | Binance, Bybit, OKX, Coinbase, Kraken, Hyperliquid (public data) | ✅ View-only | Crypto | Public WebSocket from the browser | None — see [view-only-exchanges](../shared/view-only-exchanges/README.md) |
 
 > View-only exchanges do **not** use the `ExchangeAdapter` pattern above: they are `PublicProvider`s

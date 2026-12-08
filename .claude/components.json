@@ -119,6 +119,22 @@
       "notes": "Contract ids HL.<coin> / HL.TEST.<coin>. Any number of accounts: one connection per wallet (<exchange>:<wallet>, exchanges hyperliquid / hyperliquid-testnet; account events over a socket per account, BrokerInfo.multipleConnections; backend adapters/hyperliquid/networks.ts, BrokerInfo.testnetId / testnetOf), testnet account id <wallet>:testnet. Contract.quantityUnit 'units' = coin sizing; isDecimalSized covers lots and coins (stop and targets sent with the order; cTrader takes one target, Hyperliquid several by percent: BrokerInfo.multipleTargets, utils/targets; the server holds extra targets until the fill, adapters/hyperliquid/deferredTargets.ts). cTrader and Hyperliquid share BrokerSocketAdapter. Size switch quantity/currency inside the size box (store sizeUnit + orderAmount, utils/amountSizing) for decimal-sized instruments; orderSize stays the quantity. Quick-size buttons are user-editable (QuickSizes, utils/quickSizes, store quickSizes). See docs/exchange-adapters/hyperliquid.md and docs/shared/order-panel/."
     },
     {
+      "name": "OKX",
+      "keywords": ["okx", "perpetuals", "demo trading", "api key", "passphrase", "account mode", "region restriction", "broker connection", "trading disabled warning"],
+      "files": [
+        "backend/src/adapters/okx/",
+        "backend/src/adapters/shared/accountChanges.ts",
+        "backend/src/__tests__/okx.test.ts",
+        "frontend/src/constants/brokers.ts",
+        "frontend/src/utils/okx.ts",
+        "frontend/src/components/settings/AddConnectionPanel.tsx",
+        "frontend/src/components/settings/ConnectionList.tsx",
+        "frontend/src/components/order-panel/BuySellButtons.tsx"
+      ],
+      "dependencies": ["BrokerInfo (constants/brokers) drives settings, symbol search tab, id routing"],
+      "notes": "Contract ids OKX.<instId> / OKX.DEMO.<instId>; exchanges okx / okx-demo. Sizes in coins, converted to contracts at the adapter. Account.warnings carries the reason trading is off (adapters/okx/restrictions.ts). Perpetuals only. See docs/exchange-adapters/okx.md."
+    },
+    {
       "name": "OrderPanelTab",
       "keywords": ["order panel", "order tab", "right side bar", "collapse order panel", "buy sell panel", "right rail"],
       "files": [

@@ -7,6 +7,7 @@ import rateLimit from 'express-rate-limit';
 
 import { findConnection } from './adapters/registry';
 import { HL_NETWORKS } from './adapters/hyperliquid/networks';
+import { OKX_NETWORKS } from './adapters/okx/networks';
 import authRoutes from './routes/authRoutes';
 import accountRoutes from './routes/accountRoutes';
 import marketDataRoutes from './routes/marketDataRoutes';
@@ -224,7 +225,7 @@ function reject(socket: Duplex, status: string): void {
 
 /** Socket path → the broker connection that serves it. */
 const BROKER_SOCKETS = new Map<string, string>([
-  ...HL_NETWORKS.map((n) => [n.wsPath, n.id] as [string, string]),
+  ...[...HL_NETWORKS, ...OKX_NETWORKS].map((n) => [n.wsPath, n.id] as [string, string]),
   ['/ws/ct', 'ctrader'],
 ]);
 

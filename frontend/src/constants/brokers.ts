@@ -6,8 +6,15 @@ export interface BrokerInfo {
   id: string;
   label: string;
   logo: string;
-  /** How the user signs in: typing an API key, approving access on the broker's own site, or an API wallet key. */
-  login: 'api-key' | 'oauth' | 'wallet-key';
+  /**
+   * How the user signs in: a username and API key, approving access on the broker's own site,
+   * an API wallet key, or an API key with its secrets (`credentialFields`).
+   */
+  login: 'api-key' | 'oauth' | 'wallet-key' | 'api-credentials';
+  /** The boxes to fill in for an `api-credentials` login. */
+  credentialFields?: { key: string; label: string }[];
+  /** Where the user gets those credentials. */
+  loginHelp?: string;
   /** Symbol put on the chart when this broker connects and nothing was picked yet. */
   defaultSymbol: string;
   /** Symbol search lists instruments before anything is typed. */
@@ -34,12 +41,16 @@ export interface BrokerInfo {
   testnetId?: string;
   /** Set on a testnet: the broker it belongs to, under which Settings and symbol search show it. */
   testnetOf?: string;
+  /** What the broker calls its testnet. */
+  testnetName?: string;
 }
 
 export const PROJECTX_ID = 'projectx';
 export const CTRADER_ID = 'ctrader';
 export const HYPERLIQUID_ID = 'hyperliquid';
 export const HYPERLIQUID_TESTNET_ID = 'hyperliquid-testnet';
+export const OKX_ID = 'okx';
+export const OKX_DEMO_ID = 'okx-demo';
 
 const HYPERLIQUID: BrokerInfo = {
   id: HYPERLIQUID_ID,
@@ -53,6 +64,32 @@ const HYPERLIQUID: BrokerInfo = {
   socketPath: '/ws/hl',
   multipleConnections: true,
   testnetId: HYPERLIQUID_TESTNET_ID,
+  trailingStops: false,
+  multipleTargets: true,
+  reportsLegPrices: true,
+  pointsPerUnit: true,
+  ignoresCmeSessions: true,
+};
+
+const OKX: BrokerInfo = {
+  id: OKX_ID,
+  label: 'OKX',
+  logo: 'https://www.google.com/s2/favicons?domain=okx.com&sz=64',
+  login: 'api-credentials',
+  credentialFields: [
+    { key: 'apiKey', label: 'API key' },
+    { key: 'secretKey', label: 'Secret key' },
+    { key: 'passphrase', label: 'Passphrase' },
+  ],
+  loginHelp: 'Create an API key on OKX with Read and Trade permissions only, never Withdraw. A demo key is created inside Demo trading.',
+  defaultSymbol: 'BTC',
+  listsOnEmptySearch: true,
+  category: { id: 'okx', label: 'OKX' },
+  contractPrefix: 'OKX.',
+  socketPath: '/ws/okx',
+  multipleConnections: true,
+  testnetId: OKX_DEMO_ID,
+  testnetName: 'Demo',
   trailingStops: false,
   multipleTargets: true,
   reportsLegPrices: true,
@@ -90,6 +127,16 @@ export const BROKERS: BrokerInfo[] = [
     socketPath: '/ws/hl-testnet',
     testnetId: undefined,
     testnetOf: HYPERLIQUID_ID,
+  },
+  OKX,
+  {
+    ...OKX,
+    id: OKX_DEMO_ID,
+    label: 'OKX demo',
+    contractPrefix: 'OKX.DEMO.',
+    socketPath: '/ws/okx-demo',
+    testnetId: undefined,
+    testnetOf: OKX_ID,
   },
 ];
 

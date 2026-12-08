@@ -6,6 +6,7 @@ A localhost web app for trading on a candlestick chart. Built on an adapter patt
 - [ProjectX (TopstepX)](https://gateway.docs.projectx.com/docs/intro) — CME futures
 - [cTrader Open API](https://help.ctrader.com/open-api/) — CFDs with any cTrader broker (see `docs/exchange-adapters/ctrader.md`)
 - Hyperliquid — crypto perpetuals, live or testnet, with an API wallet key (see `docs/exchange-adapters/hyperliquid.md`)
+- OKX — crypto perpetuals, live or demo, with an API key (see `docs/exchange-adapters/okx.md`)
 
 ---
 
@@ -76,7 +77,8 @@ docs/
     ├── README.md              — How the adapter pattern works, how to add exchanges
     ├── projectx.md            — ProjectX adapter specifics
     ├── ctrader.md             — cTrader adapter specifics + setup
-    └── hyperliquid.md         — Hyperliquid adapter specifics
+    ├── hyperliquid.md         — Hyperliquid adapter specifics
+    └── okx.md                 — OKX adapter specifics
 ```
 
 ### Quick Lookup
@@ -89,6 +91,7 @@ docs/
 | cTrader (Log in with cTrader, CFD symbols, setup) | `docs/exchange-adapters/ctrader.md` |
 | Hyperliquid (connect, symbols, order sizes, stop / target, live updates, limits) | `docs/exchange-adapters/hyperliquid.md` |
 | Hyperliquid API reference                   | `docs/crypto/hyperliquid/` |
+| OKX (connect, demo, regions, why trading is disabled, order sizes, limits) | `docs/exchange-adapters/okx.md` |
 | View-only exchanges (Binance, Bybit, OKX, Coinbase, Kraken, Hyperliquid — charts without login/trading) | `docs/shared/view-only-exchanges/` |
 | Guest mode / hiding trading UI for view-only charts | `docs/shared/view-only-exchanges/` → How it behaves |
 | Watchlist (right side panel with live prices; starred instruments; Watchlist tab in symbol picker) | `docs/shared/view-only-exchanges/` → Watchlist |

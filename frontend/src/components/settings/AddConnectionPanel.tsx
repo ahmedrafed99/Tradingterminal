@@ -11,7 +11,7 @@ import { Checkbox } from '../shared/Checkbox';
 import { SymbolLogo } from '../shared/SymbolLogo';
 
 const DEFAULT_BASE_URL = 'https://api.topstepx.com';
-const NETWORKS = [{ label: 'Test', isTestnet: true }, { label: 'Live', isTestnet: false }];
+const NETWORKS = [{ isTestnet: true }, { isTestnet: false }];
 const INPUT_CLS = 'w-full bg-(--color-input) border border-(--color-border) rounded-lg text-sm text-(--color-text-bright) placeholder-(--color-text-dim) focus:outline-none focus:border-(--color-text-dim) transition-all disabled:opacity-50';
 
 function Field({ label, hint, ...input }: { label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
@@ -48,19 +48,29 @@ export function AddConnectionPanel({ onClose }: { onClose: () => void }) {
 
   const [isTestnet, setIsTestnet] = useState(true);
   const [walletKey, setWalletKey] = useState('');
+  /** What was typed in an `api-credentials` broker's boxes. */
+  const [keys, setKeys] = useState<Record<string, string>>({});
 
   const broker = getBroker(brokerId)!;
   const oauth = broker.login === 'oauth';
   const wallet = broker.login === 'wallet-key';
+  const credentials = broker.login === 'api-credentials';
+  /** The server holds these logins and names the connection itself. */
+  const keyed = wallet || credentials;
+  const fields = broker.credentialFields ?? [];
+  const complete = wallet ? !!walletKey.trim() : fields.every((f) => keys[f.key]?.trim());
 
-  async function connectWithWalletKey() {
+  async function connectWithKeys() {
     setError(null);
     setBusy(true);
     const exchange = (isTestnet && broker.testnetId) || broker.id;
     const name = label.trim() || undefined;
     try {
-      // The server names the connection after the wallet, so the row is added once it answers
-      const id = await authService.connectWalletKey(exchange, walletKey.trim(), rememberCredentials, name);
+      // The server names the connection after the account, so the row is added once it answers
+      const typed = wallet
+        ? { privateKey: walletKey.trim() }
+        : Object.fromEntries(fields.map((f) => [f.key, keys[f.key].trim()]));
+      const id = await authService.connectKeys(exchange, typed, rememberCredentials, name);
       addConnection({ id, exchange, userName: id, label: name, baseUrl: '', status: 'connected' });
       // Not remembering: drop a key saved earlier, so a reload can't bring it back
       if (!rememberCredentials) await credentialService.remove(id).catch(() => {});
@@ -120,7 +130,7 @@ export function AddConnectionPanel({ onClose }: { onClose: () => void }) {
             key={b.id}
             variant="tab"
             active={b.id === brokerId}
-            onClick={b.id === brokerId ? undefined : () => { setBrokerId(b.id); setError(null); }}
+            onClick={b.id === brokerId ? undefined : () => { setBrokerId(b.id); setKeys({}); setError(null); }}
             disabled={busy}
           >
             <span className="flex items-center" style={{ gap: 8 }}>
@@ -131,31 +141,41 @@ export function AddConnectionPanel({ onClose }: { onClose: () => void }) {
         ))}
       </div>
 
-      {wallet ? (
+      {keyed ? (
         <>
           <div className="flex items-center" style={{ gap: 8, marginBottom: 12 }}>
             <span className="text-xs text-(--color-text-medium)" style={{ marginRight: 4 }}>Network</span>
             {NETWORKS.map((n) => (
               <Button
-                key={n.label}
+                key={String(n.isTestnet)}
                 variant="tab"
                 active={n.isTestnet === isTestnet}
                 onClick={n.isTestnet === isTestnet ? undefined : () => { setIsTestnet(n.isTestnet); setError(null); }}
                 disabled={busy}
               >
-                {n.label}
+                {n.isTestnet ? broker.testnetName ?? 'Test' : 'Live'}
               </Button>
             ))}
           </div>
           <div style={{ marginBottom: 12 }}>
             <Field label="Label" hint="optional" type="text" value={label} onChange={(e) => setLabel(e.target.value)} disabled={busy} placeholder="Main, Scalping…" />
           </div>
-          <div style={{ marginBottom: 12 }}>
-            <Field label="API wallet private key" type="password" name="wallet-key" autoComplete="off" value={walletKey} onChange={(e) => setWalletKey(e.target.value)} disabled={busy} placeholder="0x…" />
-          </div>
+          {wallet ? (
+            <div style={{ marginBottom: 12 }}>
+              <Field label="API wallet private key" type="password" name="wallet-key" autoComplete="off" value={walletKey} onChange={(e) => setWalletKey(e.target.value)} disabled={busy} placeholder="0x…" />
+            </div>
+          ) : fields.map((f) => (
+            <div key={f.key} style={{ marginBottom: 12 }}>
+              <Field label={f.label} type="password" name={`${broker.id}-${f.key}`} autoComplete="new-password" value={keys[f.key] ?? ''} onChange={(e) => setKeys({ ...keys, [f.key]: e.target.value })} disabled={busy} />
+            </div>
+          ))}
           <p className="text-xs text-(--color-text-medium)" style={{ marginBottom: 12 }}>
-            Create an API wallet on {broker.label} (More → API) and paste its private key. It can trade but cannot withdraw.
-            Don't use your main wallet's key.
+            {wallet ? (
+              <>
+                Create an API wallet on {broker.label} (More → API) and paste its private key. It can trade but cannot withdraw.
+                Don't use your main wallet's key.
+              </>
+            ) : broker.loginHelp}
           </p>
           <div style={{ marginBottom: 14 }}>
             <Checkbox checked={rememberCredentials} onChange={setRememberCredentials} label="Remember key (stored encrypted on the server)" className="text-xs" />
@@ -189,8 +209,8 @@ export function AddConnectionPanel({ onClose }: { onClose: () => void }) {
         <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
         {!signedIn ? (
           <Button variant="filled" onClick={() => openAuthModal()}>Sign in</Button>
-        ) : wallet ? (
-          <Button variant="filled" onClick={connectWithWalletKey} disabled={busy || !walletKey.trim()}>
+        ) : keyed ? (
+          <Button variant="filled" onClick={connectWithKeys} disabled={busy || !complete}>
             {busy ? 'Connecting…' : 'Connect'}
           </Button>
         ) : oauth ? (

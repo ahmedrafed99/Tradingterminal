@@ -292,7 +292,7 @@ export function TopBar() {
                             {id && <span style={{ transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: privacyOn ? 0.4 : 1, filter: privacyOn ? 'blur(5px)' : 'none', userSelect: privacyOn ? 'none' : 'auto' }}> - {id}</span>}
                           </span>
                           <span className="flex items-center gap-2" style={{ marginLeft: 16 }}>
-                            {getBroker(a.exchange)?.testnetOf && <TestnetTag className="-my-1" />}
+                            {getBroker(a.exchange)?.testnetOf && <TestnetTag className="-my-1" name={getBroker(a.exchange)?.testnetName} />}
                             {a.ineligible && (
                               <span className="text-xs font-semibold" style={{ color: 'var(--color-sell)' }}>Blown</span>
                             )}

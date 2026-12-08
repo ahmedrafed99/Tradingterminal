@@ -50,13 +50,16 @@ function ConnectionRow({ conn, broker, busy, onConnect, onDisconnect, onRename, 
   busy: boolean;
 } & RowActions) {
   const [renaming, setRenaming] = useState(false);
-  // Wallet accounts are told apart by their account's name
-  const walletName = useStore((s) => broker.login === 'wallet-key' ? s.accounts.find((a) => a.connectionId === conn.id)?.name : undefined);
+  const account = useStore((s) => s.accounts.find((a) => a.connectionId === conn.id));
+  // Wallet and key logins are told apart by their account's name
+  const keyed = broker.login === 'wallet-key' || broker.login === 'api-credentials';
+  const accountName = keyed ? account?.name : undefined;
+  const warnings = conn.status === 'connected' ? account?.warnings ?? [] : [];
   const usesApiKey = broker.login === 'api-key';
   // Disconnected, the account's name is gone: show the wallet's short address
   const wallet = broker.login === 'wallet-key' ? conn.id.split(':')[1] : undefined;
   const shortWallet = wallet && `${wallet.slice(0, 6)}…${wallet.slice(-4)}`;
-  const name = conn.label ?? walletName ?? (usesApiKey ? conn.userName : shortWallet ?? broker.label);
+  const name = conn.label ?? accountName ?? (usesApiKey ? conn.userName : shortWallet ?? broker.label);
 
   return (
     <div className="flex items-center gap-3" style={{ padding: '10px 14px' }}>
@@ -75,7 +78,7 @@ function ConnectionRow({ conn, broker, busy, onConnect, onDisconnect, onRename, 
             {conn.label && usesApiKey && <span className="text-(--color-text-dim) font-normal"> ({conn.userName})</span>}
           </span>
         )}
-        {broker.testnetOf && <TestnetTag className="ml-3" />}
+        {broker.testnetOf && <TestnetTag className="ml-3" name={broker.testnetName} />}
         {usesApiKey && (
           <span className="text-xs text-(--color-text-dim) ml-3">{conn.baseUrl.replace('https://', '')}</span>
         )}
@@ -85,6 +88,9 @@ function ConnectionRow({ conn, broker, busy, onConnect, onDisconnect, onRename, 
         {conn.errorMessage && (
           <span className="text-xs text-(--color-error) ml-3">{conn.errorMessage}</span>
         )}
+        {warnings.map((warning) => (
+          <p key={warning} className="text-xs text-(--color-warning)" style={{ marginTop: 4 }}>{warning}</p>
+        ))}
       </div>
       <div className="flex items-center gap-2 shrink-0">
         {conn.status === 'connected' ? (

@@ -29,12 +29,12 @@ export const authService = {
     await api.post('/auth/connect', { exchange: 'ctrader', credentials: { code } });
   },
 
-  /** Connect a wallet-key broker with an API wallet key. Returns the new connection's id. */
-  async connectWalletKey(exchange: string, privateKey: string, remember: boolean, label?: string): Promise<string> {
+  /** Connect a broker with the keys the user typed. Returns the new connection's id. */
+  async connectKeys(exchange: string, keys: Record<string, string>, remember: boolean, label?: string): Promise<string> {
     try {
       const res = await api.post<{ connectionId: string }>('/auth/connect', {
         exchange,
-        credentials: { privateKey, remember: String(remember), ...(label ? { label } : {}) },
+        credentials: { ...keys, remember: String(remember), ...(label ? { label } : {}) },
       });
       return res.data.connectionId;
     } catch (err) {

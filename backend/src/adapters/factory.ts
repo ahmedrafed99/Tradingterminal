@@ -3,11 +3,14 @@ import { createProjectXAdapter } from './projectx';
 import { createHyperliquidAdapter } from './hyperliquid';
 import { HL_NETWORKS } from './hyperliquid/networks';
 import { createCTraderAdapter } from './ctrader';
+import { createOkxAdapter } from './okx';
+import { OKX_NETWORKS } from './okx/networks';
 
 const factories: Record<string, () => ExchangeAdapter> = {
   projectx: createProjectXAdapter,
   ...Object.fromEntries(HL_NETWORKS.map((n) => [n.id, () => createHyperliquidAdapter(n)])),
   ctrader: createCTraderAdapter,
+  ...Object.fromEntries(OKX_NETWORKS.map((n) => [n.id, () => createOkxAdapter(n)])),
 };
 
 export function createAdapter(exchange: string): ExchangeAdapter {

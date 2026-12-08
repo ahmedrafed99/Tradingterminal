@@ -12,8 +12,8 @@ import { HL_NETWORKS, hyperliquidExchangeFor } from '../adapters/hyperliquid/net
 
 /**
  * Connect one app user to a broker. The connection belongs to that user only.
- * Returns the connectionId. ProjectX (by username) and Hyperliquid (by wallet) allow several
- * logins side by side. Without credentials, `savedId` names the saved login to reconnect.
+ * Returns the connectionId. ProjectX (by username), Hyperliquid (by wallet) and OKX (by user id)
+ * allow several logins side by side. Without credentials, `savedId` names the saved login to reconnect.
  */
 export async function connectBroker(
   userId: number,
@@ -107,7 +107,7 @@ function knownConnectionId(userId: number, exchange: string, key: string, login:
     return a.name === exchange && a.auth.accountKey?.() === key;
   });
   return live ?? readProfiles(userId).find((p) =>
-    p.exchange === exchange && (p.secrets?.['wallet'] === key || p.secrets?.['privateKey'] === login['privateKey']))?.id;
+    p.exchange === exchange && (p.secrets?.['wallet'] === key || (!!login['privateKey'] && p.secrets?.['privateKey'] === login['privateKey'])))?.id;
 }
 
 const RESUME_RETRY_MS = 30_000;
