@@ -15,6 +15,7 @@ import type {
   QuoteHandler, DepthHandler, OrderHandler, PositionHandler,
   AccountHandler, TradeHandler, MarketTick, MarketTickHandler, HubStateHandler, HubStates,
 } from '../types';
+import { reportConnectionDown, type DownReport } from '../../utils/connectionDownReports';
 
 // ---------------------------------------------------------------------------
 // Message shapes from backend
@@ -148,6 +149,11 @@ export class ProjectXRealtimeAdapter implements RealtimeAdapter {
 
   private _dispatch(msg: BackendEvent): void {
     switch (msg.event) {
+
+      case 'accountDown':
+      case 'accountUp':
+        reportConnectionDown({ ...(msg as DownReport), up: msg.event === 'accountUp' });
+        break;
 
       case 'GatewayQuote': {
         const contractId = msg.contractId ?? '';

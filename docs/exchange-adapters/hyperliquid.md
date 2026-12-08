@@ -23,7 +23,7 @@ no third-party SDK.
 | SL / TP | From the panel, bracket presets and the chart. Distances are in dollars of price. One stop for the whole size. One or several targets; with several, each takes a percent of the order (set in the bracket preset, split equally if not set) and must be worth at least $10. Preset contract quantities and move-stop rules are ignored. |
 | Live updates | Orders, positions, fills, balance and quotes over `/ws/hl` (testnet: `/ws/hl-testnet`). |
 | Balance history | Stats dashboard → chart → Balance tab. Deposits and withdrawals (USDC in or out, incl. sends to/from other wallets) come from the exchange's ledger; the app combines them with the trades. |
-| Liquidation line | A thick dashed orange-red line labelled "⚠ Liq" (white text) at the open position's liquidation price. Can't be dragged. It moves as the exchange recalculates it (checked on account events and every 10 s), and is absent when the exchange reports none. |
+| Liquidation line | A thick dashed orange-red line labelled "⚠ Liq" (white text) at the open position's liquidation price. Can't be dragged. It moves as the exchange recalculates it (checked on account events only), and is absent when the exchange reports none. |
 
 Not supported: trailing stops (the chart's Trail button is hidden), changing leverage or margin mode
 (the account's current setting applies), resizing a take profit with the chart's − / + buttons,
@@ -183,8 +183,9 @@ One upstream socket per connected user (`hyperliquid/realtime.ts`); the browser 
 
 An account refresh reads open orders, positions and balance and sends only what changed
 (`GatewayUserOrder` / `GatewayUserPosition` / `GatewayUserAccount`). A position is sent again when its
-size, side, entry or liquidation price changes. It also runs every 10 seconds
-in case an event is missed. The upstream socket is pinged every 30 seconds and reconnects with backoff.
+size, side, entry or liquidation price changes. It runs only when the stream reports a change or
+reconnects (a failed read is retried a few times). The upstream socket is pinged every 10 seconds,
+dropped when nothing comes back, and reconnects with backoff.
 
 ---
 

@@ -3,6 +3,7 @@ import { isConnected, getAdapter, getAdapterForAccount, getAdapterByExchange, ge
 import { publicAdapter, publicAdapterForContract } from '../adapters/publicData';
 import type { ExchangeAdapter } from '../adapters/types';
 import { userIdOf } from '../identity/session';
+import { isConnectionFailure } from '../adapters/shared/connectionFailure';
 
 /**
  * Resolve the signed-in user's exchange adapter for a request.
@@ -29,7 +30,7 @@ export function resolveAdapter(req: Request) {
 function sendFailure(res: Response, err: unknown): void {
   const msg = err instanceof Error ? err.message : 'Unknown error';
   console.error('[withConnection]', msg);
-  res.status(502).json({ success: false, errorMessage: msg });
+  res.status(502).json({ success: false, errorMessage: msg, ...(isConnectionFailure(err) && { connectionLost: true }) });
 }
 
 /**
@@ -63,7 +64,7 @@ export function withConnection(
 ): RequestHandler {
   return async (req: Request, res: Response) => {
     if (!isConnected(userIdOf(req))) {
-      res.status(401).json({ success: false, errorMessage: 'Not connected' });
+      res.status(401).json({ success: false, errorMessage: 'Not connected', notHeld: true });
       return;
     }
     try {

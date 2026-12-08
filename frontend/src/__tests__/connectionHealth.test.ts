@@ -1,12 +1,17 @@
 /**
- * A connection that stops working mid-session is marked as down, and only that one.
+ * A broken connection is noticed from the broker's private stream or a failed user request,
+ * never on a timer, and only that one is marked as down.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { startConnectionHealth, HEALTH_CHECK_MS } from '../hooks/useConnectionHealth';
+import { watchConnections } from '../services/connectionDown';
+import { checkRestoredConnections } from '../services/restoredConnections';
 import { authService } from '../services/authService';
 import { reconnect } from '../services/reconnect';
+import { noteFailedRequest, reportConnectionDown } from '../utils/connectionDownReports';
+import { downAccountLink } from '../utils/brokerLink';
 import { useStore } from '../store/useStore';
 import type { ConnectionProfile } from '../store/slices/connectionSlice';
+import type { Account } from '../services/accountService';
 
 // The store reads browser storage as it loads
 vi.hoisted(() => {
@@ -21,56 +26,70 @@ vi.hoisted(() => {
 vi.mock('../services/reconnect', () => ({ reconnect: vi.fn() }));
 vi.mock('../services/authService', () => ({ authService: { health: vi.fn() } }));
 
-const conn = (id: string): ConnectionProfile => ({ id, exchange: id, userName: id, baseUrl: '', status: 'connected' });
+const conn = (id: string, exchange = id): ConnectionProfile => ({ id, exchange, userName: id, baseUrl: '', status: 'connected' });
 const statusOf = (id: string) => useStore.getState().connections.find((c) => c.id === id)?.status;
-const checks = (n: number) => vi.advanceTimersByTimeAsync(HEALTH_CHECK_MS * n);
 const health = vi.mocked(authService.health);
 
-describe('connection health', () => {
+describe('selected account', () => {
+  it('is down when its own connection is, even if the same broker has another one', () => {
+    const connections: ConnectionProfile[] = [{ ...conn('a', 'hyperliquid'), status: 'error' }, conn('b', 'hyperliquid')];
+    expect(downAccountLink(connections, { exchange: 'hyperliquid', connectionId: 'a' })?.status).toBe('error');
+    expect(downAccountLink(connections, { exchange: 'hyperliquid', connectionId: 'b' })).toBeNull();
+  });
+});
+
+describe('noticing a dropped connection', () => {
   let stop: () => void;
   beforeEach(() => {
-    vi.clearAllMocks();
-    vi.useFakeTimers();
-    useStore.setState({ connections: [conn('okx'), conn('hyperliquid')] });
-    stop = startConnectionHealth();
+    vi.resetAllMocks();
+    useStore.setState({
+      connections: [conn('okx'), conn('hl-1', 'hyperliquid'), conn('hl-2', 'hyperliquid')],
+      accounts: [{ id: 'wallet-2', exchange: 'hyperliquid', connectionId: 'hl-2' } as Account],
+    });
+    stop = watchConnections();
   });
   afterEach(() => { stop(); vi.useRealTimers(); });
 
-  it('marks a failing broker as down after two checks, leaving the others', async () => {
-    health.mockResolvedValue({ okx: { ok: false, reason: 'status code 401' }, hyperliquid: { ok: true } });
-    await checks(1);
-    expect(statusOf('okx')).toBe('connected');
-    await checks(1);
-    expect(statusOf('okx')).toBe('error');
-    expect(statusOf('hyperliquid')).toBe('connected');
-  });
-
-  it('ignores a single hiccup', async () => {
-    const ok = { okx: { ok: true }, hyperliquid: { ok: true } };
-    const bad = { ...ok, okx: { ok: false } };
-    health.mockResolvedValueOnce(bad).mockResolvedValueOnce(ok).mockResolvedValueOnce(bad);
-    await checks(3);
-    expect(statusOf('okx')).toBe('connected');
-  });
-
-  it('signs in again when the server no longer holds the connection', async () => {
-    health.mockResolvedValue({ hyperliquid: { ok: true } });
-    await checks(2);
-    expect(reconnect).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(reconnect).mock.calls[0][0].id).toBe('okx');
-  });
-
-  it('asks nothing while the app is not on screen', async () => {
-    vi.stubGlobal('document', { visibilityState: 'hidden' });
-    await checks(3);
+  it('asks nothing by itself', async () => {
+    vi.useFakeTimers();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(health).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
   });
 
-  it('says nothing when the app server cannot be reached', async () => {
-    health.mockRejectedValue(new Error('Network Error'));
-    await checks(3);
+  it('marks the account the stream names, leaving the rest', () => {
+    reportConnectionDown({ exchange: 'hyperliquid', accountId: 'wallet-2', reason: 'gone' });
+    expect(statusOf('hl-2')).toBe('error');
+    expect(statusOf('hl-1')).toBe('connected');
     expect(statusOf('okx')).toBe('connected');
-    expect(reconnect).not.toHaveBeenCalled();
+    expect(health).not.toHaveBeenCalled();
+  });
+
+  it('clears the notice when the stream comes back', () => {
+    const whose = { exchange: 'hyperliquid', accountId: 'wallet-2' };
+    reportConnectionDown({ ...whose, reason: 'gone' });
+    reportConnectionDown({ ...whose, up: true });
+    expect(statusOf('hl-2')).toBe('connected');
+  });
+
+  it('acts on a request only when the server says the connection caused the failure', () => {
+    const request = { url: '/orders/place', data: JSON.stringify({ accountId: 'wallet-2' }) };
+    noteFailedRequest(request, { errorMessage: 'Not enough margin' });
+    expect(statusOf('hl-2')).toBe('connected');
+    noteFailedRequest(request, { errorMessage: 'status code 401', connectionLost: true });
+    expect(statusOf('hl-2')).toBe('error');
+    expect(health).not.toHaveBeenCalled();
+  });
+
+  it('signs in again when the server holds no connection', () => {
+    noteFailedRequest({ url: '/accounts' }, { errorMessage: 'Not connected', notHeld: true });
+    expect(reconnect).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks once after a page load, marking what no longer works', async () => {
+    health.mockResolvedValue({ okx: { ok: false, reason: 'refused' }, 'hl-1': { ok: true }, 'hl-2': { ok: true } });
+    await checkRestoredConnections();
+    expect(health).toHaveBeenCalledTimes(1);
+    expect(statusOf('okx')).toBe('error');
+    expect(statusOf('hl-1')).toBe('connected');
   });
 });

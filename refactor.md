@@ -8,8 +8,8 @@ For every failure: what happened, why (if known), what to do next (retry, reconn
 
 - [x] Broker not connected: chart, symbol search, order panel, top bar
 - [x] Chart history request fails: plain message with Try again
-- [x] Connection that stops working mid-session (VPN switch, expired key) is noticed and shown as disconnected
-- [x] Server restarted while the app is open: the app notices its brokers are gone
+- [x] Connection that stops working mid-session (VPN switch, expired key) is shown as disconnected when its private stream or a user action says so (no timed checks)
+- [x] Server restarted while the app is open: noticed at the next failed action, then signed in again
 - [ ] Order, modify, cancel and close failures: plain reason instead of the broker's raw text
 - [ ] Bottom panel (orders, positions, trades, stats): failed or unavailable is not shown as "empty"
 - [ ] Watchlist, symbol search and view-only data failures: message with retry

@@ -14,6 +14,10 @@ import { EventEmitter } from 'events';
 import type WebSocket from 'ws';
 import { debugLog } from '../utils/debugLog';
 import { userIdOfConnectionKey } from '../adapters/registry';
+import { accountDown, accountUp } from '../adapters/shared/privateStream';
+
+/** How long a TopstepX account hub may stay down before the app is told. */
+const USER_HUB_GRACE_MS = 15_000;
 
 // ---------------------------------------------------------------------------
 // Minimal realtime types (mirrors frontend/src/adapters/types.ts)
@@ -170,8 +174,8 @@ class BackendRealtimeService extends EventEmitter {
   async disconnectUser(connectionId: string): Promise<void> {
     const hub = this.userHubs.get(connectionId);
     if (hub) {
-      await hub.stop().catch(() => {});
       this.userHubs.delete(connectionId);
+      await hub.stop().catch(() => {});
     }
     this.connectionTokens.delete(connectionId);
 
@@ -201,10 +205,11 @@ class BackendRealtimeService extends EventEmitter {
 
   /** Full teardown — all hubs, all subscriptions. */
   async disconnect(): Promise<void> {
-    for (const hub of this.userHubs.values()) {
+    const hubs = [...this.userHubs.values()];
+    this.userHubs.clear();
+    for (const hub of hubs) {
       await hub.stop().catch(() => {});
     }
-    this.userHubs.clear();
     await this.marketHub?.stop().catch(() => {});
     this.marketHub    = null;
     this.marketHubOwner = null;
@@ -490,8 +495,8 @@ class BackendRealtimeService extends EventEmitter {
     // Stop any existing hub for this connection
     const existing = this.userHubs.get(connectionId);
     if (existing) {
-      await existing.stop().catch(() => {});
       this.userHubs.delete(connectionId);
+      await existing.stop().catch(() => {});
     }
 
     const hub = new signalR.HubConnectionBuilder()
@@ -567,12 +572,29 @@ class BackendRealtimeService extends EventEmitter {
       debugLog.log('realtimeService:gatewaylogout', { hub: 'user', connectionId });
     });
 
+    // TopstepX drops and restores these hubs routinely, so only one that stays down counts
+    let downTimer: ReturnType<typeof setTimeout> | null = null;
+    const cancelDown = () => { if (downTimer) clearTimeout(downTimer); downTimer = null; };
+    const login = connectionId.slice(connectionId.indexOf(':') + 1);
+    let toldDown = false;
+    const reportDown = () => {
+      cancelDown();
+      if (owner == null || this.userHubs.get(connectionId) !== hub) return;
+      toldDown = true;
+      this._sendToUser(owner, accountDown('projectx', 'TopstepX could not be reached', { connectionId: login }));
+    };
+
     hub.onreconnecting(() => {
+      cancelDown();
+      downTimer = setTimeout(reportDown, USER_HUB_GRACE_MS);
       this._sendToUser(owner, { event: 'hubState', hub: 'user', state: 'reconnecting' });
       debugLog.log('realtimeService:user:reconnecting', { connectionId });
     });
 
     hub.onreconnected(() => {
+      cancelDown();
+      if (toldDown) this._sendToUser(owner, accountUp('projectx', { connectionId: login }));
+      toldDown = false;
       // Re-subscribe only this connection's accounts
       for (const accountId of this.subscribedAccounts) {
         if (this.accountToConnection.get(accountId) === connectionId) {
@@ -585,6 +607,7 @@ class BackendRealtimeService extends EventEmitter {
     });
 
     hub.onclose(() => {
+      reportDown();
       // Only report "disconnected" when all of this user's hubs are gone
       if (owner != null && !this._userHubUp(owner, hub)) {
         this._sendToUser(owner, { event: 'hubState', hub: 'user', state: 'disconnected' });

@@ -13,7 +13,9 @@ import { authService } from './services/authService';
 import { accountService } from './services/accountService';
 import { credentialService, type CredentialProfile } from './services/credentialService';
 import { connectSavedProfile } from './services/savedLogin';
-import { useConnectionHealth } from './hooks/useConnectionHealth';
+import { checkRestoredConnections } from './services/restoredConnections';
+import { watchConnections } from './services/connectionDown';
+import { useKnownAccounts } from './hooks/useKnownAccounts';
 import { brokerLink, isComingBack } from './utils/brokerLink';
 import { BROKERS, brokerIdOf, getBroker, brokerOfContract } from './constants/brokers';
 import { marketDataService } from './services/marketDataService';
@@ -97,7 +99,10 @@ export default function App() {
   useAlertsSync();
 
   // A connection that stops working mid-session is marked as down
-  useConnectionHealth();
+  useEffect(() => (IS_DEMO ? undefined : watchConnections()), []);
+
+  // A broker that can't answer keeps its accounts listed
+  useKnownAccounts();
 
   // The selected account stays on the chart's broker
   useAccountFollowsChart();
@@ -149,6 +154,7 @@ export default function App() {
             store.addConnection({ id, exchange: s.exchange, userName: id, label: s.label, baseUrl: s.baseUrl ?? 'https://api.topstepx.com', status: 'connected' });
             restoredIds.add(id);
           }
+          void checkRestoredConnections();
         }
         // 2. Auto-connect saved profiles that aren't already active
         const profiles = await credentialService.loadAll();

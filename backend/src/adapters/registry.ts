@@ -151,7 +151,12 @@ export function getAdapterForAccount(userId: number, accountId: string): Exchang
   const s = scope(userId);
   const connId = s.accountToConnection.get(accountId);
   if (connId && s.adapters.has(connId)) return getAdapter(userId, connId);
-  return getAdapter(userId); // fall back to this user's default
+  const fallback = getAdapter(userId); // fall back to this user's default
+  // A one-account broker trades its own account whatever id it is given, so never hand it another's
+  if (fallback.ownAccountId && fallback.ownAccountId() !== accountId) {
+    throw new Error('The broker for this account is not connected');
+  }
+  return fallback;
 }
 
 /**

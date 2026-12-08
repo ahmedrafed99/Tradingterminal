@@ -4,6 +4,7 @@ import type { Duplex } from 'stream';
 import type { NativeWsRealtime } from '../types';
 import { acceptBrowser } from '../shared/browserSocket';
 import { accountChanges, type AccountSnapshot } from '../shared/accountChanges';
+import { accountDown, accountUp } from '../shared/privateStream';
 import type { OkxClient, OkxState } from './client';
 import { instIdOf, orderId, type OkxIds } from './ids';
 import { toCoins, type OkxInstruments } from './instruments';
@@ -14,8 +15,8 @@ import { openOrders, STATUS, type AppOrder } from './orders';
 import { openPositions, positionChanged, type AppPosition } from './positions';
 import { mapFill, type OkxFill } from './trades';
 
-/** Safety net in case an account event is missed. */
-const REFRESH_MS = 10_000;
+/** Waits before reading again after a failed read. */
+const REFRESH_RETRY_MS = [2_000, 5_000, 15_000];
 const REFRESH_DEBOUNCE_MS = 200;
 const MARKET_CHANNELS = ['tickers', 'trades'];
 /** The trades feed can open with older prints than this; they are not live. */
@@ -48,10 +49,11 @@ export function createRealtime(
   const fillPrices = new Map<string, number>();
   let accountWatched = false;
   let snapshot: AccountSnapshot<AppOrder, AppPosition> | null = null;
-  let refreshTimer: ReturnType<typeof setInterval> | null = null;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let refreshing = false;
   let refreshAgain = false;
+  let retries = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   const send = (ws: WebSocket, payload: unknown) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload)); };
   const toAccount = (payload: unknown) => { for (const ws of accountClients) send(ws, payload); };
@@ -59,6 +61,14 @@ export function createRealtime(
   const hubState = (hub: 'market' | 'user', value: string) => {
     for (const ws of clients) send(ws, { event: 'hubState', hub, state: value });
   };
+
+  const reportDown = (reason: string) => toAccount(accountDown(network.id, reason, { accountId: client.accountId() }));
+  // Both signed-in streams must be back
+  const reportUp = () => {
+    if (account.isReady() && algos.isReady()) toAccount(accountUp(network.id, { accountId: client.accountId() }));
+  };
+  /** Without it OKX also repeats these every few seconds, and each repeat would be read again. */
+  const ON_CHANGE_ONLY = JSON.stringify({ updateInterval: '0' });
 
   const marketChannels = (instId: string): OkxChannel[] => MARKET_CHANNELS.map((channel) => ({ channel, instId }));
 
@@ -72,7 +82,13 @@ export function createRealtime(
   const account = createSocket({
     url: () => wsUrl(state.region, state.isDemo, 'private'),
     login: state,
-    channels: () => [{ channel: 'orders', instType: 'SWAP' }, { channel: 'positions', instType: 'SWAP' }, { channel: 'account' }],
+    channels: () => [
+      { channel: 'orders', instType: 'SWAP' },
+      { channel: 'positions', instType: 'SWAP', extraParams: ON_CHANGE_ONLY },
+      { channel: 'account', extraParams: ON_CHANGE_ONLY },
+    ],
+    onDown: reportDown,
+    onUp: reportUp,
     onData: onAccount,
     onState: (value) => { hubState('user', value); if (value === 'connected') refresh(); },
   });
@@ -83,6 +99,8 @@ export function createRealtime(
     login: state,
     channels: () => [{ channel: 'orders-algo', instType: 'SWAP' }],
     onData: onAlgo,
+    onDown: reportDown,
+    onUp: reportUp,
   });
 
   // ── Account refresh: read the account and report what changed ──
@@ -109,7 +127,13 @@ export function createRealtime(
     if (refreshing) { refreshAgain = true; return; }
     refreshing = true;
     reportChanges()
-      .catch((err) => console.warn('[OKX WS] account refresh failed:', err instanceof Error ? err.message : err))
+      .then(() => { retries = 0; })
+      .catch((err) => {
+        console.warn('[OKX WS] account refresh failed:', err instanceof Error ? err.message : err);
+        // Nothing reads on a timer, so a change just reported by the stream is tried again
+        const delay = REFRESH_RETRY_MS[retries++];
+        if (delay) retryTimer = setTimeout(refresh, delay);
+      })
       .finally(() => {
         refreshing = false;
         if (refreshAgain) { refreshAgain = false; refresh(); }
@@ -197,9 +221,10 @@ export function createRealtime(
     account.close();
     algos.close();
     if (debounceTimer) clearTimeout(debounceTimer);
-    if (refreshTimer) clearInterval(refreshTimer);
+    if (retryTimer) clearTimeout(retryTimer);
     debounceTimer = null;
-    refreshTimer = null;
+    retryTimer = null;
+    retries = 0;
     accountWatched = false;
     snapshot = null;
     watchers.clear();
@@ -228,7 +253,6 @@ export function createRealtime(
       account.connect();
       algos.connect();
       refresh();
-      refreshTimer = setInterval(refresh, REFRESH_MS);
     }
   }
 

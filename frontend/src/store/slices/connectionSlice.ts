@@ -39,6 +39,9 @@ export interface AccountsState {
   accounts: Account[];
   activeAccountId: string | null;
   setAccounts: (accounts: Account[]) => void;
+  /** Accounts last seen, so a broker that can't answer still has them listed. */
+  knownAccounts: Account[];
+  setKnownAccounts: (accounts: Account[]) => void;
   setActiveAccountId: (id: string | null) => void;
   updateAccount: (partial: { id: string } & Partial<Account>) => void;
   /** Last used on each broker, to go back to when switching between brokers. */
@@ -101,6 +104,8 @@ export const createConnectionSlice = (set: Set): ConnectionSlice => ({
   accounts: [],
   activeAccountId: null,
   setAccounts: (accounts) => set({ accounts }),
+  knownAccounts: [],
+  setKnownAccounts: (knownAccounts) => set({ knownAccounts }),
   setActiveAccountId: (id) => set({ activeAccountId: id }),
   lastAccountByBroker: {},
   lastContractByBroker: {},

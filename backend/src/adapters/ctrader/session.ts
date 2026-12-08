@@ -97,6 +97,20 @@ export class CtSession {
     return () => this.listeners.delete(h);
   }
 
+  private downListeners = new Set<(reason: string) => void>();
+
+  onDown(h: (reason: string) => void): () => void {
+    this.downListeners.add(h);
+    return () => this.downListeners.delete(h);
+  }
+
+  private upListeners = new Set<() => void>();
+
+  onUp(h: () => void): () => void {
+    this.upListeners.add(h);
+    return () => this.upListeners.delete(h);
+  }
+
   private client(env: Env): CtClient {
     let c = this.clients[env];
     if (!c) {
@@ -106,12 +120,16 @@ export class CtSession {
         const id = Number(payload['ctidTraderAccountId']);
         for (const l of this.listeners) l(id, pt, payload);
       });
+      c.onDown((reason) => { for (const l of this.downListeners) l(reason); });
+      c.onUp(() => { for (const l of this.upListeners) l(); });
       // After a reconnect the server forgets account auths — redo them
       c.onReady(() => {
         for (const a of this.accounts) {
           if ((a.isLive ? 'live' : 'demo') === env && this.authorized.has(a.id)) {
             this.authorized.delete(a.id);
-            this.ensureAccount(a.id).catch(() => {});
+            this.ensureAccount(a.id).catch((err) => {
+              for (const l of this.downListeners) l(err instanceof Error ? err.message : String(err));
+            });
           }
         }
       });

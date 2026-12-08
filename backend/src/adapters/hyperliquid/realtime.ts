@@ -3,6 +3,7 @@ import type * as http from 'http';
 import type { Duplex } from 'stream';
 import type { NativeWsRealtime } from '../types';
 import { acceptBrowser } from '../shared/browserSocket';
+import { accountDown, accountUp, downTracker, dropWhenSilent, HANDSHAKE_TIMEOUT_MS } from '../shared/privateStream';
 import type { HlClient, HlState } from './client';
 import { readAccount } from './accounts';
 import { openOrders, STATUS, normalizeOrder, type AppOrder, type HlOpenOrder } from './orders';
@@ -11,9 +12,8 @@ import { mapFill, type HlFill } from './trades';
 import { coinOf, isPerpCoin, type HlIds } from './ids';
 import type { DeferredTargets } from './deferredTargets';
 
-const PING_MS = 30_000;
-/** Safety net in case an account event is missed. */
-const REFRESH_MS = 10_000;
+/** Waits before reading again after a failed read. */
+const REFRESH_RETRY_MS = [2_000, 5_000, 15_000];
 const REFRESH_DEBOUNCE_MS = 200;
 const BACKOFF_START_MS = 2_000;
 const BACKOFF_MAX_MS = 60_000;
@@ -54,11 +54,12 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
   let upstream: WebSocket | null = null;
   let backoff = BACKOFF_START_MS;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  let pingTimer: ReturnType<typeof setInterval> | null = null;
-  let refreshTimer: ReturnType<typeof setInterval> | null = null;
+  let stopPing: (() => void) | null = null;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let refreshing: Promise<void> | null = null;
   let refreshAgain = false;
+  let retries = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   const send = (ws: WebSocket, payload: unknown) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload)); };
   const broadcast = (payload: unknown) => { for (const ws of clients) send(ws, payload); };
@@ -67,6 +68,12 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
   const hubState = (hubStateValue: string) => {
     for (const hub of ['market', 'user']) broadcast({ event: 'hubState', hub, state: hubStateValue });
   };
+
+  const exchange = () => (state.isTestnet ? 'hyperliquid-testnet' : 'hyperliquid');
+  const down = downTracker(
+    (reason) => toAccount(accountDown(exchange(), reason, { accountId: client.getAccountId() })),
+    () => toAccount(accountUp(exchange(), { accountId: client.getAccountId() })),
+  );
 
   function sendUpstream(method: string, subscription?: Record<string, unknown>): void {
     if (upstream?.readyState === WebSocket.OPEN) upstream.send(JSON.stringify({ method, ...(subscription ? { subscription } : {}) }));
@@ -135,7 +142,13 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
     if (!accountWatched) return;
     if (refreshing) { refreshAgain = true; return; }
     refreshing = reportChanges()
-      .catch((err) => console.warn('[HL WS] account refresh failed:', err instanceof Error ? err.message : err))
+      .then(() => { retries = 0; })
+      .catch((err) => {
+        console.warn('[HL WS] account refresh failed:', err instanceof Error ? err.message : err);
+        // Nothing reads on a timer, so a change just reported by the stream is tried again
+        const delay = REFRESH_RETRY_MS[retries++];
+        if (delay) retryTimer = setTimeout(refresh, delay);
+      })
       .finally(() => {
         refreshing = null;
         if (refreshAgain) { refreshAgain = false; refresh(); }
@@ -220,7 +233,7 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
   // ── Upstream connection ──
   function connectUpstream(): void {
     if (upstream && (upstream.readyState === WebSocket.OPEN || upstream.readyState === WebSocket.CONNECTING)) return;
-    const socket = new WebSocket(state.apiUrl.replace(/^http/, 'ws') + '/ws');
+    const socket = new WebSocket(state.apiUrl.replace(/^http/, 'ws') + '/ws', { handshakeTimeout: HANDSHAKE_TIMEOUT_MS });
     upstream = socket;
 
     socket.on('open', () => {
@@ -228,7 +241,8 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
       for (const coin of watchers.keys()) watchCoin('subscribe', coin);
       if (accountWatched) { watchAccount(); refresh(); }
       hubState('connected');
-      pingTimer = setInterval(() => sendUpstream('ping'), PING_MS);
+      down.up();
+      stopPing = dropWhenSilent(socket, () => sendUpstream('ping'));
     });
 
     socket.on('message', (raw) => {
@@ -241,10 +255,12 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
     });
 
     socket.on('close', () => {
-      if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+      stopPing?.();
+      stopPing = null;
       upstream = null;
       if (clients.size === 0) return;
       hubState('reconnecting');
+      if (accountWatched) down.lost('Hyperliquid could not be reached');
       reconnectTimer = setTimeout(connectUpstream, backoff);
       backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
     });
@@ -253,10 +269,12 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
   }
 
   function stop(): void {
-    for (const timer of [reconnectTimer, debounceTimer]) if (timer) clearTimeout(timer);
-    for (const timer of [pingTimer, refreshTimer]) if (timer) clearInterval(timer);
-    reconnectTimer = debounceTimer = null;
-    pingTimer = refreshTimer = null;
+    for (const timer of [reconnectTimer, debounceTimer, retryTimer]) if (timer) clearTimeout(timer);
+    reconnectTimer = debounceTimer = retryTimer = null;
+    stopPing?.();
+    stopPing = null;
+    retries = 0;
+    down.reset();
     upstream?.removeAllListeners();
     upstream?.on('error', () => {});
     upstream?.close();
@@ -288,7 +306,6 @@ export function createRealtime(client: HlClient, state: HlState, ids: HlIds, hel
       accountWatched = true;
       watchAccount();
       refresh();
-      refreshTimer = setInterval(refresh, REFRESH_MS);
     }
   }
 

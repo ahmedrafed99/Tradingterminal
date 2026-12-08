@@ -554,8 +554,19 @@ The points below about the chart and symbol search being replaced apply to broke
 
 ### Noticing a connection that stops working
 
-- While the app is on screen it asks the server every 60 s (`GET /auth/health`) whether each connection still answers. Two failed checks in a row mark it disconnected (`hooks/useConnectionHealth.ts`, `services/connectionHealth.ts`).
-- A connection the server no longer holds (it restarted) is signed in again right away.
+Nothing asks the broker on a timer. Two things report a dropped connection:
+
+- **The broker's private stream** (`adapters/shared/privateStream.ts` on the server). A stream that goes silent is dropped and retried; if the sign-in is refused or the retry fails too, the app is told. When that stream works again, the notice clears by itself (a hub or sign-in that has given up needs **Reconnect**).
+  - OKX: both signed-in streams. A refused sign-in (e.g. address not allowed) is reported at once.
+  - Hyperliquid: its stream has no sign-in, so only losing reach is noticed, not a revoked key.
+  - TopstepX: the account hub staying down for 15 s, or closing.
+  - cTrader: the host staying unreachable, a failed account sign-in, or a revoked token. A connection that dies without closing is noticed late.
+- **A failed user request** (order, close, account data) that the server marks as caused by the connection. An ordinary refusal such as not enough margin is not.
+
+The one exception is right after a page load, when the app asks once (`GET /auth/health`) whether each connection still works.
+
+- The selected account gets a small red dot in the top bar, with a **Reconnect** button and faded figures. Dropped accounts get the same dot in the account list.
+- A connection the server no longer holds (it restarted) is signed in again at the next failed request.
+- A broker that can't answer, also right after a page load, keeps its accounts in the account list, marked disconnected, until its login is removed (`hooks/useKnownAccounts.ts`). The server refuses a request for such an account rather than handing it to another broker.
 - Messages appear only where that broker is in use (chart, selected account, order panel). Nothing pops up for a broker you aren't on.
 - A broker that is failing keeps its chart, order panel and accounts on screen, even when it is the only one.
-- Hyperliquid's account reads are public, so only losing reach is noticed there, not a revoked key.

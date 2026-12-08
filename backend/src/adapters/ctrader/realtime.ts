@@ -3,6 +3,7 @@ import type * as http from 'http';
 import type { Duplex } from 'stream';
 import type { NativeWsRealtime } from '../types';
 import { acceptBrowser } from '../shared/browserSocket';
+import { accountDown, accountUp } from '../shared/privateStream';
 import { PT, PRICE_SCALE, POSITION_STATUS, ORDER_TYPE } from './protocol';
 import { protectionLegs, openPositions } from './protection';
 import { makeContractId, parseContractId, type CtSession, type CtSymbol } from './session';
@@ -22,6 +23,8 @@ export function createRealtime(session: CtSession): NativeWsRealtime {
   const quoteSubs = new Map<string, Set<WebSocket>>();
   const lastQuote = new Map<string, { bid: number; ask: number; open: number }>();
   let unlisten: (() => void) | null = null;
+  let unlistenDown: (() => void) | null = null;
+  let unlistenUp: (() => void) | null = null;
 
   const send = (ws: WebSocket, payload: unknown) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload)); };
   const broadcast = (payload: unknown) => { for (const ws of clients) send(ws, payload); };
@@ -57,6 +60,8 @@ export function createRealtime(session: CtSession): NativeWsRealtime {
 
   function startListening() {
     if (unlisten) return;
+    unlistenDown = session.onDown((reason) => broadcast(accountDown('ctrader', reason)));
+    unlistenUp = session.onUp(() => broadcast(accountUp('ctrader')));
     unlisten = session.onAccountEvent(async (accountId, pt, p) => {
       try {
         if (pt === PT.SPOT_EVENT) {
@@ -111,6 +116,7 @@ export function createRealtime(session: CtSession): NativeWsRealtime {
           }
         } else if (pt === PT.ACCOUNTS_TOKEN_INVALIDATED_EVENT) {
           broadcast({ event: 'hubState', hub: 'user', state: 'disconnected' });
+          broadcast(accountDown('ctrader', 'Authentication failed'));
         }
       } catch (err) {
         console.warn('[cTrader WS] event error:', err instanceof Error ? err.message : err);
@@ -143,7 +149,7 @@ export function createRealtime(session: CtSession): NativeWsRealtime {
         ws.on('close', () => {
           clients.delete(ws);
           for (const id of [...quoteSubs.keys()]) unsubscribe(ws, id).catch(() => {});
-          if (clients.size === 0) { unlisten?.(); unlisten = null; }
+          if (clients.size === 0) { unlisten?.(); unlisten = null; unlistenDown?.(); unlistenDown = null; unlistenUp?.(); unlistenUp = null; }
         });
         ws.on('error', () => clients.delete(ws));
       });

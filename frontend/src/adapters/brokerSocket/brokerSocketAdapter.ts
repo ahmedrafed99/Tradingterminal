@@ -1,3 +1,4 @@
+import { reportConnectionDown, type DownReport } from '../../utils/connectionDownReports';
 import type {
   RealtimeAdapter, Quote, RealtimeOrder, RealtimePosition, RealtimeAccount, RealtimeTrade, MarketTick,
   QuoteHandler, DepthHandler, OrderHandler, PositionHandler, AccountHandler, TradeHandler,
@@ -139,6 +140,10 @@ export class BrokerSocketAdapter implements RealtimeAdapter {
         if (!msg.state) break;
         this.reported[msg.hub === 'user' ? 'user' : 'market'] = msg.state;
         (msg.hub === 'user' ? this.userHubH : this.marketHubH).forEach((h) => h(msg.state!));
+        break;
+      case 'accountDown':
+      case 'accountUp':
+        reportConnectionDown({ ...(msg as DownReport), up: msg.event === 'accountUp' });
         break;
       case 'pong':
         this.pings.get(msg.id ?? '')?.();

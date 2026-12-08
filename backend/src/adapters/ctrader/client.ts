@@ -1,4 +1,5 @@
 import WebSocket from 'ws';
+import { downTracker, HANDSHAKE_TIMEOUT_MS } from '../shared/privateStream';
 import { PT, HOSTS, type Env } from './protocol';
 
 type Payload = Record<string, unknown>;
@@ -27,6 +28,12 @@ export class CtClient {
   private pending = new Map<string, Pending>();
   private handlers = new Set<EventHandler>();
   private readyHandlers = new Set<() => void>();
+  private downHandlers = new Set<(reason: string) => void>();
+  private upHandlers = new Set<() => void>();
+  private down = downTracker(
+    (reason) => { for (const h of this.downHandlers) h(reason); },
+    () => { for (const h of this.upHandlers) h(); },
+  );
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private backoff = 2000;
@@ -45,13 +52,19 @@ export class CtClient {
   /** Fires after every (re)connect once the app is authorized. */
   onReady(h: () => void): () => void { this.readyHandlers.add(h); return () => this.readyHandlers.delete(h); }
 
+  /** Fires once when the host stays unreachable. */
+  onDown(h: (reason: string) => void): () => void { this.downHandlers.add(h); return () => this.downHandlers.delete(h); }
+
+  /** Fires when a host reported down is reachable again. */
+  onUp(h: () => void): () => void { this.upHandlers.add(h); return () => this.upHandlers.delete(h); }
+
   /** Open the socket (if needed) and authorize the app. Safe to call repeatedly. */
   open(): Promise<void> {
     if (this.ready) return Promise.resolve();
     if (this.opening) return this.opening;
     this.closedByUs = false;
     this.opening = new Promise<void>((resolve, reject) => {
-      const ws = new WebSocket(HOSTS[this.env]);
+      const ws = new WebSocket(HOSTS[this.env], { handshakeTimeout: HANDSHAKE_TIMEOUT_MS });
       this.ws = ws;
       let settled = false;
       const fail = (e: Error) => { if (!settled) { settled = true; this.opening = null; reject(e); } };
@@ -60,6 +73,7 @@ export class CtClient {
         try {
           await this.request(PT.APP_AUTH_REQ, { clientId: this.clientId, clientSecret: this.clientSecret });
           this.ready = true;
+          this.down.up();
           this.backoff = 2000;
           this.heartbeat = setInterval(() => this.sendRaw(PT.HEARTBEAT, {}), HEARTBEAT_MS);
           settled = true;
@@ -77,6 +91,7 @@ export class CtClient {
         this.pending.clear();
         fail(new Error('cTrader connection closed'));
         if (!this.closedByUs) {
+          this.down.lost('cTrader could not be reached');
           this.reconnectTimer = setTimeout(() => { this.open().catch(() => {}); }, this.backoff);
           this.backoff = Math.min(this.backoff * 2, 60_000);
         }

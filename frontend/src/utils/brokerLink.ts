@@ -71,6 +71,18 @@ export function connectedBrokers(connections: ConnectionProfile[]): BrokerInfo[]
   return BROKERS.filter((b) => linkOf(connections, b).status === 'connected');
 }
 
+/** The connection an account came through, when that one is down. */
+export function downAccountLink(
+  connections: ConnectionProfile[],
+  account: { exchange?: string; connectionId?: string } | undefined,
+): BrokerLink | null {
+  const broker = account && getBroker(brokerIdOf(account));
+  if (!broker) return null;
+  const own = connections.find((c) => c.id === account.connectionId);
+  const link = own ? { broker, status: own.status, connection: own } : linkOf(connections, broker);
+  return isDown(link) ? link : null;
+}
+
 /**
  * The broker the user is on: the selected account's, or the chart's when no account is selected.
  * Other brokers' failures are not the top bar's business.

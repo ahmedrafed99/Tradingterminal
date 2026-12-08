@@ -1,8 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { brokerForContract, brokerIdOf, getBroker, groupByBroker } from '../constants/brokers';
+import { brokerForContract, getBroker,groupByBroker } from '../constants/brokers';
 import { selectActiveContract } from '../store/chartSelectors';
 import { followedContract } from '../utils/accountFollow';
-import { isComingBack } from '../utils/brokerLink';
+import { downAccountLink, isComingBack } from '../utils/brokerLink';
 import { selectAccount } from '../services/selectAccount';
 import { useOpenElsewhere } from '../hooks/useOpenElsewhere';
 import { Toggle } from './shared/Toggle';
@@ -81,6 +81,11 @@ function aggregatePnl(trades: Trade[]): { pnl: number; fees: number } {
     }
   }
   return { pnl, fees };
+}
+
+/** The account's connection has dropped. */
+function DownDot() {
+  return <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-(--color-error)" title="Disconnected" />;
 }
 
 export function TopBar() {
@@ -166,6 +171,14 @@ export function TopBar() {
   const activeBroker = activeAccount && groupByBroker([activeAccount])[0]?.broker;
   const privacyOn = hideAccountName;
   const missingBroker = useMissingBroker();
+  // The selected account's connection, or any listed one, may have dropped
+  const connections = useStore((s) => s.connections);
+  const loaded = useStore((s) => s.connectionsLoaded);
+  const downLink = (account: (typeof accounts)[number] | undefined) => (loaded ? downAccountLink(connections, account) : null);
+  const activeDown = downLink(activeAccount);
+  const reconnectLink = activeDown ?? missingBroker;
+  // Figures of a dropped connection are the last known ones
+  const stale = activeDown ? 'opacity-40' : '';
   // No account on the chart's broker: the selector says which one is missing
   const chartContract = useStore((s) => followedContract(selectActiveContract(s), s.orderContract));
   const accountSwitches = useStore((s) => s.accountSwitches);
@@ -173,10 +186,6 @@ export function TopBar() {
   const linkAccountChart = useStore((s) => s.linkAccountChart);
   const setLinkAccountChart = useStore((s) => s.setLinkAccountChart);
   const openElsewhere = useOpenElsewhere();
-  const openElsewhereNames = accounts
-    .filter((a) => openElsewhere.has(a.id))
-    .map((a) => `${getBroker(brokerIdOf(a))?.label} ${formatAccountName(a.name).label}`)
-    .join(', ');
   const [acctOpen, setAcctOpen] = useState(false);
   const acctRef = useRef<HTMLDivElement>(null);
   const closeAcctDropdown = useCallback(() => setAcctOpen(false), []);
@@ -270,6 +279,7 @@ export function TopBar() {
               >
                 {privacyOn ? <EyeOffIcon /> : <EyeIcon />}
               </span>
+              {activeDown && <DownDot />}
               {activeAccount?.ineligible && (
                 <span className="text-xs font-semibold" style={{ color: 'var(--color-sell)', marginLeft: 8 }}>Blown</span>
               )}
@@ -288,12 +298,6 @@ export function TopBar() {
                 <span className="inline-flex text-(--color-text-medium)" title="Account and chart are not linked">
                   <UnlinkIcon />
                 </span>
-              )}
-              {openElsewhereNames && (
-                <span
-                  className="w-1.5 h-1.5 rounded-full bg-(--color-warning)"
-                  title={`Open positions or orders on ${openElsewhereNames}`}
-                />
               )}
               <ChevronDown />
             </button>
@@ -338,6 +342,7 @@ export function TopBar() {
                               <span className="text-xs text-(--color-warning)" title="Has open positions or orders">Open</span>
                             )}
                             {getBroker(a.exchange)?.testnetOf &&<TestnetTag className="-my-1" name={getBroker(a.exchange)?.testnetName} />}
+                            {downLink(a) && <DownDot />}
                             {a.ineligible && (
                               <span className="text-xs font-semibold" style={{ color: 'var(--color-sell)' }}>Blown</span>
                             )}
@@ -370,19 +375,19 @@ export function TopBar() {
         ) : (
           <span className="text-xs text-(--color-text-dim)">No accounts</span>
         )}
-        {missingBroker && (
+        {reconnectLink && (
           <Button
             variant="toolbar"
-            disabled={missingBroker.status === 'connecting'}
-            onClick={() => (missingBroker.connection ? reconnect(missingBroker.connection) : openConnectionSettings())}
+            disabled={reconnectLink.status === 'connecting'}
+            onClick={() => (reconnectLink.connection ? reconnect(reconnectLink.connection) : openConnectionSettings())}
           >
-            {missingBroker.status === 'connecting' ? 'Connecting…' : `${missingBroker.connection ? 'Reconnect' : 'Connect'} ${missingBroker.broker.label}`}
+            {reconnectLink.status === 'connecting' ? 'Connecting…' : `${reconnectLink.connection ? 'Reconnect' : 'Connect'} ${reconnectLink.broker.label}`}
           </Button>
         )}
         {activeAccount && (
           <>
             <span
-              className="text-xs text-(--color-text) cursor-pointer select-none transition-colors hover:text-(--color-text-bright)"
+              className={`text-xs text-(--color-text) cursor-pointer select-none transition-colors hover:text-(--color-text-bright) ${stale}`}
               onClick={() => setHideBalance(!hideBalance)}
               title={hideBalance ? 'Show balance' : 'Hide balance'}
               style={{ marginLeft: 64 }}
@@ -418,7 +423,7 @@ export function TopBar() {
 
       {/* Centre — RP&L / UP&L (no LockoutButton — keeps metrics pinned to center) */}
       {activeAccount ? (
-        <div className="flex items-center gap-3 justify-center">
+        <div className={`flex items-center gap-3 justify-center ${stale}`}>
           <span
             className="text-xs text-(--color-text) cursor-pointer select-none transition-colors hover:text-(--color-text-bright)"
             onClick={() => setHideRpnl(!hideRpnl)}
