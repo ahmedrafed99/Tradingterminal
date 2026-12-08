@@ -15,8 +15,7 @@ import { calcPnl, roundToTick } from '../../utils/instrument';
 import { heldDurationMs } from '../../utils/tradeMatching';
 import { movePercent } from '../../utils/priceMove';
 import { PnlPercent } from '../shared/PnlPercent';
-import { markAsManualClose } from '../../services/manualCloseTracker';
-import { showToast, errorMessage } from '../../utils/toast';
+import { closePositionByUser, flattenByUser } from '../../services/closeActions';
 import { CustomSelect } from '../shared/CustomSelect';
 import { allTradesCache } from '../../services/tradeCache';
 import { getDateRange } from '../../utils/cmeSession';
@@ -362,10 +361,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
   const handleClose = useCallback(async (r: PositionRow) => {
     setClosingKey(r.key);
     try {
-      markAsManualClose(r.contractId);
-      await positionService.closePosition(r.accountId, r.contractId);
-    } catch (err) {
-      showToast('error', 'Failed to close position', errorMessage(err));
+      await closePositionByUser(r);
     } finally {
       setClosingKey(null);
     }
@@ -375,12 +371,7 @@ export function PositionsTab({ toolbarSlot }: { toolbarSlot: HTMLElement | null 
     if (sortedRows.length === 0) return;
     setFlatteningAll(true);
     try {
-      for (const r of sortedRows) markAsManualClose(r.contractId);
-      const { ok, failed } = await positionService.closeMany(
-        sortedRows.map((r) => ({ accountId: r.accountId, contractId: r.contractId })),
-      );
-      if (failed > 0) showToast('error', `Closed ${ok} · ${failed} failed`, '');
-      else showToast('info', `Flattened ${ok} position${ok === 1 ? '' : 's'}`, '');
+      await flattenByUser(sortedRows);
     } finally {
       setFlatteningAll(false);
     }

@@ -3,9 +3,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
 import { RESULT_HOVER_CELL, RESULT_HOVER_VALUE, SECTION_LABEL } from '../../constants/styles';
 import { orderService } from '../../services/orderService';
-import { positionService } from '../../services/positionService';
 import { OrderType, OrderSide, PositionType } from '../../types/enums';
-import { markAsManualClose } from '../../services/manualCloseTracker';
+import { closePositionByUser } from '../../services/closeActions';
 import { showToast, errorMessage } from '../../utils/toast';
 import { calcPnl, roundToTick } from '../../utils/instrument';
 import { formatPrice, priceDigits } from '../../utils/formatters';
@@ -216,10 +215,7 @@ function ClosePositionButton({
     if (!accountId) return;
     setBusy(true);
     try {
-      markAsManualClose(contractId);
-      await positionService.closePosition(accountId, contractId);
-    } catch (err) {
-      showToast('error', 'Failed to close position', errorMessage(err));
+      await closePositionByUser({ accountId, contractId });
     } finally {
       setBusy(false);
     }

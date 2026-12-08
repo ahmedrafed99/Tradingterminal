@@ -58,12 +58,13 @@ audioService.ready()        // Promise that resolves when IDB clips are loaded
 
 ### Manual Close Tracker (`manualCloseTracker.ts`)
 
-Tracks manual close actions by contractId. Called **before** `placeOrder()` to avoid race conditions with SignalR fill events arriving before the REST response.
+Tracks manual close actions by contractId. Marked **before** the close request to avoid race conditions with SignalR fill events arriving before the REST response. All close buttons go through `services/closeActions.ts`, which does the marking.
 
 | Source | Sound |
 |--------|-------|
 | Close button (`PositionDisplay.tsx`) | `position_closed` |
 | Chart X button (`buildPositionLabel.ts`) | `position_closed` |
+| Positions tab close and Flatten all (`PositionsTab.tsx`) | `position_closed` |
 
 ### Order Fills (`OrderPanel.tsx`)
 

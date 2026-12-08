@@ -192,6 +192,7 @@ All services call the local Express proxy (never ProjectX directly). See `docs/a
 | `credentialService` | `services/credentialService.ts` | Load/save/clear encrypted credentials via backend |
 | `positionService` | `services/positionService.ts` | Open positions REST query (graceful degradation to SignalR-only) |
 | `conditionTickForwarder` | `services/conditionTickForwarder.ts` | WebSocket bridge forwarding quote ticks to condition engine |
+| `closeActions` | `services/closeActions.ts` | User-requested close and flatten, shared by every close button |
 | `manualCloseTracker` | `services/manualCloseTracker.ts` | Tracks manual position closes to prevent wrong sound alerts |
 | `placeOrderWithBrackets` | `services/placeOrderWithBrackets.ts` | Shared order placement logic used by BuySellButtons and quick-order paths; re-checks blacklist before submitting |
 

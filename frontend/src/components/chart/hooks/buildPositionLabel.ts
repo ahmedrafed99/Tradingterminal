@@ -1,11 +1,9 @@
 import type { Contract } from '../../../services/marketDataService';
 import { COLOR_TEXT_MUTED } from '../../../constants/colors';
 import { useStore } from '../../../store/useStore';
-import { positionService } from '../../../services/positionService';
 import { PositionType } from '../../../types/enums';
 import { calcPnl, roundToTick } from '../../../utils/instrument';
-import { markAsManualClose } from '../../../services/manualCloseTracker';
-import { showToast, errorMessage } from '../../../utils/toast';
+import { closePositionByUser } from '../../../services/closeActions';
 import type { ChartRefs } from './types';
 import { LABEL_TEXT, BUY_COLOR, SELL_COLOR, CLOSE_BG, contrastText } from './labelUtils';
 import { sizeCell } from './sizeCell';
@@ -79,10 +77,7 @@ export function buildPositionLabel(
   function handleClose(): void {
     const acct = useStore.getState().activeAccountId;
     if (!acct || !contract) return;
-    markAsManualClose(contract.id);
-    positionService.closePosition(acct, contract.id).catch((err) => {
-      showToast('error', 'Failed to close position', errorMessage(err));
-    });
+    closePositionByUser({ accountId: acct, contractId: contract.id });
   }
 
   function togglePnlMode(): void {
