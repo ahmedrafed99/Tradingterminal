@@ -5,6 +5,7 @@ import { followedContract } from '../utils/accountFollow';
 import { downAccountLink, isComingBack } from '../utils/brokerLink';
 import { selectAccount } from '../services/selectAccount';
 import { useOpenElsewhere } from '../hooks/useOpenElsewhere';
+import { exposureText } from '../utils/openExposure';
 import { Toggle } from './shared/Toggle';
 import { UnlinkIcon } from './icons/UnlinkIcon';
 import { BrokerHeading } from './shared/BrokerHeading';
@@ -323,6 +324,8 @@ export function TopBar() {
                       const active = a.id === activeAccountId;
                       const role = getCopyRole(a.id);
                       const { label, id, type } = formatAccountName(a.name);
+                      const exposure = openElsewhere.get(a.id);
+                      const open = exposure && exposureText(exposure);
                       return (
                         <button
                           key={a.id}
@@ -338,8 +341,8 @@ export function TopBar() {
                             {id && <span style={{ transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: privacyOn ? 0.4 : 1, filter: privacyOn ? 'blur(5px)' : 'none', userSelect: privacyOn ? 'none' : 'auto' }}> - {id}</span>}
                           </span>
                           <span className="flex items-center gap-2" style={{ marginLeft: 16 }}>
-                            {openElsewhere.has(a.id) && (
-                              <span className="text-xs text-(--color-warning)" title="Has open positions or orders">Open</span>
+                            {open && (
+                              <span className="text-xs text-(--color-warning)" title={open.title}>{open.label}</span>
                             )}
                             {getBroker(a.exchange)?.testnetOf &&<TestnetTag className="-my-1" name={getBroker(a.exchange)?.testnetName} />}
                             {downLink(a) && <DownDot />}

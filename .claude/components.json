@@ -1183,6 +1183,8 @@
         "frontend/src/utils/accountFollow.ts",
         "frontend/src/hooks/useAccountFollowsChart.ts",
         "frontend/src/hooks/useOpenElsewhere.ts",
+        "frontend/src/utils/openExposure.ts",
+        "frontend/src/__tests__/openExposure.test.ts",
         "frontend/src/services/selectAccount.ts",
         "frontend/src/components/order-panel/TradingLock.tsx",
         "frontend/src/__tests__/accountFollow.test.ts",

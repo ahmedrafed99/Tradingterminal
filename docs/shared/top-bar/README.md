@@ -61,7 +61,7 @@ Account → chart (`services/selectAccount.ts`): picking an account of another b
 
 Unlinking: the "Link account and chart" switch at the bottom of the account list (on by default, remembered). Off, neither moves the other, a broken-link icon shows on the selector, and on another broker's chart Buy / Sell becomes "Switch to <broker> account". Orders placed from the chart in that state are refused with the same advice (`services/orderService.ts`).
 
-Open elsewhere (`hooks/useOpenElsewhere.ts`): "Open" beside the account in the list (nothing on the closed selector) when another account has open positions or working orders. Every account is checked once; flagged ones and the one just left are rechecked (every 30 s).
+Open elsewhere (`hooks/useOpenElsewhere.ts`): when another account has open positions or working orders, the list says so beside it ("1 position", or "2 orders" without a position; hovering shows both). Nothing on the closed selector. Every account is checked once; flagged ones and the one just left are rechecked (every 30 s).
 
 ### Centre — Balance + RP&L + UP&L
 
