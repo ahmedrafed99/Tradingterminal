@@ -3,7 +3,8 @@ import type { HlState } from './client';
 import { createClient } from './client';
 import { createAuth } from './auth';
 import { createAccounts } from './accounts';
-import { createMarketData, clearMetaCache } from './marketData';
+import { createMarketData } from './marketData';
+import { startAssets, stopAssets } from './assets';
 import { createOrders } from './orders';
 import { createPositions } from './positions';
 import { createTrades } from './trades';
@@ -34,6 +35,7 @@ export function createHyperliquidAdapter(network: HlNetwork = HL_LIVE): Exchange
   const baseConnect = auth.connect.bind(auth);
   auth.connect = async (params) => {
     await baseConnect(params);
+    startAssets(client); // the coin list is ready before the first order
     held.start();
   };
 
@@ -42,7 +44,7 @@ export function createHyperliquidAdapter(network: HlNetwork = HL_LIVE): Exchange
     realtime.dispose();
     held.stop();
     baseDisconnect();
-    clearMetaCache(client);
+    stopAssets(client);
   };
 
   return {

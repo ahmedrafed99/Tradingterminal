@@ -9,7 +9,7 @@ import path from 'path';
 import { OrderSide, OrderType } from '../../types/enums';
 import { debugLog } from '../../utils/debugLog';
 import type { HlClient, HlState } from './client';
-import { getAssetSzDecimals } from './marketData';
+import { getAssetSzDecimals } from './assets';
 import { openPositions } from './positions';
 import type { HlIds } from './ids';
 

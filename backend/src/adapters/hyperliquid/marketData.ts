@@ -2,23 +2,11 @@ import type { ExchangeMarketData } from '../types';
 import type { HlClient } from './client';
 import type { HlIds } from './ids';
 import type { HlNetwork } from './networks';
+import { getAssets, type HlAsset, type HlAssetCtx } from './assets';
 
 // ---------------------------------------------------------------------------
 // HL API types
 // ---------------------------------------------------------------------------
-interface HlAsset {
-  name: string;
-  szDecimals: number;
-  maxLeverage: number;
-  isDelisted?: boolean;
-}
-
-interface HlAssetCtx {
-  markPx: string;
-  midPx: string | null;
-  dayNtlVlm: string;
-}
-
 interface HlCandle {
   T: number;  // close time (ms)
   t: number;  // open time (ms)
@@ -41,46 +29,12 @@ function toHlInterval(unit: number, unitNumber: number): string {
   return interval;
 }
 
-// ---------------------------------------------------------------------------
-// Asset cache — per connection: testnet and mainnet number their assets differently
-// ---------------------------------------------------------------------------
-const META_CACHE_TTL_MS = 5 * 60 * 1000;
-type Assets = { universe: HlAsset[]; ctxs: HlAssetCtx[] };
-const metaCache = new WeakMap<HlClient, { assets: Promise<Assets>; expiresAt: number }>();
-
-export function clearMetaCache(client: HlClient): void {
-  metaCache.delete(client);
-}
-
-function getAssets(client: HlClient): Promise<Assets> {
-  const cached = metaCache.get(client);
-  if (cached && Date.now() < cached.expiresAt) return cached.assets;
-  const assets = client
-    .info<[{ universe: HlAsset[] }, HlAssetCtx[]]>({ type: 'metaAndAssetCtxs' })
-    .then(([meta, ctxs]) => ({ universe: meta.universe, ctxs }));
-  assets.catch(() => metaCache.delete(client));
-  metaCache.set(client, { assets, expiresAt: Date.now() + META_CACHE_TTL_MS });
-  return assets;
-}
-
+/** A coin with its market figures (the order path uses assets.ts directly, which never waits). */
 async function findAsset(client: HlClient, coin: string): Promise<{ asset: HlAsset; index: number; ctx: HlAssetCtx }> {
   const { universe, ctxs } = await getAssets(client);
   const index = universe.findIndex((a) => a.name === coin);
   if (index < 0) throw new Error(`[HL] Unknown perp asset: ${coin}`);
   return { asset: universe[index], index, ctx: ctxs[index] };
-}
-
-// Needed for order placement
-export async function getAssetIndex(client: HlClient, coin: string): Promise<number> {
-  return (await findAsset(client, coin)).index;
-}
-
-export async function getAssetSzDecimals(client: HlClient, coin: string): Promise<number> {
-  const dec = (await findAsset(client, coin)).asset.szDecimals;
-  if (!Number.isInteger(dec) || dec < 0 || dec > 18) {
-    throw new Error(`[HL] Unexpected szDecimals for ${coin}: ${dec}`);
-  }
-  return dec;
 }
 
 // ---------------------------------------------------------------------------

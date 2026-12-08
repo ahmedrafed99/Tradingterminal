@@ -96,6 +96,7 @@ backend/src/adapters/hyperliquid/
 ├── auth.ts         Private key → viem account; keeps the saved login
 ├── ids.ts          Contract / order id formats
 ├── accounts.ts     balance → account list
+├── assets.ts       the coin list (see Coin List below)
 ├── marketData.ts   metaAndAssetCtxs / candleSnapshot → Contract, Bar
 ├── orders.ts       place / cancel / modify / searchOpen
 ├── deferredTargets.ts  extra take profits, held until the entry fills
@@ -103,6 +104,24 @@ backend/src/adapters/hyperliquid/
 ├── trades.ts       userFillsByTime → trades
 └── realtime.ts     Browser socket at /ws/hl
 ```
+
+---
+
+## Coin List
+
+Orders name a coin by its position in Hyperliquid's perp list and round to its size decimals.
+These practically never change, so orders use a saved copy and never wait for a download.
+Symbol search and market figures (prices, volume) still use data at most 5 minutes old.
+
+The saved copy is replaced:
+
+- on connect
+- once a day
+- with every download of the market figures
+- when a coin isn't in it (that order waits)
+- after an order is refused over the coin or its size (the order is not sent again)
+
+A failed download keeps the old copy.
 
 ---
 

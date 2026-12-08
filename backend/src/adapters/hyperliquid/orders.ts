@@ -2,7 +2,8 @@ import type { BracketParam, ExchangeOrders, PlaceOrderParams } from '../types';
 import { OrderType, OrderSide } from '../../types/enums';
 import type { HlClient } from './client';
 import { formatPrice, formatSize } from './client';
-import { getAssetIndex, getAssetSzDecimals, getTickSize } from './marketData';
+import { getAssetIndex, getAssetSzDecimals, refreshingAssetsOnRefusal } from './assets';
+import { getTickSize } from './marketData';
 import { coinOf, isPerpCoin, type HlIds } from './ids';
 import { openPositions } from './positions';
 import { isHeldTargetId, type DeferredTargets } from './deferredTargets';
@@ -234,11 +235,16 @@ async function legPrice(client: HlClient, coin: string, leg: BracketParam, entry
   return { price: await entry() + leg.ticks * tickSize, size: leg.size };
 }
 
-async function sendOrders(client: HlClient, orders: Record<string, unknown>[], grouping: string, context: string) {
-  const result = await client.exchange({ type: 'order', orders, grouping });
-  assertOrderStatuses(result, context);
-  return result;
+function sendAction(client: HlClient, action: Record<string, unknown>, context: string) {
+  return refreshingAssetsOnRefusal(client, async () => {
+    const result = await client.exchange(action);
+    assertOrderStatuses(result, context);
+    return result;
+  });
 }
+
+const sendOrders = (client: HlClient, orders: Record<string, unknown>[], grouping: string, context: string) =>
+  sendAction(client, { type: 'order', orders, grouping }, context);
 
 /** Market order that can only shrink a position — never opens or flips one. */
 export async function placeReduceOnlyMarket(
@@ -342,11 +348,10 @@ export function createOrders(client: HlClient, ids: HlIds, held: DeferredTargets
       }
       await ids.settled();
       const { coin, oid } = ids.resolve(orderId);
-      const result = await client.exchange({
+      await sendAction(client, {
         type: 'cancel',
         cancels: [{ a: await getAssetIndex(client, coin), o: oid }],
-      });
-      assertOrderStatuses(result, 'cancel');
+      }, 'cancel');
       await held.check(); // drops the targets of a cancelled entry right away
       return { success: true };
     },
@@ -392,14 +397,13 @@ export function createOrders(client: HlClient, ids: HlIds, held: DeferredTargets
           }
           const sz = formatSize(next.size ?? parseFloat(target.sz), szDecimals);
           const known = new Set((await list()).flatMap((o) => [o, ...(o.children ?? [])]).map((o) => o.oid));
-          const result = await client.exchange({
+          const result = await sendAction(client, {
             type: 'batchModify',
             modifies: [{
               oid: target.oid,
               order: { a: assetIndex, b: target.side === 'B', p: px, s: sz, r: target.reduceOnly ?? false, t },
             }],
-          });
-          assertOrderStatuses(result, 'modify');
+          }, 'modify');
 
           let newOid = extractFirstOid(result);
           if (newOid == null) {
