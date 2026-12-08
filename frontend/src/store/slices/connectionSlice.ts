@@ -1,4 +1,5 @@
 import type { Account } from '../../services/accountService';
+import type { Contract } from '../../services/marketDataService';
 
 // ---------------------------------------------------------------------------
 // Connection profiles — one per broker login
@@ -35,8 +36,19 @@ export interface AccountsState {
   accounts: Account[];
   activeAccountId: string | null;
   setAccounts: (accounts: Account[]) => void;
-  setActiveAccountId: (id: string) => void;
+  setActiveAccountId: (id: string | null) => void;
   updateAccount: (partial: { id: string } & Partial<Account>) => void;
+  /** Last used on each broker, to go back to when switching between brokers. */
+  lastAccountByBroker: Record<string, string>;
+  lastContractByBroker: Record<string, Contract>;
+  rememberAccount: (brokerId: string, accountId: string) => void;
+  rememberContract: (brokerId: string, contract: Contract) => void;
+  /** The selected account and chart move together between brokers. */
+  linkAccountChart: boolean;
+  setLinkAccountChart: (on: boolean) => void;
+  /** Counts switches made for the user, so the account selector can point them out. */
+  accountSwitches: number;
+  flashAccountSelector: () => void;
 }
 
 export type ConnectionSlice = AuthState & AccountsState;
@@ -85,6 +97,16 @@ export const createConnectionSlice = (set: Set): ConnectionSlice => ({
   activeAccountId: null,
   setAccounts: (accounts) => set({ accounts }),
   setActiveAccountId: (id) => set({ activeAccountId: id }),
+  lastAccountByBroker: {},
+  lastContractByBroker: {},
+  rememberAccount: (brokerId, accountId) =>
+    set((s) => ({ lastAccountByBroker: { ...s.lastAccountByBroker, [brokerId]: accountId } })),
+  rememberContract: (brokerId, contract) =>
+    set((s) => ({ lastContractByBroker: { ...s.lastContractByBroker, [brokerId]: contract } })),
+  linkAccountChart: true,
+  setLinkAccountChart: (on) => set({ linkAccountChart: on }),
+  accountSwitches: 0,
+  flashAccountSelector: () => set((s) => ({ accountSwitches: s.accountSwitches + 1 })),
   updateAccount: (partial) =>
     set((s) => ({
       accounts: s.accounts.map((a) =>

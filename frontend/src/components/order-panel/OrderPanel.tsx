@@ -262,7 +262,7 @@ export function OrderPanel() {
   // Subscribe to user hub events (orders, positions) when account changes
   // Also fetch current positions + orders via REST (SignalR may not send a snapshot)
   useEffect(() => {
-    if (!connected || activeAccountId == null) return;
+    if (!connected) return;
     if (subscribedAccountRef.current === activeAccountId) return;
 
     const prevAccountId = subscribedAccountRef.current;
@@ -282,6 +282,20 @@ export function OrderPanel() {
         bracketInfo: st.pendingBracketInfo,
         suspended: suspendedOrders.map(o => ({ id: o.id, limitPrice: o.limitPrice, stopPrice: o.stopPrice })),
       });
+    }
+
+    // No account on this broker: nothing of the previous one stays on the chart
+    if (activeAccountId == null) {
+      if (prevAccountId) {
+        st.setOpenOrders([]);
+        st.setPendingBracketInfo(null);
+        useStore.setState({
+          previewEnabled: false, previewHideEntry: false,
+          draftSlPoints: null, draftTpPoints: [],
+          adHocSlPoints: null, adHocTpLevels: [],
+        });
+      }
+      return;
     }
 
     // On initial load (prevAccountId === null), preserve pendingBracketInfo from sessionStorage

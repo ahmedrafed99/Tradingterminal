@@ -1,5 +1,7 @@
 ﻿import { useState, useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { brokerForContract, brokerIdOf } from '../../constants/brokers';
+import { Button } from '../shared/Button';
 import { useStore } from '../../store/useStore';
 import { selectActiveContract } from '../../store/chartSelectors';
 import { OrderType, OrderSide } from '../../types/enums';
@@ -63,6 +65,8 @@ export function BuySellButtons() {
     return () => realtimeService.offQuote(handler);
   }, [orderContract]);
 
+  const lastAccountByBroker = useStore((s) => s.lastAccountByBroker);
+  const setActiveAccountId = useStore((s) => s.setActiveAccountId);
   const isBlacklisted = useStore((s) => s.isBlacklisted);
   const isLockedOut = useStore((s) => s.isLockedOut);
   const priceLimitBlocked = useStore((s) => s.priceLimitBlocked);
@@ -167,6 +171,21 @@ export function BuySellButtons() {
   }
 
   const spread = bid != null && ask != null ? ask - bid : null;
+
+  // Unlinked, and the chart is another broker's: offer its account instead of buttons that fail
+  const chartBroker = orderContract ? brokerForContract(String(orderContract.id)) : null;
+  const activeAccount = accounts.find((a) => a.id === activeAccountId);
+  if (chartBroker && activeAccount && brokerIdOf(activeAccount) !== chartBroker.id) {
+    const own = accounts.filter((a) => brokerIdOf(a) === chartBroker.id);
+    const target = own.find((a) => a.id === lastAccountByBroker[chartBroker.id]) ?? own[0];
+    return target ? (
+      <Button variant="filled" size="md" fullWidth onClick={() => setActiveAccountId(target.id)}>
+        Switch to {chartBroker.label} account
+      </Button>
+    ) : (
+      <div className="text-xs text-center text-(--color-text-muted)">No {chartBroker.label} account</div>
+    );
+  }
 
   return (
     <div className="space-y-1.5">

@@ -8,6 +8,7 @@ import { ChartArea, ChartToolbar } from './components/chart';
 import { BottomPanel } from './components/bottom-panel/BottomPanel';
 import { OrderPanel } from './components/order-panel';
 import { useTradingAvailable } from './hooks/useTradingAvailable';
+import { useAccountFollowsChart } from './hooks/useAccountFollowsChart';
 import { authService } from './services/authService';
 import { accountService } from './services/accountService';
 import { credentialService, type CredentialProfile } from './services/credentialService';
@@ -26,8 +27,8 @@ import { SharedLayoutPrompt } from './components/layoutTemplates/SharedLayoutPro
 import { FollowWatchlistLink } from './components/watchlist/FollowWatchlistLink';
 import { useRemoteDrawings } from './hooks/useRemoteDrawings';
 import { getCmeSessionStart, getDateRange } from './utils/cmeSession';
-import { allTradesCache } from './services/tradeCache';
-import { tradeService } from './services/tradeService';
+import { allTradesCache, loadAccountTrades } from './services/tradeCache';
+import { tradeService, type Trade } from './services/tradeService';
 import { VerticalSeparator } from './components/shared/VerticalSeparator';
 import { IS_DEMO } from './adapters/demo/index';
 import { isViewOnlyContract } from './utils/viewOnly';
@@ -96,6 +97,9 @@ export default function App() {
 
   // Failed broker connections come back by themselves
   useAutoReconnect();
+
+  // The selected account stays on the chart's broker
+  useAccountFollowsChart();
 
   // Broker connections belong to the signed-in user. Once we know who that is: restore the
   // connections already live on the server + auto-connect their saved profiles. Signed out → none.
@@ -240,10 +244,17 @@ export default function App() {
 
   useEffect(() => {
     if (!connected || activeAccountId == null) return;
-    const cached = allTradesCache.get(activeAccountId);
-    if (!cached) return; // Wait for TradesTab to populate the cache
+    let cancelled = false;
     const sessionStart = getCmeSessionStart();
-    useStore.getState().setSessionTrades(cached.filter((t) => t.creationTimestamp >= sessionStart));
+    const show = (trades: Trade[]) =>
+      useStore.getState().setSessionTrades(trades.filter((t) => t.creationTimestamp >= sessionStart));
+    const cached = allTradesCache.get(activeAccountId);
+    if (cached) { show(cached); return; }
+    show([]); // never another account's figures while these load
+    loadAccountTrades(activeAccountId)
+      .then((trades) => { if (!cancelled) show(trades); })
+      .catch((err) => console.error('[App] Trade fetch failed:', err instanceof Error ? err.message : err));
+    return () => { cancelled = true; };
   }, [connected, activeAccountId, displayTradesRaw]);
 
   // Re-fetch session trades on SignalR trade events (debounced 500ms)

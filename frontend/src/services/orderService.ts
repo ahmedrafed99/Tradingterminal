@@ -1,4 +1,6 @@
 import api from './api';
+import { useStore } from '../store/useStore';
+import { brokerForContract, brokerIdOf } from '../constants/brokers';
 import { retryAsync } from '../utils/retry';
 import { OrderType, OrderSide, OrderStatus } from '../types/enums';
 import * as copyTracker from './copyTracker';
@@ -78,8 +80,17 @@ function assertSuccess(data: GatewayResponse) {
   }
 }
 
+/** With account and chart unlinked, the chart can show a symbol the account can't trade. */
+function assertSameBroker(accountId: string, contractId: string) {
+  const account = useStore.getState().accounts.find((a) => a.id === accountId);
+  if (!account) return;
+  const broker = brokerForContract(String(contractId));
+  if (brokerIdOf(account) !== broker.id) throw new Error(`Switch to your ${broker.label} account to trade this.`);
+}
+
 export const orderService = {
   async placeOrder(params: PlaceOrderParams): Promise<PlacedOrder> {
+    assertSameBroker(params.accountId, params.contractId);
     const startTime = performance.now();
     let ok = true;
     try {

@@ -1,5 +1,11 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { getBroker, groupByBroker } from '../constants/brokers';
+import { brokerForContract, brokerIdOf, getBroker, groupByBroker } from '../constants/brokers';
+import { selectActiveContract } from '../store/chartSelectors';
+import { followedContract } from '../utils/accountFollow';
+import { selectAccount } from '../services/selectAccount';
+import { useOpenElsewhere } from '../hooks/useOpenElsewhere';
+import { Toggle } from './shared/Toggle';
+import { UnlinkIcon } from './icons/UnlinkIcon';
 import { BrokerHeading } from './shared/BrokerHeading';
 import { SymbolLogo } from './shared/SymbolLogo';
 import { TestnetTag } from './shared/TestnetTag';
@@ -77,7 +83,6 @@ export function TopBar() {
     connected,
     accounts,
     activeAccountId,
-    setActiveAccountId,
     setSettingsOpen,
     updateAccount,
     setLockout,
@@ -101,7 +106,6 @@ export function TopBar() {
     accounts: s.accounts,
     activeAccountId: s.activeAccountId,
     setAccounts: s.setAccounts,
-    setActiveAccountId: s.setActiveAccountId,
     setSettingsOpen: s.setSettingsOpen,
     updateAccount: s.updateAccount,
     setLockout: s.setLockout,
@@ -133,14 +137,6 @@ export function TopBar() {
 
   const { pnl: realizedPnl, fees: realizedFees } = useMemo(() => aggregatePnl(sessionTrades), [sessionTrades]);
 
-  // Auto-select first account when accounts load, or if persisted ID is stale
-  useEffect(() => {
-    if (accounts.length === 0) return;
-    if (activeAccountId === null || !accounts.find((a) => a.id === activeAccountId)) {
-      setActiveAccountId(accounts[0].id);
-    }
-  }, [accounts, activeAccountId, setActiveAccountId]);
-
   // Clear accounts on disconnect (accounts are loaded by SettingsModal on connect
   // and by App on page refresh via getStatus + searchAccounts)
   useEffect(() => {
@@ -162,6 +158,17 @@ export function TopBar() {
   // A testnet account shows its exchange's logo
   const activeBroker = activeAccount && groupByBroker([activeAccount])[0]?.broker;
   const privacyOn = hideAccountName;
+  // No account on the chart's broker: the selector says which one is missing
+  const chartContract = useStore((s) => followedContract(selectActiveContract(s), s.orderContract));
+  const accountSwitches = useStore((s) => s.accountSwitches);
+  const [glowed, setGlowed] = useState(accountSwitches);
+  const linkAccountChart = useStore((s) => s.linkAccountChart);
+  const setLinkAccountChart = useStore((s) => s.setLinkAccountChart);
+  const openElsewhere = useOpenElsewhere();
+  const openElsewhereNames = accounts
+    .filter((a) => openElsewhere.has(a.id))
+    .map((a) => `${getBroker(brokerIdOf(a))?.label} ${formatAccountName(a.name).label}`)
+    .join(', ');
   const [acctOpen, setAcctOpen] = useState(false);
   const acctRef = useRef<HTMLDivElement>(null);
   const closeAcctDropdown = useCallback(() => setAcctOpen(false), []);
@@ -236,7 +243,11 @@ export function TopBar() {
             >
               {activeBroker && <SymbolLogo src={activeBroker.logo} label={activeBroker.label} size={16} round={false} />}
               <span style={{ display: 'inline-flex', gap: 4, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {(() => { const { label, id, type } = formatAccountName(activeAccount?.name ?? ''); return (<>
+                {!activeAccount ? (
+                  <span className="text-(--color-text)">
+                    {chartContract ? `No ${brokerForContract(String(chartContract.id)).label} account` : 'No account'}
+                  </span>
+                ) : (() => { const { label, id, type } = formatAccountName(activeAccount.name); return (<>
                   <span style={{ color: accountTypeColor(type) }}>{label}</span>
                   {id && <span style={{ transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: privacyOn ? 0.4 : 1, filter: privacyOn ? 'blur(5px)' : 'none', userSelect: privacyOn ? 'none' : 'auto' }}>- {id}</span>}
                 </>); })()}
@@ -265,8 +276,27 @@ export function TopBar() {
                   {getCopyRole(activeAccount.id) === 'follower' && <FollowIcon />}
                 </span>
               )}
+              {!linkAccountChart && (
+                <span className="inline-flex text-(--color-text-medium)" title="Account and chart are not linked">
+                  <UnlinkIcon />
+                </span>
+              )}
+              {openElsewhereNames && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-(--color-warning)"
+                  title={`Open positions or orders on ${openElsewhereNames}`}
+                />
+              )}
               <ChevronDown />
             </button>
+            {accountSwitches !== glowed && (
+              <div
+                key={accountSwitches}
+                onAnimationEnd={() => setGlowed(accountSwitches)}
+                className="absolute inset-0 rounded-md pointer-events-none animate-panel-glow"
+                style={{ '--glow-size': '14px' } as React.CSSProperties}
+              />
+            )}
             {acctOpen && (
               <Dropdown className="animate-dropdown-in" style={{ padding: '4px 5px', whiteSpace: 'nowrap', display: 'grid', gridTemplateColumns: '1fr auto', columnGap: 20 }}>
                 {groupByBroker(accounts).map(({ broker, items }, index) => (
@@ -284,8 +314,8 @@ export function TopBar() {
                       return (
                         <button
                           key={a.id}
-                          onClick={() => { setActiveAccountId(a.id); setAcctOpen(false); }}
-                          className={`text-left text-xs font-medium transition-colors rounded-lg flex items-center gap-3 ${optionState(active)} ${
+                          onClick={active ? undefined : () => { void selectAccount(a.id); setAcctOpen(false); }}
+                          className={`${active ? 'cursor-default' : ''} text-left text-xs font-medium transition-colors rounded-lg flex items-center gap-3 ${optionState(active)} ${
                             active ? '' : 'text-(--color-text)'
                           }`}
                           // Left padding lines the name up with the exchange name above it
@@ -296,7 +326,10 @@ export function TopBar() {
                             {id && <span style={{ transition: 'opacity var(--transition-normal) ease, filter var(--transition-normal) ease', opacity: privacyOn ? 0.4 : 1, filter: privacyOn ? 'blur(5px)' : 'none', userSelect: privacyOn ? 'none' : 'auto' }}> - {id}</span>}
                           </span>
                           <span className="flex items-center gap-2" style={{ marginLeft: 16 }}>
-                            {getBroker(a.exchange)?.testnetOf && <TestnetTag className="-my-1" name={getBroker(a.exchange)?.testnetName} />}
+                            {openElsewhere.has(a.id) && (
+                              <span className="text-xs text-(--color-warning)" title="Has open positions or orders">Open</span>
+                            )}
+                            {getBroker(a.exchange)?.testnetOf &&<TestnetTag className="-my-1" name={getBroker(a.exchange)?.testnetName} />}
                             {a.ineligible && (
                               <span className="text-xs font-semibold" style={{ color: 'var(--color-sell)' }}>Blown</span>
                             )}
@@ -316,6 +349,13 @@ export function TopBar() {
                     })}
                   </Fragment>
                 ))}
+                <div
+                  className="border-t border-(--color-border)"
+                  style={{ gridColumn: '1 / -1', marginTop: 4, padding: 10 }}
+                  title="Account and chart switch brokers together"
+                >
+                  <Toggle value={linkAccountChart} onChange={setLinkAccountChart} label="Link account and chart" className="text-xs!" />
+                </div>
               </Dropdown>
             )}
           </div>

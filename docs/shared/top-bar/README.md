@@ -48,6 +48,21 @@ A top bar (`h-10`) rendered above the chart when connected. Contains account sel
 - **Default state**: `hideAccountName = false` (names visible). State is persisted to localStorage via `hideAccountName` in the Zustand store (survives hard refresh).
 - **No accounts**: shows `"No accounts"` in `text-(--color-text-dim)`
 
+### Account and chart stay on the same broker
+
+Chart → account (`hooks/useAccountFollowsChart.ts`, rules in `utils/accountFollow.ts`):
+
+- Selecting a chart of another broker selects the account last used there. The only sign is one soft glow on the selector (same as the side panels'); no notification.
+- A broker with no account: the selector reads "No <broker> account", balance and P&L are gone, and the order panel offers to connect it.
+- A broker that dropped and is retrying keeps its account.
+- View-only charts leave the account as it is.
+
+Account → chart (`services/selectAccount.ts`): picking an account of another broker moves the selected chart to the same instrument there, else the last chart used on that broker, else its default symbol. If none can be loaded, the account is not switched.
+
+Unlinking: the "Link account and chart" switch at the bottom of the account list (on by default, remembered). Off, neither moves the other, a broken-link icon shows on the selector, and on another broker's chart Buy / Sell becomes "Switch to <broker> account". Orders placed from the chart in that state are refused with the same advice (`services/orderService.ts`).
+
+Open elsewhere (`hooks/useOpenElsewhere.ts`): an orange dot on the selector, and "Open" beside the account in the list, when another account has open positions or working orders. Every account is checked once; flagged ones and the one just left are rechecked (every 30 s).
+
 ### Centre — Balance + RP&L + UP&L
 
 ```
@@ -126,17 +141,6 @@ Note: `TradesTab` also registers its own `onTrade` handler to refresh its displa
 ---
 
 ## Effects
-
-### Auto-select account
-```ts
-useEffect(() => {
-  if (accounts.length === 0) return;
-  if (activeAccountId === null || !accounts.find(...)) {
-    setActiveAccountId(accounts[0].id);
-  }
-}, [accounts, activeAccountId, setActiveAccountId]);
-```
-Selects the first account when accounts load or if the persisted ID is stale.
 
 ### Clear accounts on disconnect
 ```ts

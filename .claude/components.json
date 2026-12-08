@@ -1118,7 +1118,7 @@
     },
     {
       "name": "BrokerConnections",
-      "keywords": ["disconnected", "reconnect", "connection status", "chart error", "add connection", "broker", "ctrader", "topstepx", "projectx", "log in with ctrader", "oauth", "data feed settings", "cfd", "broker logo", "saved login", "lots", "lot size", "volume", "symbol logo", "instrument logo", "flags"],
+      "keywords": ["account follows chart", "link account and chart","switch account", "no account", "disconnected", "reconnect","connection status", "chart error", "add connection", "broker", "ctrader", "topstepx", "projectx", "log in with ctrader", "oauth", "data feed settings", "cfd", "broker logo", "saved login", "lots", "lot size", "volume", "symbol logo", "instrument logo", "flags"],
       "files": [
         "frontend/src/components/shared/InstrumentLogo.tsx",
         "frontend/src/utils/instrumentLogo.ts",
@@ -1144,6 +1144,12 @@
         "frontend/src/utils/openConnectionSettings.ts",
         "frontend/src/utils/connectionError.ts",
         "frontend/src/__tests__/brokerLink.test.ts",
+        "frontend/src/utils/accountFollow.ts",
+        "frontend/src/hooks/useAccountFollowsChart.ts",
+        "frontend/src/hooks/useOpenElsewhere.ts",
+        "frontend/src/services/selectAccount.ts",
+        "frontend/src/components/order-panel/TradingLock.tsx",
+        "frontend/src/__tests__/accountFollow.test.ts",
         "backend/src/__tests__/contractRouting.test.ts",
         "frontend/src/components/InstrumentSearchModal.tsx",
         "frontend/src/adapters/brokerSocket/brokerSocketAdapter.ts",
