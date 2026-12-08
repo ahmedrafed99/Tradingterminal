@@ -23,6 +23,7 @@ import { expandWindowStart, initialWindowStart, nextChartFrame, replayEndSec, se
 import { barsCacheKey, getLiveBars, getSnapshot, hasCachedBars, registerLiveBars, setSnapshot } from '../sharedBarsCache';
 import { loadPersistedBars, persistBars } from '../persistentBarsCache';
 import { showLoadingTimeline } from '../loadingTimeline';
+import { watchTradeFocus } from '../tradeFocus';
 import type { BacktestConfig } from '../CandlestickChart';
 import { getSchedule, getCurrentSessionStartSec } from '../../../utils/marketHours';
 
@@ -237,6 +238,10 @@ export function useHistoricalBars(
     })();
 
     let rangeUnsub: (() => void) | null = null;
+    let focusUnsub: (() => void) | null = null;
+    // Shared by scrolling and jump-to-trade, so a caller can wait for a fetch already running.
+    let olderInFlight: Promise<void> | null = null;
+    const loadOlderOnce = () => (olderInFlight ??= loadOlder().finally(() => { olderInFlight = null; }));
 
     async function loadOlder() {
       if (isLoadingMoreRef.current || reachedHistoryStartRef.current || cancelled) return;
@@ -671,7 +676,7 @@ export function useHistoricalBars(
           const onRangeChange = (range: LogicalRange | null) => {
             if (!range || range.from > 50 || cancelled) return;
             const newStart = expandWindowStart(refs.bars.current, refs.windowStartSec.current);
-            if (newStart === null) { loadOlder(); return; }
+            if (newStart === null) { loadOlderOnce(); return; }
             const visibleRange = chart.timeScale().getVisibleRange();
             refs.windowStartSec.current = newStart;
             series.setData(windowCandles(refs.bars.current, newStart, replayEndSec(refs)));
@@ -680,6 +685,8 @@ export function useHistoricalBars(
           chart.timeScale().subscribeVisibleLogicalRangeChange(onRangeChange);
           rangeUnsub = () => chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);
         }
+
+        focusUnsub = watchTradeFocus(refs, chartId, String(contract!.id), loadOlderOnce);
 
         // Lookup tables that aren't needed to draw the chart are built after it's on
         // screen, in a later frame: crosshair-sync price map and the anchor-mode FRVP
@@ -721,6 +728,8 @@ export function useHistoricalBars(
       }
       rangeUnsub?.();
       rangeUnsub = null;
+      focusUnsub?.();
+      focusUnsub = null;
       if (autoScaleTimer != null) clearTimeout(autoScaleTimer);
     };
   }, [connected, contract, timeframe, reconnectCount]);

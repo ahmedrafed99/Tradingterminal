@@ -116,6 +116,10 @@ export interface ChartPanesSlice {
   layoutSizes: Record<string, SplitSizes>;
   layoutSync: LayoutSync;
   pendingDrillTarget: { chartId: number; time: number } | null;
+  /** Trade a chart should scroll to once it shows that symbol (see chart/tradeFocus). Not persisted. */
+  pendingTradeFocus: { chartId: number; contractId: string; from: number; to: number } | null;
+  setPendingTradeFocus: (target: { chartId: number; contractId: string; from: number; to: number }) => void;
+  clearPendingTradeFocus: () => void;
   setLayout: (layoutId: string) => void;
   setSelectedChart: (index: number) => void;
   setChartContract: (index: number, contract: Contract) => void;
@@ -171,6 +175,9 @@ export const createChartPanesSlice = (set: Set): ChartPanesSlice => ({
   layoutSizes: {},
   layoutSync: LAYOUT_SYNC_DEFAULTS,
   pendingDrillTarget: null,
+  pendingTradeFocus: null,
+  setPendingTradeFocus: (pendingTradeFocus) => set({ pendingTradeFocus }),
+  clearPendingTradeFocus: () => set({ pendingTradeFocus: null }),
 
   setLayout: (layoutId) =>
     set((s) => {

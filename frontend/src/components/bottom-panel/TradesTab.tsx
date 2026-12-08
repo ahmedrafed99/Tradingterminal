@@ -10,12 +10,13 @@ import { Button } from '../shared/Button';
 import { CustomSelect } from '../shared/CustomSelect';
 import { TradesTable, type TradeRowInput } from '../shared/TradesTable';
 import { allTradesCache, filterByPreset } from '../../services/tradeCache';
+import { useContracts } from '../../hooks/useContracts';
+import { showTradeOnChart } from '../chart/tradeFocus';
 
 export function TradesTab() {
   const connected = useStore((s) => s.connected);
   const activeAccountId = useStore((s) => s.activeAccountId);
   const visibleTradeIds = useStore((s) => s.visibleTradeIds);
-  const toggleTradeVisibility = useStore((s) => s.toggleTradeVisibility);
   const toggleTradeVisibilityBulk = useStore((s) => s.toggleTradeVisibilityBulk);
   const clearVisibleTradeIds = useStore((s) => s.clearVisibleTradeIds);
   const tradesDatePreset = useStore((s) => s.tradesDatePreset);
@@ -161,6 +162,19 @@ export function TradesTab() {
     return drawableIds.some((id) => !visible.has(id));
   }, [drawableIds, visibleTradeIds]);
 
+  const contractOf = useContracts(closingTrades.map((t) => t.contractId));
+
+  const handleTradeClick = (ids: string[]) => {
+    const group = tradeInputs.find((g) => g.exits.some((t) => t.id === ids[0]));
+    if (!group) return;
+    const exits = group.exits.filter((t) => ids.includes(t.id));
+    const contract = contractOf(exits[0].contractId);
+    // Symbol details not found: the chart can't switch to it, so only mark
+    if (!contract) { toggleTradeVisibilityBulk(ids); return; }
+    const exitTime = exits[exits.length - 1].creationTimestamp;
+    showTradeOnChart({ ids, contract, entryTime: group.entry?.creationTimestamp ?? exitTime, exitTime });
+  };
+
   const emptyLabels: Record<string, string> = {
     today: 'No trades today',
     week: 'No trades this week',
@@ -202,8 +216,8 @@ export function TradesTab() {
       groups={tradeInputs}
       showDate={showDate}
       contentWidth="70%"
-      onSingleClick={toggleTradeVisibility}
-      onGroupClick={toggleTradeVisibilityBulk}
+      onSingleClick={(id) => handleTradeClick([id])}
+      onGroupClick={handleTradeClick}
       selectedIds={visibleTradeIds}
       headerExtra={
         <>
