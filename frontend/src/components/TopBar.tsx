@@ -197,7 +197,7 @@ export function TopBar() {
     // A broker's socket may still be opening: look again shortly
     const first = setTimeout(measure, 1000);
     return () => { cancelled = true; clearInterval(id); clearTimeout(first); };
-  }, [connected, activeAccountId]);
+  }, [connected, activeAccountId, chartContract?.id]);
 
   // Monitor collector — start when connected, stop on disconnect
   useEffect(() => {

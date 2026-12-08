@@ -40,6 +40,17 @@ export function blocksChart(link: BrokerLink | null): link is BrokerLink {
   return isDown(link) && !link.broker.publicData;
 }
 
+/** Whether the top bar reports this broker as down. With public prices and no account in use, nothing is. */
+export function warnsInStatus(link: BrokerLink, hasAccount: boolean): boolean {
+  return isDown(link) && (hasAccount || !link.broker.publicData);
+}
+
+/** Why the chart's + button can't be used, if it can't. */
+export function quickOrderBlocker(viewOnly: boolean, link: BrokerLink | null): string | undefined {
+  if (viewOnly) return 'Not available on view-only instruments';
+  return isDown(link) ? `${link.connection ? 'Reconnect' : 'Connect'} ${link.broker.label} to use it` : undefined;
+}
+
 /** A saved login that is failing or signing in: what the user had on screen stays there. */
 export function isComingBack(status: LinkStatus | undefined): boolean {
   return status === 'error' || status === 'connecting';

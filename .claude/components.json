@@ -1151,7 +1151,6 @@
         "frontend/src/components/CTraderCallback.tsx",
         "frontend/src/services/savedLogin.ts",
         "frontend/src/services/reconnect.ts",
-        "frontend/src/hooks/useAutoReconnect.ts",
         "frontend/src/hooks/useConnectionHealth.ts",
         "frontend/src/__tests__/connectionHealth.test.ts",
         "backend/src/services/connectionHealth.ts",

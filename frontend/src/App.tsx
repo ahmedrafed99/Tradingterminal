@@ -13,7 +13,6 @@ import { authService } from './services/authService';
 import { accountService } from './services/accountService';
 import { credentialService, type CredentialProfile } from './services/credentialService';
 import { connectSavedProfile } from './services/savedLogin';
-import { useAutoReconnect } from './hooks/useAutoReconnect';
 import { useConnectionHealth } from './hooks/useConnectionHealth';
 import { brokerLink, isComingBack } from './utils/brokerLink';
 import { BROKERS, brokerIdOf, getBroker, brokerOfContract } from './constants/brokers';
@@ -96,9 +95,6 @@ export default function App() {
 
   // Live list of server-side price alerts (chart alert lines) + fired notifications
   useAlertsSync();
-
-  // Failed broker connections come back by themselves
-  useAutoReconnect();
 
   // A connection that stops working mid-session is marked as down
   useConnectionHealth();

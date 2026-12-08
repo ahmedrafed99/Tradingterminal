@@ -1,11 +1,10 @@
 /**
- * A chart follows its own broker's connection, and failed connections are retried.
+ * A chart follows its own broker's connection.
  */
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { brokerLink, selectedLink, isDown, blocksChart, canBrowse, whileLoading } from '../utils/brokerLink';
-import { startAutoReconnect, RETRY_DELAYS_MS } from '../hooks/useAutoReconnect';
-import { reconnect } from '../services/reconnect';
-import { useStore } from '../store/useStore';
+import { describe, it, expect, vi } from 'vitest';
+import { brokerLink, selectedLink, isDown, blocksChart, canBrowse, whileLoading, quickOrderBlocker, warnsInStatus } from '../utils/brokerLink';
+import { createCompositeAdapter } from '../adapters/compositeAdapter';
+import type { RealtimeAdapter } from '../adapters/types';
 import type { ConnectionProfile } from '../store/slices/connectionSlice';
 import type { Contract } from '../services/marketDataService';
 
@@ -19,7 +18,6 @@ vi.hoisted(() => {
   };
   Object.assign(globalThis, { localStorage: storage, sessionStorage: storage });
 });
-vi.mock('../services/reconnect', () => ({ reconnect: vi.fn() }));
 
 const conn = (id: string, exchange: string, status: ConnectionProfile['status']): ConnectionProfile =>
   ({ id, exchange, userName: id, baseUrl: '', status });
@@ -47,6 +45,27 @@ describe('broker link', () => {
     expect(blocksChart(brokerLink([], contract('CON.F.US.ENQ.U26')))).toBe(true);
   });
 
+  it('blocks the chart + button until the broker is connected', () => {
+    expect(quickOrderBlocker(false, brokerLink(connections, contract('OKX.DEMO.ETH')))).toBe('Reconnect OKX demo to use it');
+    expect(quickOrderBlocker(false, brokerLink(connections, contract('HL.ETH')))).toBeUndefined();
+  });
+
+  it('reports a public exchange as down only when an account on it is in use', () => {
+    const okx = brokerLink(connections, contract('OKX.DEMO.ETH'))!;
+    expect(warnsInStatus(okx, false)).toBe(false);
+    expect(warnsInStatus(okx, true)).toBe(true);
+    expect(warnsInStatus(brokerLink([], contract('CON.F.US.ENQ.U26'))!, false)).toBe(true);
+  });
+
+  it('measures the feed of the chart on screen when no account is in use', async () => {
+    const feed = (ms: number) => ({ ping: async () => ms }) as unknown as RealtimeAdapter;
+    const composite = createCompositeAdapter({
+      broker: feed(1), viewOnly: feed(2), own: { okx: feed(3) },
+      brokerOfAccount: () => undefined, activeAccountId: () => null, activeContractId: () => 'OKX.ETH',
+    });
+    expect(await composite.ping()).toBe(3);
+  });
+
   it('lists the symbols of a public exchange without a login', () => {
     expect(canBrowse(brokerLink([], contract('OKX.ETH'))!.broker, false)).toBe(true);
     expect(canBrowse(brokerLink([], contract('CT.1.EURUSD'))!.broker, false)).toBe(false);
@@ -59,25 +78,5 @@ describe('broker link', () => {
     expect(selectedLink(connections, { exchange: 'okx-demo' }, null)?.status).toBe('error');
     // No account selected: the chart's broker
     expect(selectedLink(connections, undefined, contract('OKX.DEMO.ETH'))?.status).toBe('error');
-  });
-});
-
-describe('automatic reconnect', () => {
-  afterEach(() => { vi.useRealTimers(); });
-
-  it('retries failed connections only, waiting longer each time', () => {
-    vi.useFakeTimers();
-    useStore.setState({ connections: [conn('bad', 'okx', 'error'), conn('off', 'hyperliquid', 'disconnected')] });
-    const stop = startAutoReconnect();
-
-    vi.advanceTimersByTime(RETRY_DELAYS_MS[0] + 5_000);
-    expect(reconnect).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(reconnect).mock.calls[0][0].id).toBe('bad');
-
-    vi.advanceTimersByTime(RETRY_DELAYS_MS[1] - 5_000);
-    expect(reconnect).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(10_000);
-    expect(reconnect).toHaveBeenCalledTimes(2);
-    stop();
   });
 });

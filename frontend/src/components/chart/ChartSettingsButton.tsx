@@ -10,8 +10,8 @@ import { CHART_ICON_SIZE, RADIUS, SHADOW, Z } from '../../constants/layout';
 interface Props {
   chartRef: React.RefObject<IChartApi | null>;
   containerRef: React.RefObject<HTMLDivElement | null>;
-  /** True when the chart shows a view-only instrument: trading options are greyed out. */
-  viewOnly?: boolean;
+  /** Why the + button can't be used here; its option is greyed out and shows this. */
+  quickOrderNote?: string;
   /** Instrument to offer trade markers for; null when it can't have trades. */
   tradeContractId: string | null;
 }
@@ -50,7 +50,7 @@ function getMenuStyle(
   };
 }
 
-export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false, tradeContractId }: Props) {
+export function ChartSettingsButton({ chartRef, containerRef, quickOrderNote, tradeContractId }: Props) {
   const [open, setOpen] = useState(false);
   const [inverted, setInverted] = useState(false);
   const showQuickOrder = useStore((s) => s.chartSettings.showQuickOrder);
@@ -245,8 +245,8 @@ export function ChartSettingsButton({ chartRef, containerRef, viewOnly = false, 
           <QuickSettingsCheckRow
             label="Plus button"
             checked={showQuickOrder}
-            disabled={viewOnly}
-            note={viewOnly ? 'Not available on view-only instruments' : undefined}
+            disabled={!!quickOrderNote}
+            note={quickOrderNote}
             onClick={() => setChartSettings({ showQuickOrder: !showQuickOrder })}
           />
           {tradeContractId != null && <TradeMarkersCheckRow contractId={tradeContractId} />}

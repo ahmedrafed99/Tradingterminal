@@ -60,6 +60,13 @@ describe('connection health', () => {
     expect(vi.mocked(reconnect).mock.calls[0][0].id).toBe('okx');
   });
 
+  it('asks nothing while the app is not on screen', async () => {
+    vi.stubGlobal('document', { visibilityState: 'hidden' });
+    await checks(3);
+    expect(health).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it('says nothing when the app server cannot be reached', async () => {
     health.mockRejectedValue(new Error('Network Error'));
     await checks(3);

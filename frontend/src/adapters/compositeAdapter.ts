@@ -15,6 +15,8 @@ export interface CompositeParts {
   brokerOfAccount: (accountId: string) => string | undefined;
   /** The account in use: speed and feed health are reported for its broker. */
   activeAccountId?: () => string | null;
+  /** The instrument on screen: its feed is reported while no account is in use. */
+  activeContractId?: () => string | null;
 }
 
 /**
@@ -22,7 +24,7 @@ export interface CompositeParts {
  * out to all of them. Consumers keep talking to one `realtimeService` and never need to
  * know which is which.
  */
-export function createCompositeAdapter({ broker, viewOnly, own, brokerOfAccount, activeAccountId }: CompositeParts): RealtimeAdapter {
+export function createCompositeAdapter({ broker, viewOnly, own, brokerOfAccount, activeAccountId, activeContractId }: CompositeParts): RealtimeAdapter {
   /** Adapters that have accounts (everything except view-only). */
   const trading = [broker, ...Object.values(own)];
   const pick = (contractId: string) =>
@@ -32,7 +34,9 @@ export function createCompositeAdapter({ broker, viewOnly, own, brokerOfAccount,
   const ofAccount = (accountId: string) => own[brokerOfAccount(accountId) ?? ''] ?? broker;
   const active = () => {
     const id = activeAccountId?.();
-    return id ? ofAccount(id) : broker;
+    if (id) return ofAccount(id);
+    const contractId = activeContractId?.();
+    return contractId ? pick(contractId) : broker;
   };
 
   return {

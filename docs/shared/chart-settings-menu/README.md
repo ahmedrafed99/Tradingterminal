@@ -48,7 +48,7 @@ A small popover that appears on gear click (or right-click on the price axis), o
 | Item | Indicator | Action |
 |------|-----------|--------|
 | Invert scale | Checkmark when active, hidden when inactive | Toggles `rightPriceScale.invertScale` on the chart via `chart.applyOptions()` |
-| Plus button | Checkmark when active, hidden when inactive | Toggles `chartSettings.showQuickOrder` (the quick-order + button on the price scale). On view-only instruments the item is greyed out, not clickable, and shows "Not available on view-only instruments" (`viewOnly` prop from `CandlestickChart`). |
+| Plus button | Checkmark when active, hidden when inactive | Toggles `chartSettings.showQuickOrder` (the quick-order + button on the price scale). On view-only instruments, or while the instrument's broker is not connected, the + button is hidden and the item is greyed out, not clickable, with the reason under it (`quickOrderNote` prop from `CandlestickChart`). |
 
 ### Styling
 

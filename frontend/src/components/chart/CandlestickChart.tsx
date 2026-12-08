@@ -26,7 +26,7 @@ import { useChartWidgets } from './hooks/useChartWidgets';
 import { useBacktestTradeMarkers } from './hooks/useBacktestTradeMarkers';
 import { useChartBars } from './hooks/useChartBars';
 import { ChartStatusOverlay } from './ChartStatusOverlay';
-import { blocksChart } from '../../utils/brokerLink';
+import { blocksChart, quickOrderBlocker } from '../../utils/brokerLink';
 import { useBarReplay } from './replay/useBarReplay';
 import { BarReplayOverlay } from './replay/BarReplayOverlay';
 import { useChartDrawings } from './hooks/useChartDrawings';
@@ -435,7 +435,8 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
   // View-only instruments have no trading: skip every order / position / risk overlay.
   const viewOnly = isViewOnlyContract(contract);
   const tradeContract = viewOnly ? null : contract;
-  useQuickOrder(refs, tradeContract, timeframe, isOrderChart);
+  const quickOrderNote = quickOrderBlocker(viewOnly, link);
+  useQuickOrder(refs, quickOrderNote ? null : tradeContract, timeframe, isOrderChart);
   useOrderLines(refs, tradeContract, isOrderChart);
   useOverlayLabels(refs, tradeContract, isOrderChart);
   usePendingOrderLines(refs, tradeContract, isOrderChart);
@@ -674,7 +675,7 @@ export const CandlestickChart = memo(forwardRef<CandlestickChartHandle, Candlest
       </button>
       <BarReplayOverlay chartRef={chartRef} replay={replay} />
       <DrawingEditToolbar contractId={contract ? String(contract.id) : undefined} analysisId={analysisId} containerRef={containerRef} />
-      <ChartSettingsButton chartRef={chartRef} containerRef={containerRef} viewOnly={viewOnly} tradeContractId={markersContractId} />
+      <ChartSettingsButton chartRef={chartRef} containerRef={containerRef} quickOrderNote={quickOrderNote} tradeContractId={markersContractId} />
       {menuState && (
         <ChartContextMenu
           x={menuState.x}

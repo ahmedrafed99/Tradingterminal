@@ -3,7 +3,7 @@
  */
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store/useStore';
-import { selectedLink } from '../utils/brokerLink';
+import { selectedLink, warnsInStatus, type BrokerLink } from '../utils/brokerLink';
 import { selectActiveContract } from '../store/chartSelectors';
 import { IS_DEMO } from '../adapters/demo/index';
 import { openConnectionSettings } from '../utils/openConnectionSettings';
@@ -15,8 +15,11 @@ export function ConnectionStatus() {
       ?? { broker: undefined, status: undefined }));
 
   const loaded = useStore((s) => s.connectionsLoaded);
-  const down = !IS_DEMO && loaded && link.broker && link.status !== 'connected' ? link : null;
-  const up = down ? false : link.broker ? link.status === 'connected' || IS_DEMO : connected;
+  const hasAccount = useStore((s) => s.accounts.some((a) => a.id === s.activeAccountId));
+  const down = !IS_DEMO && loaded && link.broker && warnsInStatus(link as BrokerLink, hasAccount) ? link : null;
+  const up = down ? false
+    : link.broker ? link.status === 'connected' || IS_DEMO || (loaded && !!link.broker.publicData)
+    : connected;
   const starting = !up && !loaded;
   const dot = up ? 'bg-emerald-400' : down || starting ? 'bg-(--color-warning)' : 'bg-red-400';
   const text = up ? 'Connected'

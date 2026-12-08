@@ -1,5 +1,5 @@
 /**
- * "This broker is not connected": why, and the ways out. Used by the chart and symbol search.
+ * "This broker is not connected": why, and the ways out. Used by the chart, symbol search and the trading panels.
  */
 import type { ReactNode } from 'react';
 import type { BrokerLink } from '../../utils/brokerLink';
@@ -33,12 +33,12 @@ export function BrokerDownNotice({ link, hint, onOpenSettings, children }: {
         {connecting ? `Reconnecting to ${broker.label}…` : `${broker.label} is ${connection ? 'disconnected' : 'not connected'}`}
       </div>
       <p className={TEXT}>
-        {connecting ? 'This comes back by itself.'
+        {connecting ? 'This takes a moment.'
           : failure ? `${failure.title}. ${failure.detail}`
           : connection ? 'You disconnected it.' : hint}
       </p>
       {!connecting && (
-        <div className="flex gap-2 mt-3">
+        <div className="flex flex-wrap justify-center gap-2 mt-3">
           {connection && <Button variant="filled" onClick={() => reconnect(connection)}>Reconnect</Button>}
           <Button
             variant={connection ? 'secondary' : 'filled'}

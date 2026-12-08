@@ -545,16 +545,16 @@ The points below about the chart and symbol search being replaced apply to broke
 - Right after the app loads, nothing is called disconnected until the saved logins have been read.
 - The chart says which broker is down and why, with **Reconnect**, **Connection settings** and buttons for the brokers that are connected (each opens symbol search on its list). Its candles are cleared.
 - Symbol search keeps every broker network (live and demo) listed. One that isn't connected is greyed out, and picking it explains why with the same ways out.
-- The order panel's entry section is locked with the same explanation. The position section stays usable.
-- The top bar shows the status of the selected account's broker (the chart's broker when no account is selected). Other brokers' failures show in symbol search and Settings.
+- The order panel's entry section is locked with the same explanation and buttons. The position section stays usable. The chart's + button is hidden and greyed out in the chart settings menu.
+- The top bar shows the status of the selected account's broker (the chart's broker when no account is selected). With no account selected, an exchange with public prices shows as connected and the latency is its price feed's. Other brokers' failures show in symbol search and Settings.
 - Failure reasons are worded in one place (`utils/connectionError.ts`): a short title and what to do.
-- Failed connections are retried automatically (15 s, then longer, up to every 5 min) and when the network comes back. Connections you disconnected stay off.
+- Failed connections are not retried on their own: **Reconnect** (or reloading the page, for one that failed to sign in) brings them back.
 - A chart whose history request fails shows **Try again**, with the raw error under "Technical details".
 - The server refuses an instrument whose broker is not connected instead of sending it to another broker.
 
 ### Noticing a connection that stops working
 
-- While the app is open it asks the server every 20 s (`GET /auth/health`) whether each connection still answers. Two failed checks in a row mark it disconnected (`hooks/useConnectionHealth.ts`, `services/connectionHealth.ts`).
+- While the app is on screen it asks the server every 60 s (`GET /auth/health`) whether each connection still answers. Two failed checks in a row mark it disconnected (`hooks/useConnectionHealth.ts`, `services/connectionHealth.ts`).
 - A connection the server no longer holds (it restarted) is signed in again right away.
 - Messages appear only where that broker is in use (chart, selected account, order panel). Nothing pops up for a broker you aren't on.
 - A broker that is failing keeps its chart, order panel and accounts on screen, even when it is the only one.

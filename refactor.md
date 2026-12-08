@@ -6,7 +6,7 @@ Goal: no raw errors on screen. Every failure says in plain words what happened, 
 
 For every failure: what happened, why (if known), what to do next (retry, reconnect, switch broker, settings), raw text only under "Technical details". Never remove something because it is unavailable: grey it and say why.
 
-- [x] Broker not connected: chart, symbol search, order panel, top bar, automatic retry
+- [x] Broker not connected: chart, symbol search, order panel, top bar
 - [x] Chart history request fails: plain message with Try again
 - [x] Connection that stops working mid-session (VPN switch, expired key) is noticed and shown as disconnected
 - [x] Server restarted while the app is open: the app notices its brokers are gone

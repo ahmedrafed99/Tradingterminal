@@ -32,6 +32,7 @@ import { createProjectXRealtimeAdapter } from '../adapters/projectx';
 import { BrokerSocketAdapter } from '../adapters/brokerSocket/brokerSocketAdapter';
 import { BROKERS, CTRADER_ID, brokerIdOf } from '../constants/brokers';
 import { useStore } from '../store/useStore';
+import { selectActiveContract } from '../store/chartSelectors';
 import { PublicRealtimeAdapter } from '../adapters/public/publicRealtimeAdapter';
 import { createCompositeAdapter } from '../adapters/compositeAdapter';
 
@@ -54,6 +55,10 @@ setRealtimeAdapter(createCompositeAdapter({
     return account && brokerIdOf(account);
   },
   activeAccountId: () => useStore.getState().activeAccountId,
+  activeContractId: () => {
+    const contract = selectActiveContract(useStore.getState());
+    return contract ? String(contract.id) : null;
+  },
 }));
 
 /**

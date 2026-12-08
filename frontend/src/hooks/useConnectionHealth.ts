@@ -1,7 +1,7 @@
 /**
  * Notices a connection that stops working while the app is open (VPN switch, expired key,
  * server restart). It only changes the connection's status: the screens using that broker
- * say so themselves, and the automatic reconnect takes it from there.
+ * say so themselves. A failed connection is not retried: the user reconnects it.
  */
 import { useEffect } from 'react';
 import { useStore } from '../store/useStore';
@@ -9,7 +9,7 @@ import { authService } from '../services/authService';
 import { reconnect } from '../services/reconnect';
 import { IS_DEMO } from '../adapters/demo/index';
 
-export const HEALTH_CHECK_MS = 20_000;
+export const HEALTH_CHECK_MS = 60_000;
 /** One failed check may be a hiccup. */
 export const FAILURES_BEFORE_DOWN = 2;
 
@@ -20,7 +20,8 @@ export function startConnectionHealth(): () => void {
   const check = async () => {
     const live = () => useStore.getState().connections.filter((c) => c.status === 'connected');
     const asked = new Set(live().map((c) => c.id));
-    if (checking || asked.size === 0) return;
+    // Nothing is asked while the app is not on screen
+    if (checking || asked.size === 0 || globalThis.document?.visibilityState === 'hidden') return;
     checking = true;
     try {
       const health = await authService.health();

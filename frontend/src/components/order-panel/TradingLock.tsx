@@ -3,8 +3,7 @@ import { useStore } from '../../store/useStore';
 import { HoldButton } from '../shared/HoldButton';
 import { useBrokerLink } from '../../hooks/useBrokerLink';
 import { isDown } from '../../utils/brokerLink';
-import { Button } from '../shared/Button';
-import { openConnectionSettings } from '../../utils/openConnectionSettings';
+import { BrokerDownNotice } from '../shared/BrokerDownNotice';
 
 const STACK = 'flex flex-col';
 const GAP = 20;
@@ -20,8 +19,6 @@ export function TradingLock({ children }: { children: ReactNode }) {
   const blockedAttempts = useStore((s) => s.blockedAttempts);
   const link = useBrokerLink(useStore((s) => s.orderContract));
   const down = isDown(link) ? link : null;
-  // Never added, or disconnected by the user: there is nothing to reconnect to by itself
-  const absent = down && (down.status === 'none' || down.status === 'disconnected');
   const locked = off || !!down;
 
   return (
@@ -36,20 +33,12 @@ export function TradingLock({ children }: { children: ReactNode }) {
 
       {down && (
         <div className="absolute inset-0 z-20 flex items-center justify-center">
-          <div className="text-center text-xs leading-relaxed rounded-lg border border-(--color-border) bg-(--color-popover) p-4">
-            <div className="text-(--color-text)">
-              {down.status === 'connecting' ? 'Reconnecting…'
-                : absent ? `Connect ${down.broker.label} to trade this.`
-                : `Reconnect ${down.broker.label} to trade.`}
-            </div>
-            {down.connection && (
-              <div className="text-(--color-text-muted)">Open positions and orders stay on {down.broker.label}.</div>
-            )}
-            {absent && (
-              <Button variant="filled" className="mt-3" onClick={openConnectionSettings}>
-                Connect {down.broker.label}
-              </Button>
-            )}
+          <div className="w-full rounded-lg border border-(--color-border) bg-(--color-popover)">
+            <BrokerDownNotice link={down} hint={`Add your ${down.broker.label} login to trade this.`}>
+              {down.connection && (
+                <p className="text-xs text-(--color-text-muted)">Open positions and orders stay on {down.broker.label}.</p>
+              )}
+            </BrokerDownNotice>
           </div>
         </div>
       )}
