@@ -115,6 +115,9 @@ export function ChartSettingsButton({ chartRef, containerRef, quickOrderNote, tr
       if (!cells.length) return;
       deadZoneCell = cells[cells.length - 1] as HTMLElement;
       ro.observe(deadZoneCell);
+      // The chart redraws its table after the container resizes: the corner moves
+      // without changing size, so only the table says when to look again.
+      ro.observe(table);
     });
 
     const chart = chartRef.current;
