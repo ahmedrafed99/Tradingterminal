@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { RADIUS, SHADOW, Z } from '../../constants/layout';
+import { tooltipAnchorRect } from '../../utils/tooltipAnchor';
 
 /** Wait before the first tooltip shows, so sweeping the mouse across a toolbar doesn't flash them. */
 const SHOW_DELAY_MS = 400;
@@ -82,7 +83,7 @@ export function TooltipLayer() {
       const text = tipText(el).trim();
       if (!text) return;
       current = el;
-      const show = () => { if (current === el && el.isConnected) setAnchor({ text, rect: el.getBoundingClientRect(), preferRight: el.getAttribute('data-tip-side') === 'right' }); };
+      const show = () => { if (current === el && el.isConnected) setAnchor({ text, rect: tooltipAnchorRect(el), preferRight: el.getAttribute('data-tip-side') === 'right' }); };
       if (performance.now() - lastHide < WARM_WINDOW_MS) show();
       else timer = window.setTimeout(show, SHOW_DELAY_MS);
     };

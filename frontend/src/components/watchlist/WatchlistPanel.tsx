@@ -94,6 +94,7 @@ function WatchlistRow({ contract, quote, settings, active, onSelect, onRemove }:
         tone="danger"
         onClick={(e) => { e.stopPropagation(); onRemove(); }}
         title="Remove from watchlist"
+        data-tip-icon
         className="absolute justify-end! opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
         // Inline background (same as the hovered row) so the value underneath is fully hidden
         style={{ top: -7, bottom: -7, right: -12, left: lastIndex === 0 ? 'auto' : -4, padding: '0 12px', border: 'none', borderRadius: 0, background: active ? 'var(--color-hover-row)' : 'var(--color-hover-soft)' }}
